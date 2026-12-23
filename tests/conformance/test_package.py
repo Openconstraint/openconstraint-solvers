@@ -18,6 +18,25 @@ GECODE = "org.gecode.gecode"
 # Libraries that minizinc loads at run time, by the directory they are in.
 PRIVATE_LIBRARIES = {"highs": "libhighs.so", "scip": "libscip.so"}
 
+# One solver module per program: with two, all constraints go to the one imported first.
+PICAT_OPTIMUM = """
+main =>
+    [X, Y] :: 0..40, 2 * X + Y #=< 40, X + 3 * Y #=< 45,
+    solve([$max(3 * X + 4 * Y)], [X, Y]), println([X, Y]).
+"""
+PICAT_PLAN = """
+main => best_plan(0, _Plan, Cost), println(Cost).
+final(7) => true.
+action(S, S1, Action, Cost), S < 7 ?=> S1 = S + 3, Action = add3, Cost = 1.
+action(S, S1, Action, Cost) => S1 = S + 1, Action = add1, Cost = 1.
+"""
+PICAT_PROGRAMS = {
+    "cp": (PICAT_OPTIMUM, "[15,10]"),  # where both limits meet
+    "sat": (PICAT_OPTIMUM, "[15,10]"),
+    "mip": (PICAT_OPTIMUM, "[15,10]"),
+    "planner": (PICAT_PLAN, "3"),  # 7 = 3 + 3 + 1
+}
+
 
 def contents(tree) -> dict[str, tuple[str, bool]]:
     """SHA-256 and executable bit of every file."""
@@ -42,7 +61,7 @@ def test_every_component_has_licence_files(project, tree):
     for component in project.components.values():
         directory = tree / "licenses" / component.name
         for source in component.sources:
-            assert source.license_files
+            assert source.license_files or source.license_exception
             for path, expected in source.license_files.items():
                 text = (directory / source.name / path.replace("/", "__")).read_bytes()
                 assert hashlib.sha256(text).hexdigest() == expected
@@ -128,6 +147,22 @@ def test_scip_program_starts(engine, unpacked, project, version):
         scip = engine.run_command(f"{NAME}:{version}", entrypoint="scip")
     done = subprocess.run([*scip, "--version"], capture_output=True, text=True)
     assert done.stdout.startswith(f"SCIP version {project.components['scip'].version} ")
+
+
+@pytest.mark.parametrize("module", PICAT_PROGRAMS)
+def test_picat_command(engine, unpacked, version, tmp_path, module):
+    """The module mip starts our scip, and writes files to the current directory."""
+    program, expected = PICAT_PROGRAMS[module]
+    script = 'cd "${TMPDIR:-/tmp}" && echo "$1" > program.pi && exec picat program.pi'
+    if engine is None:
+        shell = ["sh"]
+        env = {"PATH": f"{unpacked / 'bin'}:/usr/bin:/bin", "TMPDIR": str(tmp_path)}
+    else:
+        shell = engine.run_command(f"{NAME}:{version}", entrypoint="sh")
+        env = None
+    command = [*shell, "-c", script, "sh", f"import {module}.\n{program}"]
+    done = subprocess.run(command, env=env, capture_output=True, text=True)
+    assert (done.stdout, done.stderr, done.returncode) == (f"{expected}\n", "", 0)
 
 
 def test_same_tree_everywhere(engine, tree, unpacked, version, tmp_path):

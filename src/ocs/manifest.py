@@ -31,6 +31,7 @@ class Source:
     url: str
     sha256: str
     license_files: dict[str, str]
+    license_exception: str | None  # why we ship it without a licence, see AGENTS.md
 
 
 @dataclass(frozen=True)
@@ -96,7 +97,7 @@ def _texts(table: dict, key: str, where: str) -> tuple[str, ...]:
 
 def _load_source(table: dict, where: str) -> Source:
     required = {"name", "repo", "ref", "commit", "url", "sha256"}
-    _check_keys(table, required, {"license_files"}, where)
+    _check_keys(table, required, {"license_files", "license_exception"}, where)
     name = _text(table, "name", where, NAME)
     where = f"{where} {name}"
     for key in ("repo", "url"):
@@ -106,6 +107,10 @@ def _load_source(table: dict, where: str) -> Source:
     _check(isinstance(license_files, dict), f"{where}: license_files must be a table")
     for path in license_files:
         _text(license_files, path, f"{where}: license_files", SHA256)
+    exception = None
+    if "license_exception" in table:
+        exception = _text(table, "license_exception", where)
+        _check(not license_files, f"{where}: license_exception does not go with license_files")
     return Source(
         name=name,
         repo=table["repo"],
@@ -114,6 +119,7 @@ def _load_source(table: dict, where: str) -> Source:
         url=table["url"],
         sha256=_text(table, "sha256", where, SHA256),
         license_files=dict(license_files),
+        license_exception=exception,
     )
 
 

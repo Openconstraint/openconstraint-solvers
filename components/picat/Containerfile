@@ -1,0 +1,32 @@
+# check=skip=InvalidDefaultArgInFrom
+ARG BUILD_IMAGE
+FROM ${BUILD_IMAGE} AS build
+ARG JOBS=4
+COPY sources/ /sources/
+COPY files/ /files/
+# Without FANN, which is under the LGPL, Picat lacks only its module for neural networks.
+# The front end's files stay as they are. Its archive also holds a compiled program, which we do
+# not ship. Rootless Podman cannot create the owners that Picat's archive names.
+RUN for name in picat fzn-picat; do \
+      mkdir -p "/src/${name}" \
+      && tar --no-same-owner -xzf "/sources/${name}.tar.gz" -C "/src/${name}" \
+           --strip-components=1 || exit 1; \
+    done \
+ && cd /src/picat/emu \
+ && sed -i 's/ -DFANN_NO_DLL -DFANN$//' Makefile.linux64 \
+ && sed -i 's/ fann[a-z_]*\.o//g' common.mak \
+ && make -f Makefile.linux64 -j "${JOBS}" \
+      LFLAGS="-static-libstdc++ -static-libgcc -Wl,--as-needed -lm -lpthread" \
+ && nm picat > /symbols && grep -q ' kissat_solve$' /symbols \
+ && if grep fann_ /symbols; then echo "FANN is still there"; exit 1; fi \
+ && install -D -t /tree/lib/minizinc/picat picat && strip /tree/lib/minizinc/picat/picat \
+ && install -m 644 -t /tree/lib/minizinc/picat /src/fzn-picat/fzn_*.pi \
+ && install -D -t /tree/bin /files/picat /files/fzn-picat \
+ && install -D -m 644 -t /tree/share/minizinc/solvers /files/picat.msc \
+ && install -D -m 644 -t /tree/share/minizinc/picat /src/fzn-picat/mznlib/*.mzn
+
+FROM scratch
+COPY --from=build /tree/ /tree/
+# For other front ends, which need the engine to compile their modules.
+COPY --from=build /tree/lib/minizinc/picat/picat /dev-files/
+COPY licenses/ /tree/licenses/

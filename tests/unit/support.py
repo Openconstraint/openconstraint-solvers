@@ -8,7 +8,7 @@ from pathlib import Path
 from ocs.engine import EngineError
 
 SOLVER_KEYS = {"id", "capabilities", "time_limit_grace"}
-SOURCE_KEYS = {"repo", "ref", "commit", "url", "sha256", "license_files"}
+SOURCE_KEYS = {"repo", "ref", "commit", "url", "sha256", "license_files", "license_exception"}
 
 
 def _toml(value) -> str:

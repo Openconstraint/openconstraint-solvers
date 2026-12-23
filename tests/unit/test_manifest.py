@@ -55,6 +55,18 @@ def test_missing_key_is_named(tmp_path, key):
         load_component(path.parent)
 
 
+def test_exception_next_to_licence_files_is_refused(tmp_path):
+    # Once there is a licence, the exception must go.
+    with pytest.raises(ManifestError, match="demo: license_exception.*license_files"):
+        load_component(write(tmp_path, license_exception="nobody answered"))
+
+
+@pytest.mark.parametrize("reason", ["", True])
+def test_empty_exception_is_refused(tmp_path, reason):
+    with pytest.raises(ManifestError, match="demo: license_exception is not valid"):
+        load_component(write(tmp_path, license_files={}, license_exception=reason))
+
+
 def test_component_needs_a_source(tmp_path):
     path = write(tmp_path, solver=False) / "component.toml"
     path.write_text(path.read_text().split("[[source]]")[0])

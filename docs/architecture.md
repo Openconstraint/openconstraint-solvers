@@ -114,6 +114,8 @@ kind    = "git-tag"                  # or github-release, http-page, commit
 pattern = '^release-(\d+\.\d+\.\d+)$'
 ```
 
+A source without a licence file needs `license_exception = "reason"` instead of `[source.license_files]`. It counts for that source only, and `SOURCE` repeats the reason. Only the maintainer decides on an exception. [`fzn_picat`](solver-matrix.md#picat-sat) is the only one.
+
 A component often needs several sources. CBC needs five. MiniZinc's own build downloads mimalloc, tree-sitter and tree-feller unless told otherwise **[T]**, so those are pinned here too.
 
 `capabilities` is a claim that the tests check. It is also published for consumers (see [Capability file](#capability-file)).
@@ -123,8 +125,8 @@ A component often needs several sources. CBC needs five. MiniZinc's own build do
 ### Toolchain
 
 - Build in `quay.io/pypa/manylinux_2_28_x86_64`, pinned by digest. It has [GCC 14 and a glibc 2.28 floor](https://github.com/pypa/manylinux) **[V]**, so binaries run on Debian 10+, Ubuntu 20.04+ and RHEL 8+ **[A]**. MiniZinc uses the same base **[V]**.
-- **Builds have no network.** `ocs` downloads and checks the sources first, then builds with `--network none`. All six components so far build this way **[T]**.
-- Link libstdc++ and libgcc statically, and use `-Wl,--as-needed`. A finished binary may depend only on glibc and files in our own tree. CI checks every binary. A test build of `minizinc` without `--as-needed` asked for `libatomic` and `libz`. It ran on a desktop and failed in Debian slim **[T]**. With both flags, `minizinc`, `fzn-gecode`, `fzn-chuffed`, `libhighs.so`, `libscip.so` and `scip` need only glibc libraries, and nothing newer than glibc 2.26 **[T]**.
+- **Builds have no network.** `ocs` downloads and checks the sources first, then builds with `--network none`. All seven components so far build this way **[T]**.
+- Link libstdc++ and libgcc statically, and use `-Wl,--as-needed`. A finished binary may depend only on glibc and files in our own tree. CI checks every binary. A test build of `minizinc` without `--as-needed` asked for `libatomic` and `libz`. It ran on a desktop and failed in Debian slim **[T]**. With both flags, `minizinc`, `fzn-gecode`, `fzn-chuffed`, `libhighs.so`, `libscip.so`, `scip` and `picat` need only glibc libraries, and nothing newer than glibc 2.26 **[T]**.
 - Never pull from Docker Hub. Anonymous pulls hit its rate limit during this research **[T]**. Use quay.io, gcr.io or the AWS public mirror.
 
 ### Component caching
@@ -189,6 +191,8 @@ The [regression test for CBC](solver-matrix.md#cbc-time-limit) then added 13 to 
 
 HiGHS has its own group. In its [first run](https://github.com/Openconstraint/openconstraint-solvers/actions/runs/51356753516) the job took 2.5 min on Docker and 2.4 min on Podman. With HiGHS, and with the time limit and `SIGTERM` also tested with two threads, `package` took 2.4 and 1.4 min, and the whole run 10.1 minutes **[T]**.
 
+SCIP has its own group too. In its [first run](https://github.com/Openconstraint/openconstraint-solvers/actions/runs/51370347462) the job took 7.3 min on Docker and 8.5 min on Podman. `package` took 2.9 and 1.8 min, and the whole run 11.6 minutes **[T]**.
+
 GitHub counts a skipped required check as passed, and skips a job when the job it needs has failed. So `package` always runs, and its first step fails if a build did. We tried it with a [commit that broke Chuffed's recipe](https://github.com/Openconstraint/openconstraint-solvers/actions/runs/51337710501): both `package` checks failed and the pull request was blocked. A cancelled run blocks it too **[T]**.
 
 ### Optimisation
@@ -199,8 +203,8 @@ Start with each project's own release flags and a plain x86-64 baseline. LTO, PG
 
 ```
 /opt/minizinc/
-  bin/                       minizinc, FlatZinc solvers, and the program scip
-  lib/minizinc/<solver>/     private libraries, one directory per solver
+  bin/                       minizinc, FlatZinc solvers, and the programs scip and picat
+  lib/minizinc/<solver>/     private libraries and files, one directory per solver
   share/minizinc/            standard library, solver libraries, solvers/*.msc
   jre/                       Java runtime
   licenses/<component>/      licence texts, notices, and SOURCE: where to get the source code
@@ -374,7 +378,7 @@ Each release contains the images, the archive, `SHA256SUMS`, an SPDX SBOM, [buil
 | Same components | **Guaranteed.** A release records the digest of each component image, and unchanged components are reused byte for byte |
 | Bit-for-bit rebuild | **Goal, not a promise.** We measure it, and publish which components achieve it |
 
-First measurement, on 2026-12-23: Docker and Podman built the same recipes on the same day. Every file in the two trees was identical except `bin/minizinc`. CBC's static libraries, which are linked into it, already differed. We have not looked for the cause **[T]**. HiGHS and SCIP, added later that day, came out identical **[T]**. But SCIP stores the kernel version of the machine that builds it **[T]**, so its files will differ on a machine with another kernel **[A]**. MiniZinc and CBC also store the build date. We do not set `SOURCE_DATE_EPOCH`, because `minizinc` then prints "1970" in its copyright line **[T]**. Phase 6 continues from here.
+First measurement, on 2026-12-23: Docker and Podman built the same recipes on the same day. Every file in the two trees was identical except `bin/minizinc`. CBC's static libraries, which are linked into it, already differed. We have not looked for the cause **[T]**. HiGHS, SCIP and Picat, added later that day, came out identical **[T]**. But SCIP stores the kernel version of the machine that builds it **[T]**, so its files will differ on a machine with another kernel **[A]**. MiniZinc and CBC also store the build date. We do not set `SOURCE_DATE_EPOCH`, because `minizinc` then prints "1970" in its copyright line **[T]**. Phase 6 continues from here.
 
 ## Developer commands
 
@@ -395,7 +399,7 @@ uv run ocs licenses             list licences and check their hashes
 
 | Risk | Response |
 |---|---|
-| A component's licence is unclear | CI refuses to publish it. The rest of the release goes ahead |
+| A component's licence is unclear | CI refuses to publish it, unless the maintainer has recorded an exception. The rest of the release goes ahead |
 | A solver returns wrong answers | Independent solution checks, regression models, and the option to drop a solver from a release |
 | An upstream project goes quiet | The matrix records activity, and sources are mirrored |
 | A new MiniZinc breaks a solver's library, as happened to JaCoP | Conformance tests run every solver on each MiniZinc update |
@@ -404,7 +408,7 @@ uv run ocs licenses             list licences and check their hashes
 
 ## Open questions
 
-1. **Picat:** does `fzn_picat` have a licence by Phase 2? If not, we use the [fallback](solver-matrix.md#picat-sat).
+1. **Picat:** will `fzn_picat` get a licence, and may the engine's [code from SB-Prolog](solver-matrix.md#picat-third-party-code) be used under the MPL-2.0?
 2. **Yuck:** which commit is release 20260620 meant to be?
 3. **CPU variants:** is an `x86-64-v3` build measurably faster?
 4. **Choco:** are its ANTLR and xcsp3-tools licences fully covered?

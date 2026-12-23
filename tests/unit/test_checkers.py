@@ -70,6 +70,24 @@ def test_golomb():
     assert not checkers.golomb({"mark": RULER["mark"][::-1]})
 
 
+def test_cumulative():
+    assert checkers.cumulative({"B": 0})
+    assert not checkers.cumulative({"B": 1})  # tasks 1 and 4 would need 4 of the 2 units
+    assert not checkers.cumulative({"B": -1})
+
+
+# Which of x1 to x40 are 1. SCIP and Gecode both found this.
+LINEAR01 = {2, 5, 6, 7, 12, 14, 15, 16, 17, 20, 22, 28, 29, 30, 31, 33, 34, 36, 39}
+
+
+def test_linear01():
+    good = {f"x{i}": int(i in LINEAR01) for i in range(1, 41)}
+    assert checkers.linear01(good)
+    assert not checkers.linear01(good | {"x40": 1})
+    assert not checkers.linear01(good | {"x2": 0, "x4": 1, "x32": 1})  # the first sum is right
+    assert not checkers.linear01({f"x{i}": 0 for i in range(1, 41)})
+
+
 def stopped(**changes) -> Result:
     """What a good solver returns when it is stopped during the Golomb model."""
     good = {"exit_code": 0, "solutions": [], "status": "UNKNOWN", "errors": [], "bad_lines": []}

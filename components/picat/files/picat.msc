@@ -1,0 +1,11 @@
+{
+  "id": "org.picat-lang.picat",
+  "name": "Picat SAT",
+  "version": "4.0.1",
+  "mznlib": "../picat",
+  "executable": "../../../bin/fzn-picat",
+  "tags": ["sat", "int"],
+  "stdFlags": ["-a", "-f", "-n", "-p"],
+  "supportsFzn": true,
+  "needsSolns2Out": true
+}

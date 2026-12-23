@@ -116,6 +116,23 @@ def test_floats(component, solve):
         assert result.status in ("ERROR", "UNKNOWN")
 
 
+def test_cumulative(solve):
+    result = solve("cumulative01.mzn")
+    assert len(result.solutions) == 1
+    assert checkers.cumulative(result.solutions[0])
+    assert (result.status, result.exit_code) == (None, 0)
+
+
+# Only for Picat, whose bug it was. Other solvers can take much longer.
+def test_picat_linear01(make_target, project, pytestconfig):
+    if pytestconfig.getoption("--solver") not in (None, "picat"):
+        pytest.skip("another solver was chosen")
+    result = make_target().solve(project.components["picat"].solver.id, "linear01.mzn")
+    assert len(result.solutions) == 1
+    assert checkers.linear01(result.solutions[0])
+    assert (result.status, result.errors, result.exit_code) == (None, [], 0)
+
+
 @timing
 @one_or_two_threads
 def test_time_limit(component, solve, args):

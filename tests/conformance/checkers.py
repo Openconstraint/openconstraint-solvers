@@ -1,5 +1,10 @@
 """Checks solutions in plain Python. Shares no code with MiniZinc or the solvers."""
 
+import re
+from pathlib import Path
+
+LINEAR01 = Path(__file__).parents[1] / "models" / "linear01.mzn"
+
 WEIGHTS = (5, 8, 3, 11, 7, 9, 4, 6)
 VALUES = (12, 17, 6, 25, 14, 19, 9, 13)
 CAPACITY = 26
@@ -67,6 +72,24 @@ def golomb(solution: dict) -> bool:
         and mark[0] == 0
         and min(distances) > 0
         and len(set(distances)) == len(distances)
+    )
+
+
+def cumulative(solution: dict) -> bool:
+    tasks = [(3, 1, 2), (2, 1, 1), (2, 1, 1), (3, solution["B"], 2)]  # start, duration, units
+    used = [sum(u for s, d, u in tasks if s <= time < s + d) for time in range(5)]
+    return solution["B"] in (0, 1) and max(used) <= 2
+
+
+def linear01(solution: dict) -> bool:
+    """Check the 15 sums, whose 600 coefficients are read from the model."""
+    lines = LINEAR01.read_text().splitlines()
+    sums = [line.split("==") for line in lines if line.startswith("constraint ")]
+    terms = [re.findall(r"(\d+)\*(x\d+)", left) for left, _ in sums]
+    assert [len(row) for row in terms] == [40] * 15
+    return all(value in (0, 1) for value in solution.values()) and all(
+        sum(int(factor) * solution[name] for factor, name in row) == int(total.strip(" ;"))
+        for row, (_, total) in zip(terms, sums, strict=True)
     )
 
 

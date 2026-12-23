@@ -60,8 +60,22 @@ uv run ocs test --target archive   # the same tests on the unpacked archive
 uv run ocs test --solver gecode    # one solver only
 ```
 
+With [just](https://just.systems) installed, the `justfile` has shortcuts for these, plus `format` and `clean`. CI does not use it.
+
+```sh
+just                          # list the recipes
+just check                    # the fast CI checks: lint, unit tests, licences
+just test                     # assemble, then test the Podman image
+just test --solver gecode     # one solver only
+just test-docker              # the same on the real Docker daemon, whatever DOCKER_HOST says
+just test-archive             # the same on the unpacked archive
+just test-all                 # all three targets at once
+just ocs build gecode         # any other ocs command
+```
+
+- Put new logic in `ocs`, not in the `justfile`.
 - `build`, `assemble` and `test` take `--engine docker|podman`. The default is `$OCS_ENGINE`, else Podman if it is installed, else Docker.
-- Run `assemble` again before `test` after any change to a component.
+- Run `assemble` again before `test` after any change to a component. The `just test` recipes do this themselves.
 - If `DOCKER_HOST` points at Podman, `ocs` refuses `--engine docker`. To use the real Docker daemon, prefix the command: `DOCKER_HOST=unix:///var/run/docker.sock uv run ocs test --engine docker`.
 - Do not claim a Docker result unless the real Docker daemon ran it.
 

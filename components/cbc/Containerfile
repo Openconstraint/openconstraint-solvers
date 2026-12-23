@@ -1,0 +1,23 @@
+# check=skip=InvalidDefaultArgInFrom
+ARG BUILD_IMAGE
+FROM ${BUILD_IMAGE} AS build
+ARG JOBS=4
+COPY sources/ /sources/
+# Cbc's build expects its dependencies as directories next to its own.
+RUN mkdir /src /build \
+ && tar -xzf /sources/cbc.tar.gz -C /src --strip-components=1 \
+ && for name in CoinUtils Osi Clp Cgl; do \
+      archive="$(echo "${name}" | tr '[:upper:]' '[:lower:]')" \
+      && mkdir "/tmp/${archive}" \
+      && tar -xzf "/sources/${archive}.tar.gz" -C "/tmp/${archive}" --strip-components=1 \
+      && mv "/tmp/${archive}/${name}" /src/ || exit 1; \
+    done \
+ && cd /build \
+ && /src/configure --prefix=/dev-files --disable-shared --enable-static --with-pic \
+      --disable-zlib --disable-bzlib --without-blas --without-lapack --enable-cbc-parallel \
+      CFLAGS="-O3 -DNDEBUG" CXXFLAGS="-O3 -DNDEBUG -std=c++14" \
+ && make -j "${JOBS}" && make install
+
+FROM scratch
+COPY --from=build /dev-files/ /dev-files/
+COPY licenses/ /tree/licenses/

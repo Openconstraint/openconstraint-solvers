@@ -1,0 +1,65 @@
+name     = "cbc"
+version  = "2.10.13"
+licenses = ["EPL-2.0", "EPL-1.0"]
+needs    = []
+
+[[source]]
+name   = "cbc"
+repo   = "https://github.com/coin-or/Cbc"
+ref    = "releases/2.10.13"
+commit = "8e898d0a4ab7bb5b202c2ebbf3f2d2c0823c1e9d"
+url    = "https://codeload.github.com/coin-or/Cbc/tar.gz/8e898d0a4ab7bb5b202c2ebbf3f2d2c0823c1e9d"
+sha256 = "4cbad43146ca6c730067fb3a482f8d5e2d9b7b936a2727ad057b5f3cf6f1bbd0"
+[source.license_files]
+"LICENSE" = "5af94e656b0a51f0694901e8ee715dfb738ab65b88e8e2b9c52fa80340fa1500"
+"Cbc/LICENSE" = "0076749b626931ea5aaee25ddd5019fbfd96da78243cc0d5bd24fe246500981f"
+
+[[source]]
+name   = "clp"
+repo   = "https://github.com/coin-or/Clp"
+ref    = "releases/1.17.11"
+commit = "9310c186d546e21d482be3455166ee6fb4cd6302"
+url    = "https://codeload.github.com/coin-or/Clp/tar.gz/9310c186d546e21d482be3455166ee6fb4cd6302"
+sha256 = "d3e9e3217d48431569246c908229c51a42e4b689b72200751066d86c41b37135"
+[source.license_files]
+"LICENSE" = "5af94e656b0a51f0694901e8ee715dfb738ab65b88e8e2b9c52fa80340fa1500"
+"Clp/LICENSE" = "0076749b626931ea5aaee25ddd5019fbfd96da78243cc0d5bd24fe246500981f"
+
+[[source]]
+name   = "cgl"
+repo   = "https://github.com/coin-or/Cgl"
+ref    = "releases/0.60.10"
+commit = "1a63715dbb33997701b896f62afec7651a2b3cac"
+url    = "https://codeload.github.com/coin-or/Cgl/tar.gz/1a63715dbb33997701b896f62afec7651a2b3cac"
+sha256 = "a15909a60b1bb2e85724ee01c41f9a1b2cf0e2a12a517e3e3ee474a471ab0b41"
+[source.license_files]
+"LICENSE" = "5af94e656b0a51f0694901e8ee715dfb738ab65b88e8e2b9c52fa80340fa1500"
+"Cgl/LICENSE" = "0076749b626931ea5aaee25ddd5019fbfd96da78243cc0d5bd24fe246500981f"
+
+[[source]]
+name   = "osi"
+repo   = "https://github.com/coin-or/Osi"
+ref    = "releases/0.108.12"
+commit = "b3dbb7c910a9992717b1107542606262296a0e7e"
+url    = "https://codeload.github.com/coin-or/Osi/tar.gz/b3dbb7c910a9992717b1107542606262296a0e7e"
+sha256 = "5e5de95cc6f52b4f94291e5804197bdba656d6e750e8b20f66fab4a58fc35896"
+[source.license_files]
+"LICENSE" = "5af94e656b0a51f0694901e8ee715dfb738ab65b88e8e2b9c52fa80340fa1500"
+"Osi/LICENSE" = "0076749b626931ea5aaee25ddd5019fbfd96da78243cc0d5bd24fe246500981f"
+
+[[source]]
+name   = "coinutils"
+repo   = "https://github.com/coin-or/CoinUtils"
+ref    = "releases/2.11.13"
+commit = "1f3484e0578944a506452e1e35360c09e1490315"
+url    = "https://codeload.github.com/coin-or/CoinUtils/tar.gz/1f3484e0578944a506452e1e35360c09e1490315"
+sha256 = "34e8fb10aa35ae3139d297fc962cf18ab7e92fa7425ab1e9c6b7de3e677209c9"
+[source.license_files]
+"LICENSE" = "5af94e656b0a51f0694901e8ee715dfb738ab65b88e8e2b9c52fa80340fa1500"
+"CoinUtils/LICENSE" = "0076749b626931ea5aaee25ddd5019fbfd96da78243cc0d5bd24fe246500981f"
+
+# CBC is linked into the minizinc binary, which offers it as this solver.
+[solver]
+id               = "org.minizinc.mip.coin-bc"
+capabilities     = ["float_vars", "set_vars"]
+time_limit_grace = 15.0  # it took 16 s for a 4 s limit on a busy machine

@@ -70,6 +70,7 @@ components/
     Containerfile        build recipe; last stage is FROM scratch
     NOTICE               optional, notices that upstream keeps only inside source files, and our changes
     patches/             optional, fixes for upstream bugs that no release has yet
+    files/               optional, other files that the build needs
     solver.msc           MiniZinc solver configuration, when we own it
     launcher             optional, for JVM solvers
   ...
@@ -373,7 +374,7 @@ Each release contains the images, the archive, `SHA256SUMS`, an SPDX SBOM, [buil
 | Same components | **Guaranteed.** A release records the digest of each component image, and unchanged components are reused byte for byte |
 | Bit-for-bit rebuild | **Goal, not a promise.** We measure it, and publish which components achieve it |
 
-First measurement, on 2026-12-23: Docker and Podman built the same recipes on the same day. Every file in the two trees was identical except `bin/minizinc`. CBC's static libraries, which are linked into it, already differed. We have not looked for the cause **[T]**. HiGHS and SCIP, added later that day, came out identical **[T]**. But SCIP stores the kernel version of the machine that builds it, so another machine gives other files **[T]**. MiniZinc and CBC also store the build date. We do not set `SOURCE_DATE_EPOCH`, because `minizinc` then prints "1970" in its copyright line **[T]**. Phase 6 continues from here.
+First measurement, on 2026-12-23: Docker and Podman built the same recipes on the same day. Every file in the two trees was identical except `bin/minizinc`. CBC's static libraries, which are linked into it, already differed. We have not looked for the cause **[T]**. HiGHS and SCIP, added later that day, came out identical **[T]**. But SCIP stores the kernel version of the machine that builds it **[T]**, so its files will differ on a machine with another kernel **[A]**. MiniZinc and CBC also store the build date. We do not set `SOURCE_DATE_EPOCH`, because `minizinc` then prints "1970" in its copyright line **[T]**. Phase 6 continues from here.
 
 ## Developer commands
 

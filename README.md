@@ -16,19 +16,21 @@ It targets Linux x86-64 first, then ARM64.
 
 ## Solvers
 
-| Solver | Type | Licence |
-|---|---|---|
-| OR-Tools CP-SAT | CP/SAT/LP hybrid | Apache-2.0 |
-| Gecode | Constraint programming | MIT |
-| Chuffed | Lazy clause generation | MIT |
-| Pumpkin | Lazy clause generation | MIT OR Apache-2.0 |
-| Huub | Lazy clause generation | MPL-2.0 |
-| Choco | CP and lazy clause generation | BSD-3-Clause |
-| HiGHS | Mixed integer programming | MIT |
-| COIN-OR CBC | Mixed integer programming | EPL-2.0 |
-| SCIP | Mixed integer programming | Apache-2.0 |
-| Yuck | Local search | MPL-2.0 |
-| Picat SAT | SAT compilation | MPL-2.0 engine; front end [being clarified](docs/solver-matrix.md#picat-sat) |
+All of them run through MiniZinc 2.11.1. Solvers marked "Works" build and pass their tests today. The others are planned for the [phase](docs/roadmap.md) shown, with the version we have pinned: the latest stable release on 2026-12-22.
+
+| Solver | Version | Type | Licence | Status |
+|---|---|---|---|---|
+| OR-Tools CP-SAT | 9.15 | CP/SAT/LP hybrid | Apache-2.0 | Phase 2 |
+| Gecode | 6.6.3 | Constraint programming | MIT | Works |
+| Chuffed | 0.14.0 | Lazy clause generation | MIT | Works |
+| Pumpkin | 0.5.0 | Lazy clause generation | MIT OR Apache-2.0 | Phase 2 |
+| Huub | 100.1.0 | Lazy clause generation | MPL-2.0 | Phase 2 |
+| Choco | 6.0.5 | CP and lazy clause generation | BSD-3-Clause | Phase 3 |
+| HiGHS | 1.16.1 | Mixed integer programming | MIT | Phase 2 |
+| COIN-OR CBC | 2.10.13 | Mixed integer programming | EPL-2.0 | Works |
+| SCIP | 10.1.0 | Mixed integer programming | Apache-2.0 | Phase 2 |
+| Yuck | 20260620 | Local search | MPL-2.0 | Phase 3 |
+| Picat SAT | 4.0#1 | SAT compilation | MPL-2.0 engine; front end [being clarified](docs/solver-matrix.md#picat-sat) | Phase 2 |
 
 All of these allow commercial SaaS use and redistribution without a paid licence, except that Picat SAT's front end is still unconfirmed.
 

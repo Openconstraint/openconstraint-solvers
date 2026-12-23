@@ -1,0 +1,36 @@
+"""The README states versions by hand. These tests keep them equal to the manifests."""
+
+from pathlib import Path
+
+from ocs.manifest import load_components
+
+ROOT = Path(__file__).parents[2]
+README = (ROOT / "README.md").read_text(encoding="utf-8")
+COMPONENTS = load_components(ROOT / "components")
+
+
+def solver_table() -> dict[str, dict[str, str]]:
+    """The rows of the table under "## Solvers", by the solver's name."""
+    lines = README.partition("\n## Solvers\n")[2].partition("\n## ")[0].splitlines()
+    cells = [[c.strip() for c in line.strip("|").split("|")] for line in lines if line[:1] == "|"]
+    header, _, *rows = cells
+    return {row[0]: dict(zip(header, row, strict=True)) for row in rows}
+
+
+def test_table_has_the_version_of_every_solver_we_build():
+    table = solver_table()
+    for component in COMPONENTS.values():
+        if component.solver:
+            (row,) = [r for name, r in table.items() if component.name in name.lower()]
+            # Picat calls its release 4.0#1, which cannot be part of an image tag.
+            assert row["Version"].replace("#", ".") == component.version, component.name
+            assert row["Status"] == "Works", component.name
+
+
+def test_table_does_not_claim_solvers_we_do_not_build():
+    working = [name for name, row in solver_table().items() if row["Status"] == "Works"]
+    assert len(working) == len([c for c in COMPONENTS.values() if c.solver])
+
+
+def test_minizinc_version():
+    assert f"MiniZinc {COMPONENTS['minizinc'].version}" in README

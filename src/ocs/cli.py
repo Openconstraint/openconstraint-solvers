@@ -54,7 +54,7 @@ def _assemble(args: argparse.Namespace) -> int:
     project = load_project(_find_root())
     engine = Engine(args.engine)
     engine.verify()
-    assemble(project, engine, args.version)
+    assemble(project, engine, args.version, build_missing=not args.no_build)
     return 0
 
 
@@ -105,6 +105,9 @@ def _parser() -> argparse.ArgumentParser:
 
     assemble_ = commands.add_parser("assemble", help="make the images and the archive")
     assemble_.add_argument("--version", default="dev", help="default: dev")
+    assemble_.add_argument(
+        "--no-build", action="store_true", help="stop if a component has no local image"
+    )
     _add_engine(assemble_)
     assemble_.set_defaults(run=_assemble)
 

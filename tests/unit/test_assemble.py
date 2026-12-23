@@ -178,6 +178,28 @@ def test_assemble_refuses_a_binary_that_needs_a_newer_system(root):
     assert engine.targets == {}
 
 
+def test_no_build_refuses_a_missing_image(root):
+    engine = TreeEngine()
+    engine.local = {"bad", "cbc"}
+    engine.registry = {"minizinc"}
+    with pytest.raises(BuildError, match="minizinc.*no local image"):
+        assemble(load_project(root), engine, "1.0", build_missing=False)
+    assert engine.built == []
+    assert engine.local == {"bad", "cbc"}  # nothing was pulled either
+
+
+def test_no_build_option_uses_the_images_that_are_there(root, monkeypatch, capsys):
+    (root / "dist").mkdir()
+    (root / "dist/Containerfile").write_text("FROM scratch\n")
+    engine = TreeEngine()
+    monkeypatch.setattr("ocs.cli.Engine", lambda name: engine)
+    assert main(["assemble", "--no-build"]) == 1
+    assert "no local image" in capsys.readouterr().err
+    engine.local = {"bad", "cbc", "minizinc"}
+    assert main(["assemble", "--no-build"]) == 0
+    assert set(engine.built) == {"minizinc-solvers"}
+
+
 def test_assemble_command_checks_the_version(root, monkeypatch, capsys):
     monkeypatch.setattr("ocs.cli.Engine", lambda name: TreeEngine())
     assert main(["assemble", "--version", "1.0 beta"]) == 1

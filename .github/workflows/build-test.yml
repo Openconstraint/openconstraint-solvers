@@ -3,11 +3,6 @@ name: Build and test
 
 on:
   workflow_call:
-    inputs:
-      push:
-        description: Keep the tested component images, so that the caller can publish them
-        type: boolean
-        required: true
 
 env:
   UV_LOCKED: "1"
@@ -28,14 +23,23 @@ jobs:
       - run: uv run pytest
       - run: uv run ocs licenses
 
-  # Four small components fit in one job. OR-Tools (Phase 2) needs one job per component.
-  package:
+  component:
+    name: component (${{ matrix.engine }}, ${{ matrix.group.name }})
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
         engine: [docker, podman]
+        # Components that need each other share a group. Built apart, the published CBC would not
+        # be the one that is linked into minizinc.
+        group:
+          - name: minizinc
+            components: cbc minizinc
+          - name: gecode
+            components: gecode
+          - name: chuffed
+            components: chuffed
     env:
       OCS_ENGINE: ${{ matrix.engine }}
     steps:
@@ -46,22 +50,54 @@ jobs:
         with:
           version: "0.14.0"
       - run: uv sync --locked
-      - run: uv run ocs build
-      - run: uv run ocs assemble
+      - run: uv run ocs build ${{ matrix.group.components }}
+      # The file has its group's name, because `package` unpacks all artifacts into one directory.
+      - if: matrix.engine == 'docker'
+        run: >-
+          docker save --output component-images-${{ matrix.group.name }}.tar
+          $(docker images --format '{{.Repository}}:{{.Tag}}'
+          'ghcr.io/openconstraint/minizinc-solvers/components/*')
+      - if: matrix.engine == 'podman'
+        run: >-
+          podman save --multi-image-archive --output component-images-${{ matrix.group.name }}.tar
+          $(podman images --format '{{.Repository}}:{{.Tag}}'
+          'ghcr.io/openconstraint/minizinc-solvers/components/*')
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: component-images-${{ matrix.engine }}-${{ matrix.group.name }}
+          path: component-images-${{ matrix.group.name }}.tar
+          if-no-files-found: error
+          retention-days: 1
+
+  package:
+    needs: component
+    # Without this, a failed build would skip this job, and GitHub counts a skipped required check
+    # as passed. The first step fails instead.
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [docker, podman]
+    env:
+      OCS_ENGINE: ${{ matrix.engine }}
+    steps:
+      - run: test "${{ needs.component.result }}" = success
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.14.0"
+      - run: uv sync --locked
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: component-images-${{ matrix.engine }}-*
+          path: component-images
+          merge-multiple: true
+      - run: for file in component-images/*.tar; do ${{ matrix.engine }} load --input "$file"; done
+      - run: uv run ocs assemble --no-build
       - run: uv run ocs test
       - if: matrix.engine == 'docker'
         run: uv run ocs test --target archive
-
-      # master.yml publishes these files, and not a second build of them.
-      - if: inputs.push && matrix.engine == 'docker'
-        run: >-
-          docker save --output component-images.tar
-          $(docker images --format '{{.Repository}}:{{.Tag}}'
-          'ghcr.io/openconstraint/minizinc-solvers/components/*')
-      - if: inputs.push && matrix.engine == 'docker'
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: component-images
-          path: component-images.tar
-          if-no-files-found: error
-          retention-days: 1

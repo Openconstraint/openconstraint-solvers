@@ -68,7 +68,8 @@ components/
   gecode/
     component.toml       pin, source, licence, update rule, dependencies
     Containerfile        build recipe; last stage is FROM scratch
-    NOTICE               optional, notices that upstream keeps only inside source files
+    NOTICE               optional, notices that upstream keeps only inside source files, and our changes
+    patches/             optional, fixes for upstream bugs that no release has yet
     solver.msc           MiniZinc solver configuration, when we own it
     launcher             optional, for JVM solvers
   ...
@@ -165,7 +166,7 @@ Standard public runners have [4 CPUs, 16 GB RAM and 14 GB disk](https://docs.git
 |---|---|---|---|---|
 | 19–21 min | 18–22 min | 6–35 min | 6–27 min | 6–7 min |
 
-On a 20-core desktop Pumpkin and Huub each built in under a minute, and Picat in 5 seconds **[T]**. On the same machine Podman built Chuffed in 24 s, and then Gecode in 147 s while CBC and MiniZinc took 200 s together. Docker needed 118 s and 142 s for the last two **[T]**. SCIP's time is unknown **[O]**. One job per component also keeps each within the 14 GB disk.
+On a 20-core desktop Pumpkin and Huub each built in under a minute, and Picat in 5 seconds **[T]**. On the same machine Podman built Chuffed in 24 s, and then Gecode in 147 s while CBC and MiniZinc took 200 s together. Docker needed 118 s and 142 s for the last two **[T]**. SCIP's time is unknown **[O]**.
 
 On GitHub's 4-core runners our own components took this long in the [first run](https://github.com/Openconstraint/openconstraint-solvers/actions/runs/51285057512) on 2026-12-23, one after the other **[T]**:
 
@@ -175,6 +176,17 @@ On GitHub's 4-core runners our own components took this long in the [first run](
 | Podman 4.9.3 | 2.7 min | 4.6 min | 0.4 min | 2.0 min | 10.5 min |
 
 The whole job includes the conformance tests. The Docker job also tests the archive and saves the images. Times vary: in [pull request 1](https://github.com/Openconstraint/openconstraint-solvers/pull/1) the same jobs took 12.4 and 10.9 minutes **[T]**.
+
+Later the same day each group of components got its own job, `component`, which also keeps it within the 14 GB disk. CBC and MiniZinc share a group, because CBC is linked into `minizinc`: built apart, the published CBC would not be the one inside it. The job `package` then loads the images, assembles and tests them, and builds nothing. The [first run](https://github.com/Openconstraint/openconstraint-solvers/actions/runs/51335703527) took 9.2 minutes for both engines together **[T]**:
+
+| Engine | CBC and MiniZinc | Gecode | Chuffed | `package` |
+|---|---|---|---|---|
+| Docker | 7.7 min | 7.9 min | 1.1 min | 1.1 min |
+| Podman | 5.0 min | 7.1 min | 1.2 min | 0.8 min |
+
+The [regression test for CBC](solver-matrix.md#cbc-time-limit) then added 13 to 20 s for each tested target. In the [first run with it](https://github.com/Openconstraint/openconstraint-solvers/actions/runs/51347043103) `package` took 1.7 min on Docker, which tests two targets, and 1.0 min on Podman. The whole run took 9.1 minutes **[T]**.
+
+GitHub counts a skipped required check as passed, and skips a job when the job it needs has failed. So `package` always runs, and its first step fails if a build did. We tried it with a [commit that broke Chuffed's recipe](https://github.com/Openconstraint/openconstraint-solvers/actions/runs/51337710501): both `package` checks failed and the pull request was blocked. A cancelled run blocks it too **[T]**.
 
 ### Optimisation
 

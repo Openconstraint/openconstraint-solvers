@@ -1,0 +1,43 @@
+CBC said "infeasible" when its time limit ended pre-processing, also for models with solutions.
+
+Backport of a part of https://github.com/coin-or/Cbc/commit/f3ef9889c8a040073e37097fed2572cd523571d3
+which is on CBC's master branch but in no release up to 2.10.13.
+
+--- a/Cbc/src/CbcSolver.cpp
++++ b/Cbc/src/CbcSolver.cpp
+@@ -4457,9 +4457,13 @@
+                   break;
+                 }
+ #endif
++                // Pre-processing also returns NULL when it runs out of time. That proves nothing.
++                const bool preprocStoppedOnTime = !solver2 && babModel_->maximumSecondsReached();
+                 if (!noPrinting_) {
+                   if (!solver2) {
+-                    sprintf(generalPrint, "Pre-processing says infeasible or unbounded");
++                    sprintf(generalPrint, preprocStoppedOnTime
++                        ? "Pre-processing stopped on time limit"
++                        : "Pre-processing says infeasible or unbounded");
+                     generalMessageHandler->message(CLP_GENERAL, generalMessages)
+                       << generalPrint
+                       << CoinMessageEol;
+@@ -4468,7 +4472,19 @@
+                     //     solver2->getNumRows(),solver2->getNumCols(),solver2->getNumElements());
+                   }
+                 }
+-                if (!solver2) {
++                if (preprocStoppedOnTime) {
++                  // say stopped for solution
++                  integerStatus = 3;
++                  delete saveSolver;
++                  saveSolver = NULL;
++                  model_.setProblemStatus(1);
++                  model_.setSecondaryStatus(4);
++                  babModel_->setProblemStatus(1);
++                  babModel_->setSecondaryStatus(4);
++                  // Callers read the solution from the solver, which still has the relaxation's.
++                  if (model_.bestSolution())
++                    model_.solver()->setColSolution(model_.bestSolution());
++                } else if (!solver2) {
+                   // say infeasible for solution
+                   integerStatus = 6;
+                   delete saveSolver;

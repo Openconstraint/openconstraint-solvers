@@ -1,12 +1,13 @@
 """The `ocs` command. Parses arguments and prints results; the work is done elsewhere."""
 
 import argparse
+import subprocess
 import sys
 import tempfile
 from pathlib import Path
 
 from ocs import sources
-from ocs.assemble import CollisionError, assemble
+from ocs.assemble import NAME, CollisionError, archive_path, assemble
 from ocs.build import BuildError, build_component, load_project
 from ocs.engine import NAMES, Engine, EngineError, default_engine
 from ocs.manifest import ManifestError, build_order, load_components, load_toolchain
@@ -57,6 +58,28 @@ def _assemble(args: argparse.Namespace) -> int:
     return 0
 
 
+def _test(args: argparse.Namespace) -> int:
+    project = load_project(_find_root())
+    target = args.target or args.engine
+    built_by = args.engine if target == "archive" else target
+    found = archive_path(project, built_by, args.version).is_file()
+    if target != "archive":
+        engine = Engine(target)
+        engine.verify()
+        found = found and engine.exists(f"{NAME}:{args.version}")
+    if not found:
+        raise BuildError(
+            f"nothing to test, run this first: "
+            f"ocs assemble --engine {built_by} --version {args.version}"
+        )
+    command = [sys.executable, "-m", "pytest", "tests/conformance", "-n", "4"]
+    command += ["--dist", "loadgroup", "--target", target, "--archive-engine", built_by]
+    command += ["--package-version", args.version]
+    if args.solver:
+        command += ["--solver", args.solver]
+    return subprocess.run(command, cwd=project.root).returncode
+
+
 def _add_engine(parser: argparse.ArgumentParser) -> None:
     parser.add_argument(
         "--engine",
@@ -82,6 +105,13 @@ def _parser() -> argparse.ArgumentParser:
     assemble_.add_argument("--version", default="dev", help="default: dev")
     _add_engine(assemble_)
     assemble_.set_defaults(run=_assemble)
+
+    test = commands.add_parser("test", help="run the conformance tests")
+    test.add_argument("--target", choices=(*NAMES, "archive"), help="default: the engine")
+    test.add_argument("--solver", help="test this component only")
+    test.add_argument("--version", default="dev", help="default: dev")
+    _add_engine(test)
+    test.set_defaults(run=_test)
     return parser
 
 

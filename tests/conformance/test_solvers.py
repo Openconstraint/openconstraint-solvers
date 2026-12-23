@@ -1,0 +1,123 @@
+"""Every solver through `minizinc --json-stream`, against what its manifest declares.
+
+An undeclared capability is tested too: it must fail clearly, and never give a wrong answer.
+"""
+
+import json
+import subprocess
+
+import checkers
+import pytest
+
+from ocs.assemble import NAME
+
+# One worker runs these one after the other, so that they do not disturb each other's timing.
+timing = pytest.mark.xdist_group("timing")
+
+
+def declares(component, capability: str) -> bool:
+    return capability in component.solver.capabilities
+
+
+def test_version_matches_pin(component, engine, tree, version):
+    if engine is None:
+        minizinc = [tree / "bin" / "minizinc"]
+    else:
+        minizinc = engine.run_command(f"{NAME}:{version}")  # with the image's own entrypoint
+    done = subprocess.run([*minizinc, "--solvers-json"], capture_output=True, check=True)
+    versions = {solver["id"]: solver["version"] for solver in json.loads(done.stdout)}
+    # CBC reports "2.10.13/1.17.11", with the version of Clp.
+    assert versions[component.solver.id].partition("/")[0] == component.version
+
+
+def test_satisfaction(solve):
+    result = solve("queens.mzn")
+    assert len(result.solutions) == 1
+    assert checkers.queens(result.solutions[0])
+    # MiniZinc gives no status when it stops at the first solution.
+    assert (result.status, result.exit_code) == (None, 0)
+
+
+def test_optimisation(solve):
+    result = solve("knapsack.mzn")
+    assert checkers.knapsack(result.solutions[-1])
+    assert checkers.knapsack_value(result.solutions[-1]) == checkers.KNAPSACK_OPTIMUM
+    assert (result.status, result.exit_code) == ("OPTIMAL_SOLUTION", 0)
+
+
+def test_infeasible(solve):
+    result = solve("pigeonhole.mzn")
+    assert result.solutions == []
+    assert (result.status, result.exit_code) == ("UNSATISFIABLE", 0)
+
+
+def test_all_solutions(component, solve):
+    result = solve("enumerate.mzn", "-a")
+    distinct = {tuple(solution["x"]) for solution in result.solutions}
+    assert all(map(checkers.enumerate_, result.solutions))
+    assert len(distinct) == len(result.solutions)
+    if declares(component, "all_solutions"):
+        assert len(distinct) == checkers.ENUMERATE_COUNT
+        assert result.status == "ALL_SOLUTIONS"
+    else:
+        assert result.status != "ALL_SOLUTIONS"
+
+
+def test_num_solutions(component, solve):
+    result = solve("enumerate.mzn", "-n", "2")
+    if declares(component, "num_solutions"):
+        assert len({tuple(solution["x"]) for solution in result.solutions}) == 2
+        assert len(result.solutions) == 2
+        assert all(map(checkers.enumerate_, result.solutions))
+        assert result.exit_code == 0
+    else:
+        assert result.exit_code != 0
+        assert any("`-n'" in error for error in result.errors)
+
+
+def test_intermediate_solutions(component, solve):
+    result = solve("knapsack.mzn", "-i")
+    assert all(map(checkers.knapsack, result.solutions))
+    values = [checkers.knapsack_value(solution) for solution in result.solutions]
+    assert values == sorted(values)
+    assert values[-1] == checkers.KNAPSACK_OPTIMUM
+    if declares(component, "intermediate_solutions"):
+        assert len(values) >= 2
+
+
+def test_sets(component, solve):
+    result = solve("sets.mzn", "--time-limit", "10000")
+    if declares(component, "set_vars"):
+        assert len(result.solutions) == 1
+        assert checkers.sets(result.solutions[0])
+    else:
+        assert result.solutions == []
+        assert result.status != "UNSATISFIABLE"
+
+
+def test_floats(component, solve):
+    # Gecode finds good solutions but never finishes, so it needs the limit.
+    result = solve("floats.mzn", "--time-limit", "4000")
+    if declares(component, "float_vars"):
+        assert result.solutions
+        assert all(map(checkers.floats, result.solutions))
+        if result.status == "OPTIMAL_SOLUTION":
+            best = checkers.floats_value(result.solutions[-1])
+            assert best == pytest.approx(checkers.FLOATS_OPTIMUM, abs=checkers.TOLERANCE)
+    else:
+        assert result.solutions == []
+        assert result.status in ("ERROR", "UNKNOWN")
+
+
+@timing
+def test_time_limit(component, solve):
+    result = solve("golomb.mzn", "--time-limit", "3000")
+    assert result.status != "OPTIMAL_SOLUTION", "the model is too easy to test a time limit"
+    assert result.seconds <= 3 + component.solver.time_limit_grace
+
+
+@timing
+def test_terminate(component, solve):
+    result = solve("golomb.mzn", term_after=2)
+    assert result.exit_code == 143
+    assert result.seconds <= 2 + component.solver.time_limit_grace

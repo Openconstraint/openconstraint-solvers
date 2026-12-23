@@ -1,0 +1,143 @@
+"""Runs MiniZinc in an image or in an unpacked tree, and parses its output."""
+
+import json
+import os
+import subprocess
+import tempfile
+import uuid
+from collections.abc import Mapping
+from dataclasses import dataclass
+from pathlib import Path
+
+from ocs.engine import Engine
+
+# Seconds until a run that ignores every limit is killed.
+DEADLINE = 90
+
+# Runs minizinc and reports its exit code, how many of its processes are left a second after it
+# ended, and when it started and ended. The same script runs in containers and on the host, so
+# leftover processes are counted in the same way everywhere. They are recognised by a variable
+# they inherit, and killed: they would hold the output open, and use up the test machine.
+PROBE = r"""
+start=$(date +%s.%N)
+env OCS_MARK="$OCS_ID" "${OCS_MINIZINC:-minizinc}" "$@" & p=$!
+( trap 'kill "$s"; exit' TERM; sleep "$OCS_DEADLINE" & s=$!; wait "$s"; kill -KILL "$p" ) \
+  >/dev/null 2>&1 & watchdog=$!
+[ -n "$OCS_TERM_AFTER" ] && { sleep "$OCS_TERM_AFTER"; kill -TERM "$p"; }
+wait "$p"; code=$?
+end=$(date +%s.%N)
+kill "$watchdog"
+sleep 1; n=0
+for file in $(grep -lzx "OCS_MARK=$OCS_ID" /proc/[0-9]*/environ 2>/dev/null); do
+  pid=${file#/proc/}; n=$((n+1)); kill -KILL "${pid%/environ}"
+done
+echo "ocs-probe $code $n $start $end" >&2
+"""
+
+
+@dataclass(frozen=True)
+class Result:
+    exit_code: int
+    solutions: list[dict]
+    status: str | None
+    errors: list[str]
+    bad_lines: list[str]
+    seconds: float
+    leftover: int
+
+
+def decode(value) -> object:
+    """Turn MiniZinc's {"set": [[4, 5], 7]} into {4, 5, 7}, at any depth."""
+    if isinstance(value, list):
+        return [decode(item) for item in value]
+    if not isinstance(value, dict):
+        return value
+    if value.keys() != {"set"}:
+        return {key: decode(item) for key, item in value.items()}
+    members = set()
+    for item in value["set"]:
+        members.update(range(item[0], item[1] + 1) if isinstance(item, list) else [item])
+    return members
+
+
+def parse_stream(stdout: str) -> tuple[list[dict], str | None, list[str], list[str]]:
+    """Return the solutions, the status, the errors, and the lines that should not be there."""
+    solutions, status, errors, bad_lines = [], None, [], []
+    for line in stdout.splitlines():
+        if not line.strip():
+            continue
+        try:
+            message = json.loads(line)
+            kind = message["type"]
+            if kind == "solution":
+                solutions.append(decode(message["output"]["json"]))
+            elif kind == "status":
+                status = message["status"]
+            elif kind == "error":
+                errors.append(f"{message['what']}: {message.get('message', '')}")
+        except (ValueError, KeyError, TypeError):
+            bad_lines.append(line)
+    return solutions, status, errors, bad_lines
+
+
+def _probe_environment(term_after: float | None) -> dict[str, str]:
+    return {
+        "OCS_ID": uuid.uuid4().hex,
+        "OCS_DEADLINE": str(DEADLINE),
+        "OCS_TERM_AFTER": "" if term_after is None else str(term_after),
+    }
+
+
+def _arguments(solver: str, args: tuple[str, ...], model: str) -> list[str]:
+    options = ["--solver", solver, "--json-stream", "--output-mode", "json"]
+    return ["-c", PROBE, "sh", *options, *args, model]
+
+
+def _run(command: list[str], env: Mapping[str, str] | None = None) -> Result:
+    done = subprocess.run(
+        command, env=env, stdin=subprocess.DEVNULL, capture_output=True, encoding="utf-8"
+    )
+    reports = [line for line in done.stderr.splitlines() if line.startswith("ocs-probe ")]
+    if not reports:
+        raise RuntimeError(f"the probe did not report, exit code {done.returncode}: {done.stderr}")
+    _, code, leftover, start, end = reports[-1].split()
+    solutions, status, errors, bad_lines = parse_stream(done.stdout)
+    seconds = float(end) - float(start)
+    return Result(int(code), solutions, status, errors, bad_lines, seconds, int(leftover))
+
+
+class ContainerTarget:
+    """MiniZinc in an image, run with the restrictions of Engine.run_command."""
+
+    def __init__(self, engine: Engine, image: str, models: Path, user: str | None = None):
+        self.engine = engine
+        self.image = image
+        self.models = models
+        self.user = user
+
+    def solve(self, solver: str, model: str, *args: str, term_after: float | None = None) -> Result:
+        command = self.engine.run_command(
+            self.image,
+            mounts={self.models: "/models"},
+            env=_probe_environment(term_after),
+            entrypoint="sh",
+            user=self.user,
+        )
+        return _run([*command, *_arguments(solver, args, f"/models/{model}")])
+
+
+class TreeTarget:
+    """MiniZinc in a directory on this machine, shielded from the user's own configuration."""
+
+    def __init__(self, minizinc: Path, models: Path):
+        self.minizinc = minizinc
+        self.models = models
+
+    def solve(self, solver: str, model: str, *args: str, term_after: float | None = None) -> Result:
+        hidden = ("MZN_SOLVER_PATH", "LD_LIBRARY_PATH")
+        env = {key: value for key, value in os.environ.items() if key not in hidden}
+        env |= _probe_environment(term_after)
+        env["OCS_MINIZINC"] = str(self.minizinc)
+        with tempfile.TemporaryDirectory(prefix="ocs-home-") as home:
+            env["HOME"] = home
+            return _run(["sh", *_arguments(solver, args, str(self.models / model))], env)

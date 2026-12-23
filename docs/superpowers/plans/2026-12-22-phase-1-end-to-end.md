@@ -516,11 +516,13 @@ class TreeTarget:      def __init__(self, minizinc: Path, models: Path)
 env OCS_MARK="$OCS_ID" "${OCS_MINIZINC:-minizinc}" "$@" & p=$!
 [ -n "$OCS_TERM_AFTER" ] && { sleep "$OCS_TERM_AFTER"; kill -TERM "$p"; }
 wait "$p"; code=$?; sleep 1; n=0
-for d in /proc/[0-9]*; do
-  tr '\0' '\n' 2>/dev/null <"$d/environ" | grep -qx "OCS_MARK=$OCS_ID" && n=$((n+1))
+for file in $(grep -lzx "OCS_MARK=$OCS_ID" /proc/[0-9]*/environ 2>/dev/null); do
+  pid=${file#/proc/}; n=$((n+1)); kill -KILL "${pid%/environ}"
 done
 echo "ocs-probe $code $n" >&2
 ```
+
+The script must also kill what it counts, and stop a run that never ends (corrected while implementing). A leftover solver keeps the output pipe open, so the archive tests would hang instead of reporting it. The full version is in `src/ocs/runner.py`.
 
 - `seconds` excludes the probe's one-second pause. `TreeTarget` sets `OCS_MINIZINC`, removes `MZN_SOLVER_PATH` and `LD_LIBRARY_PATH` from the environment and uses an empty `HOME`.
 
@@ -561,12 +563,13 @@ Gecode never finishes `floats.mzn` by itself, so the limit there is required.
 ```python
 def test_every_component_has_licence_files         # licenses/<component>/ exists and matches the manifests' hashes
 def test_no_python_in_tree                         # no *.py, no file named python*
+def test_restrictions_are_in_force                 # container targets: seen from inside, UID 65532, no capabilities, only `lo`, read-only root
 def test_arbitrary_user_id                         # container targets: user="12345:0" solves knapsack. Rootless Podman cannot map UIDs above 65535
 def test_runs_through_symlink                      # archive target: symlink in another directory
 def test_same_tree_everywhere                      # container targets: files and hashes in the dist image == archive
 ```
 
-- [ ] **Step 5: Add** `ocs test [--target docker|podman|archive] [--solver NAME]`, which runs pytest on `tests/conformance`. The archive target unpacks into a new temporary directory whose name contains a space. Use `-n 4`; mark `test_time_limit` and `test_terminate` with one `xdist_group` so timings are not disturbed.
+- [ ] **Step 5: Add** `ocs test [--target docker|podman|archive] [--engine E] [--solver NAME]`, which runs pytest on `tests/conformance`. `--engine` is the default target, and says whose archive to test. The archive target unpacks into a new temporary directory whose name contains a space. Use `-n 4`; mark `test_time_limit` and `test_terminate` with one `xdist_group` so timings are not disturbed.
 - [ ] **Step 6: Run** all three targets. Expected: all pass. `docker` needs a real Docker daemon: on a machine where `DOCKER_HOST` points at Podman, prefix `DOCKER_HOST=unix:///var/run/docker.sock`.
 - [ ] **Step 7: Check that the tests can fail.** Remove `num_solutions` from Gecode's manifest and run `uv run ocs test --solver gecode`. Expected: `test_num_solutions` fails. Restore it.
 - [ ] **Step 8: Commit** `test: add conformance tests for all targets`

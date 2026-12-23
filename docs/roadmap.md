@@ -58,7 +58,19 @@ Add CP-SAT, HiGHS, SCIP, Pumpkin, Huub and Picat SAT.
 - [ ] Time-limit overrun is measured per solver and recorded in `solvers.json`
 - [ ] Every solver is at least as fast as the upstream binary, within 5%, on the benchmark set, or the difference is explained
 
-## Phase 3: Java solvers
+## Phase 3: Updates
+
+Make a version bump cheap before more components arrive.
+
+**Scope:** `ocs update`, `[update]` rules in the manifests, update workflow. The command comes first, for one component at a time. The daily workflow then uses it.
+
+**Accepted when:**
+
+- [ ] `ocs update <component> <version>` writes the new version, commits, URLs and hashes into the manifest
+- [ ] The update workflow opens correct pull requests for a GitHub release, a git tag and an `http-page` source
+- [ ] It ignores a pre-release, reports a moved tag, and flags a changed licence file. Each has a test
+
+## Phase 4: Java solvers
 
 Add the GraalVM Community runtime, Choco and Yuck.
 
@@ -71,21 +83,19 @@ Add the GraalVM Community runtime, Choco and Yuck.
 - [ ] `OCS_JAVA_HOME` switches the JVM, and is tested with Temurin
 - [ ] No Java process survives a time limit or `SIGTERM`
 
-## Phase 4: Releases and updates
+## Phase 5: Releases
 
-**Scope:** release workflow, update detection, SBOM, attestations, source archive, `solvers.json`.
+**Scope:** release workflow, SBOM, attestations, source archive, `solvers.json`.
 
 **Accepted when:**
 
 - [ ] Pushing a release tag publishes images, archive, sources, SBOM, checksums and attestations
 - [ ] `gh attestation verify` succeeds on the published image and archive
 - [ ] The source archive covers every copyleft component
-- [ ] The update workflow opens correct pull requests for a GitHub release, a git tag and an `http-page` source
-- [ ] It ignores a pre-release, reports a moved tag, and flags a changed licence file. Each has a test
 - [ ] The documented Docker, Podman and Kubernetes examples are run in CI
 - [ ] `2026.xx.0` is released, and one downstream project uses it through `COPY --from` or the archive
 
-## Phase 5: Performance and reproducibility
+## Phase 6: Performance and reproducibility
 
 Every item here depends on measurement. "No change" is a valid result.
 
@@ -99,7 +109,7 @@ Every item here depends on measurement. "No change" is a valid result.
 
 A CPU variant ships only if it is at least 10% faster overall and no solver gets slower.
 
-## Phase 6: ARM64
+## Phase 7: ARM64
 
 GitHub offers [free ARM64 Linux runners for public repositories](https://docs.github.com/en/actions/reference/runners/github-hosted-runners), and manylinux has an `aarch64` image, so native builds are possible without emulation.
 
@@ -129,6 +139,8 @@ Made by the maintainer on 2026-12-22:
 | Default branch | `master` |
 | Image name | `ghcr.io/openconstraint/minizinc-solvers` |
 | Java runtime | The fastest we may ship: GraalVM Community |
+
+On 2026-12-23 the maintainer moved `ocs update` out of the release phase and into its own phase, right after Phase 2. Every later phase moved back by one number.
 
 Proposed, awaiting confirmation:
 

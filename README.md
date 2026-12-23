@@ -25,11 +25,11 @@ All of them run through MiniZinc 2.11.1. Solvers marked "Works" build and pass t
 | Chuffed | C++ | 0.14.0 | Lazy clause generation | MIT | Works |
 | Pumpkin | Rust | 0.5.0 | Lazy clause generation | MIT OR Apache-2.0 | Phase 2 |
 | Huub | Rust | 100.1.0 | Lazy clause generation | MPL-2.0 | Phase 2 |
-| Choco | Java | 6.0.5 | CP and lazy clause generation | BSD-3-Clause | Phase 3 |
+| Choco | Java | 6.0.5 | CP and lazy clause generation | BSD-3-Clause | Phase 4 |
 | HiGHS | C++ | 1.16.1 | Mixed integer programming | MIT | Works |
 | COIN-OR CBC | C++ | 2.10.13 | Mixed integer programming | EPL-2.0 | Works |
 | SCIP | C | 10.1.0 | Mixed integer programming | Apache-2.0 | Phase 2 |
-| Yuck | Scala | 20260620 | Local search | MPL-2.0 | Phase 3 |
+| Yuck | Scala | 20260620 | Local search | MPL-2.0 | Phase 4 |
 | Picat SAT | C, front end in Picat | 4.0#1 | SAT compilation | MPL-2.0 engine; front end [being clarified](docs/solver-matrix.md#picat-sat) | Phase 2 |
 
 All of these allow commercial SaaS use and redistribution without a paid licence, except that Picat SAT's front end is still unconfirmed.

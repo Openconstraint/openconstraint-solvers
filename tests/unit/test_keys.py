@@ -93,7 +93,7 @@ def test_capability_change_rebuilds_nothing(root, keys):
 
 
 def test_update_rule_change_rebuilds_nothing(root):
-    # The loader accepts [update] from Phase 4 on, so put it in by hand.
+    # The loader accepts [update] from Phase 3 on, so put it in by hand.
     toolchain = load_toolchain(root / "toolchains.toml")
     components = load_components(root / "components")
     before = component_keys(components, toolchain)

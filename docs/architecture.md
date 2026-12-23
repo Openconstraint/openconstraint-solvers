@@ -108,7 +108,7 @@ id           = "org.gecode.gecode"
 capabilities = ["all_solutions", "num_solutions", "intermediate_solutions", "float_vars", "set_vars"]
 # time_limit_grace = 15.0           # seconds a time limit may be overrun in tests, default 5
 
-[update]                             # added in Phase 4
+[update]                             # added in Phase 3
 kind    = "git-tag"                  # or github-release, http-page, commit
 pattern = '^release-(\d+\.\d+\.\d+)$'
 ```
@@ -204,7 +204,7 @@ Start with each project's own release flags and a plain x86-64 baseline. LTO, PG
   jre/                       Java runtime
   licenses/<component>/      licence texts, notices, and SOURCE: where to get the source code
   manifest.json              versions, commits, checksums, component keys
-  solvers.json               capability file (from Phase 4 on)
+  solvers.json               capability file (from Phase 5 on)
 ```
 
 Rules:
@@ -222,7 +222,7 @@ Choco and Yuck need Java 17 or later **[V]**.
 
 Ship **GraalVM Community 25**, reduced with `jlink`. It was the fastest runtime we may legally bundle. Let users supply their own JVM through `OCS_JAVA_HOME`.
 
-Pin for Phase 3: [`graal-25.6.5.1`](https://github.com/graalvm/graalvm-ce-builds/releases/tag/graal-25.6.5.1) (JDK 25.0.5.1), `graalvm-community-jdk-25i6-25.0.5.1_linux-x64_bin.tar.gz`, SHA-256 `d792848db26f1602f0a5cf2cd9279d9a652d32ab450d891ce616c9ca67e359d0` **[V]**. Our tests used 25.3.4.1, so repeat them with this version.
+Pin for Phase 4: [`graal-25.6.5.1`](https://github.com/graalvm/graalvm-ce-builds/releases/tag/graal-25.6.5.1) (JDK 25.0.5.1), `graalvm-community-jdk-25i6-25.0.5.1_linux-x64_bin.tar.gz`, SHA-256 `d792848db26f1602f0a5cf2cd9279d9a652d32ab450d891ce616c9ca67e359d0` **[V]**. Our tests used 25.3.4.1, so repeat them with this version.
 
 Temurin 25 is the fallback if GraalVM Community falls behind on security updates. For the last three security updates (25.0.4.1, 25.0.5 and 25.0.5.1) it followed Temurin by 6 to 12 days, going by [its](https://github.com/graalvm/graalvm-ce-builds/releases) and [Temurin's](https://github.com/adoptium/temurin25-binaries/releases) release dates **[V]**.
 
@@ -373,7 +373,7 @@ Each release contains the images, the archive, `SHA256SUMS`, an SPDX SBOM, [buil
 | Same components | **Guaranteed.** A release records the digest of each component image, and unchanged components are reused byte for byte |
 | Bit-for-bit rebuild | **Goal, not a promise.** We measure it, and publish which components achieve it |
 
-First measurement, on 2026-12-23: Docker and Podman built the same recipes on the same day. Every file in the two trees was identical except `bin/minizinc`. CBC's static libraries, which are linked into it, already differed. We have not looked for the cause **[T]**. HiGHS, added later that day, came out identical **[T]**. MiniZinc and CBC also store the build date. We do not set `SOURCE_DATE_EPOCH`, because `minizinc` then prints "1970" in its copyright line **[T]**. Phase 5 continues from here.
+First measurement, on 2026-12-23: Docker and Podman built the same recipes on the same day. Every file in the two trees was identical except `bin/minizinc`. CBC's static libraries, which are linked into it, already differed. We have not looked for the cause **[T]**. HiGHS, added later that day, came out identical **[T]**. MiniZinc and CBC also store the build date. We do not set `SOURCE_DATE_EPOCH`, because `minizinc` then prints "1970" in its copyright line **[T]**. Phase 6 continues from here.
 
 ## Developer commands
 
@@ -384,7 +384,7 @@ uv run ocs build gecode         build one component, or reuse it if the key exis
 uv run ocs assemble             build the images and archive
 uv run ocs test --solver gecode run conformance tests on the images
 uv run ocs test --target archive  run them on the unpacked archive
-uv run ocs update               check for new upstream versions (from Phase 4 on)
+uv run ocs update               check for new upstream versions (from Phase 3 on)
 uv run ocs licenses             list licences and check their hashes
 ```
 

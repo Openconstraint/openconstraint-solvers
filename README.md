@@ -2,7 +2,7 @@
 
 A reproducible MiniZinc distribution with as many free solvers as we can legally ship and reliably test.
 
-> **Status: early development.** MiniZinc, CBC, Gecode, Chuffed and HiGHS build and pass their tests. There is no release yet, so the commands under [Planned usage](#planned-usage) do not work today. You can [build it yourself](#build-it-yourself).
+> **Status: early development.** MiniZinc, CBC, Gecode, Chuffed, HiGHS and SCIP build and pass their tests. There is no release yet, so the commands under [Planned usage](#planned-usage) do not work today. You can [build it yourself](#build-it-yourself).
 
 ## What it will provide
 
@@ -21,7 +21,7 @@ All of them run through MiniZinc 2.11.1. Solvers marked "Works" build and pass t
 | Solver | Language | Version | Type | Licence | Status |
 |---|---|---|---|---|---|
 | Picat SAT | C, front end in Picat | 4.0#1 | SAT compilation | MPL-2.0 engine; front end [being clarified](docs/solver-matrix.md#picat-sat) | Phase 2 |
-| SCIP | C | 10.1.0 | Mixed integer programming | Apache-2.0 | Phase 2 |
+| SCIP | C | 10.1.0 | Mixed integer programming | Apache-2.0 | Works |
 | Chuffed | C++ | 0.14.0 | Lazy clause generation | MIT | Works |
 | COIN-OR CBC | C++ | 2.10.13 | Mixed integer programming | EPL-2.0 | Works |
 | Gecode | C++ | 6.6.3 | Constraint programming | MIT | Works |

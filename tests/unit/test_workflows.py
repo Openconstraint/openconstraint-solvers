@@ -6,6 +6,8 @@ from pathlib import Path
 import pytest
 import yaml
 
+from ocs.manifest import load_components
+
 DIRECTORY = Path(__file__).parents[2] / ".github" / "workflows"
 WORKFLOWS = {path.name: yaml.safe_load(path.read_text()) for path in DIRECTORY.glob("*.yml")}
 
@@ -14,6 +16,12 @@ def used_actions(workflow: dict) -> list[str]:
     jobs = workflow["jobs"].values()
     steps = [step for job in jobs for step in job.get("steps", [])]
     return [item["uses"] for item in [*jobs, *steps] if "uses" in item]
+
+
+def inputs_of(job: dict, action: str) -> list[dict]:
+    """The `with` tables of the steps that use the action."""
+    steps = [s for s in job["steps"] if s.get("uses", "").startswith(f"{action}@")]
+    return [step["with"] for step in steps]
 
 
 def test_workflows_are_there():
@@ -38,7 +46,6 @@ def test_pull_requests_cannot_write():
     # Without this block GitHub uses the repository's default, which may include writing.
     assert workflow["permissions"] == {"contents": "read"}
     assert [job for job in workflow["jobs"].values() if "permissions" in job] == []
-    assert workflow["jobs"]["build-test"]["with"] == {"push": False}
 
 
 def test_shared_workflow_leaves_permissions_to_its_caller():
@@ -64,13 +71,40 @@ def test_nothing_is_published_before_every_check_has_passed():
     commands = [
         str(s.get("run")) for j in WORKFLOWS["build-test.yml"]["jobs"].values() for s in j["steps"]
     ]
-    assert "uv run ocs build" in commands
+    assert "uv run ocs build ${{ matrix.group.components }}" in commands
     assert not [command for command in commands if "--push" in command]
 
 
 def test_what_is_published_is_what_was_tested():
-    save = [s for s in WORKFLOWS["build-test.yml"]["jobs"]["package"]["steps"] if "with" in s]
-    load = [s for s in WORKFLOWS["master.yml"]["jobs"]["publish"]["steps"] if "with" in s]
-    uploaded = [s["with"]["name"] for s in save if "upload-artifact" in s["uses"]]
-    downloaded = [s["with"]["name"] for s in load if "download-artifact" in s["uses"]]
-    assert uploaded == downloaded == ["component-images"]
+    shared = WORKFLOWS["build-test.yml"]["jobs"]
+    (built,) = inputs_of(shared["component"], "actions/upload-artifact")
+    (tested,) = inputs_of(shared["package"], "actions/download-artifact")
+    publish = WORKFLOWS["master.yml"]["jobs"]["publish"]
+    (published,) = inputs_of(publish, "actions/download-artifact")
+    assert built["name"] == "component-images-${{ matrix.engine }}-${{ matrix.group.name }}"
+    assert built["if-no-files-found"] == "error"
+    assert tested["pattern"] == "component-images-${{ matrix.engine }}-*"
+    assert published["pattern"] == "component-images-docker-*"
+    # All artifacts are unpacked into one directory, where equal names would replace each other.
+    assert tested["merge-multiple"] is published["merge-multiple"] is True
+    assert "${{ matrix.group.name }}" in built["path"]
+
+
+def test_every_component_is_built_by_exactly_one_group():
+    groups = WORKFLOWS["build-test.yml"]["jobs"]["component"]["strategy"]["matrix"]["group"]
+    built = [name for group in groups for name in group["components"].split()]
+    assert sorted(built) == sorted(load_components(DIRECTORY.parents[1] / "components"))
+
+
+def test_a_failed_build_fails_the_required_check():
+    # GitHub counts a skipped required check as passed.
+    package = WORKFLOWS["build-test.yml"]["jobs"]["package"]
+    assert package["needs"] == "component"
+    assert package["if"] == "${{ !cancelled() }}"
+    assert package["steps"][0]["run"] == 'test "${{ needs.component.result }}" = success'
+
+
+def test_only_built_images_are_tested():
+    runs = [str(s.get("run")) for s in WORKFLOWS["build-test.yml"]["jobs"]["package"]["steps"]]
+    assert "uv run ocs assemble --no-build" in runs
+    assert not [run for run in runs if "ocs build" in run]

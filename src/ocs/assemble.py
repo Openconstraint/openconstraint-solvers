@@ -11,6 +11,7 @@ from pathlib import Path
 from ocs.build import BuildError, Project, build_component
 from ocs.elf import check_tree
 from ocs.engine import Engine
+from ocs.keys import component_tag
 from ocs.manifest import VERSION, build_order
 
 NAME = "minizinc-solvers"
@@ -106,8 +107,19 @@ def archive_path(project: Project, engine: str, version: str) -> Path:
     return project.work / "dist" / engine / f"{top}.tar.gz"
 
 
-def assemble(project: Project, engine: Engine, version: str) -> Path:
-    """Build what is missing, then make the runtime image, the dist image and the archive."""
+def _local_image(project: Project, name: str, engine: Engine) -> str:
+    tag = component_tag(project.components[name], project.toolchain, project.keys[name])
+    if not engine.exists(tag):
+        raise BuildError(f"{name}: there is no local image {tag}")
+    return tag
+
+
+def assemble(project: Project, engine: Engine, version: str, *, build_missing: bool = True) -> Path:
+    """Make the runtime image, the dist image and the archive.
+
+    A component without a local image is pulled or built first, or refused if build_missing is
+    false.
+    """
     if not VERSION.fullmatch(version):
         raise BuildError(f"version {version!r} cannot be used in an image tag")
     base = project.work / "trees" / engine.name
@@ -117,7 +129,8 @@ def assemble(project: Project, engine: Engine, version: str) -> Path:
     with tempfile.TemporaryDirectory(dir=work, prefix="assemble-") as directory:
         trees = {}
         for name in build_order(project.components, project.components):
-            tag = build_component(project, name, engine)
+            make = build_component if build_missing else _local_image
+            tag = make(project, name, engine)
             trees[name] = Path(directory, name)
             engine.export(tag, "/tree", trees[name])
         merge_trees(trees, tree)

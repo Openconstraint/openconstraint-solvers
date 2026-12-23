@@ -1,0 +1,26 @@
+# check=skip=InvalidDefaultArgInFrom
+ARG BUILD_IMAGE
+FROM ${BUILD_IMAGE} AS build
+ARG JOBS=4
+COPY sources/ /sources/
+COPY deps/cbc/ /cbc/
+# MiniZinc silently leaves out CBC when it cannot find it, hence the check at the end.
+RUN for name in minizinc mimalloc tree-sitter tree-feller; do \
+      mkdir -p "/src/${name}" \
+      && tar -xzf "/sources/${name}.tar.gz" -C "/src/${name}" --strip-components=1 || exit 1; \
+    done \
+ && cmake -S /src/minizinc -B /build -DCMAKE_BUILD_TYPE=Release \
+      -DCMAKE_INSTALL_PREFIX=/install -DCMAKE_INSTALL_LIBDIR=lib \
+      -DCMAKE_EXE_LINKER_FLAGS="-static-libstdc++ -static-libgcc -Wl,--as-needed" \
+      -DOsiCBC_ROOT=/cbc -DFETCHCONTENT_FULLY_DISCONNECTED=ON \
+      -DFETCHCONTENT_SOURCE_DIR_MIMALLOC=/src/mimalloc \
+      -DFETCHCONTENT_SOURCE_DIR_TREE-SITTER=/src/tree-sitter \
+      -DFETCHCONTENT_SOURCE_DIR_TREE_FELLER=/src/tree-feller \
+ && cmake --build /build -j "${JOBS}" --target install \
+ && mkdir -p /tree/bin && cp -a /install/bin/minizinc /tree/bin/ && strip /tree/bin/minizinc \
+ && cp -a /install/share /tree/ \
+ && /tree/bin/minizinc --solvers | grep -q "COIN-BC 2.10.13"
+
+FROM scratch
+COPY --from=build /tree/ /tree/
+COPY licenses/ /tree/licenses/

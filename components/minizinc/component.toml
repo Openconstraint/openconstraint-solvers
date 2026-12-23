@@ -1,0 +1,48 @@
+name     = "minizinc"
+version  = "2.11.1"
+licenses = ["MPL-2.0", "MIT", "Unicode-DFS-2016"]
+needs    = ["cbc"]
+
+[[source]]
+name   = "minizinc"
+repo   = "https://github.com/MiniZinc/libminizinc"
+ref    = "2.11.1"
+commit = "800ffdc5e8f2b2597ea6076f75d4da8050fff024"
+url    = "https://codeload.github.com/MiniZinc/libminizinc/tar.gz/800ffdc5e8f2b2597ea6076f75d4da8050fff024"
+sha256 = "88d5a2a315eec1804b63dfa4738010e0fcfda00c00e597a5c9a8cd05aaf6332a"
+[source.license_files]
+"LICENSE.txt" = "438c2e1e733f0b0d4be900d5de7b452a20bb3be7dc8677e6b1b494590339c504"
+"lib/thirdparty/tree_sitter_datazinc/LICENSE" = "4b89d4518bd135ab4ee154a7bce722246b57a98c3d7efc1a09409898160c2bd1"
+"lib/thirdparty/tree_sitter_minizinc/LICENSE" = "4b89d4518bd135ab4ee154a7bce722246b57a98c3d7efc1a09409898160c2bd1"
+
+# MiniZinc's own CMake files download the next three. The URLs and hashes are the ones they use.
+[[source]]
+name   = "mimalloc"
+repo   = "https://github.com/microsoft/mimalloc"
+ref    = "v3.5.3"
+commit = "d4881d338125e1cb7c47ba4cfb398d6f7c0c8d45"
+url    = "https://github.com/microsoft/mimalloc/archive/refs/tags/v3.5.3.tar.gz"
+sha256 = "3b4a15153a59905995f7070296ed604bb5ccc00cabb8b93446931aff77224d47"
+[source.license_files]
+"LICENSE" = "82ade5d7d9b029044b5fbbc326207fc47c2d44ee4dd71e8a559c36d728217de9"
+
+[[source]]
+name   = "tree-sitter"
+repo   = "https://github.com/tree-sitter/tree-sitter"
+ref    = "v0.26.12"
+commit = "808e4b1fc06e269a107c4bd8bd936cc6fde18b00"
+url    = "https://github.com/tree-sitter/tree-sitter/archive/refs/tags/v0.26.12.tar.gz"
+sha256 = "428e2b182fe38eddc100d8bd851e47c96921a69281b66abafc25ba4b0aaeeeab"
+[source.license_files]
+"LICENSE" = "c5cfb43042b6b72045f4ba997834d0a7786d2793d91680868b5815b39f14fc78"
+"lib/src/unicode/LICENSE" = "6a18c5fac70d7860b57f5b72b4e2c9a1ba6b3d2741eef7ff9767c5379364f10d"
+
+[[source]]
+name   = "tree-feller"
+repo   = "https://github.com/Dekker1/tree-feller"
+ref    = "v0.1.1"
+commit = "d7fbfcf156cbb4568989841a3dee7090b3028139"
+url    = "https://github.com/Dekker1/tree-feller/archive/refs/tags/v0.1.1.tar.gz"
+sha256 = "4a6b463da95ec6a9a1014732df6e77dabdb5e20c95cd9005107d1d4596e92cf9"
+[source.license_files]
+"LICENSE" = "73401ecab9bb22185dd5f4f636d7f6d1276a68cb398e3d24fb7c19340222c37f"

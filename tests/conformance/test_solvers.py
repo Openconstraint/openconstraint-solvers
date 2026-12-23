@@ -60,7 +60,9 @@ def test_all_solutions(component, solve):
         assert len(distinct) == checkers.ENUMERATE_COUNT
         assert result.status == "ALL_SOLUTIONS"
     else:
-        assert result.status != "ALL_SOLUTIONS"
+        # One solution and no status: "satisfied", without a claim about the others.
+        assert result.solutions
+        assert (result.status, result.exit_code) == (None, 0)
 
 
 def test_num_solutions(component, solve):
@@ -101,6 +103,7 @@ def test_floats(component, solve):
     if declares(component, "float_vars"):
         assert result.solutions
         assert all(map(checkers.floats, result.solutions))
+        assert result.status in (None, "OPTIMAL_SOLUTION")
         if result.status == "OPTIMAL_SOLUTION":
             best = checkers.floats_value(result.solutions[-1])
             assert best == pytest.approx(checkers.FLOATS_OPTIMUM, abs=checkers.TOLERANCE)
@@ -112,12 +115,15 @@ def test_floats(component, solve):
 @timing
 def test_time_limit(component, solve):
     result = solve("golomb.mzn", "--time-limit", "3000")
-    assert result.status != "OPTIMAL_SOLUTION", "the model is too easy to test a time limit"
+    assert checkers.stopped_problems(result) == []
+    assert result.exit_code == 0
     assert result.seconds <= 3 + component.solver.time_limit_grace
 
 
 @timing
 def test_terminate(component, solve):
     result = solve("golomb.mzn", term_after=2)
+    assert all(map(checkers.golomb, result.solutions))
+    assert result.status in (None, "UNKNOWN")
     assert result.exit_code == 143
     assert result.seconds <= 2 + component.solver.time_limit_grace

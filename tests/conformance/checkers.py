@@ -10,6 +10,8 @@ ENUMERATE_COUNT = 15
 FLOATS_OPTIMUM = 34.0
 TOLERANCE = 1e-4
 
+GOLOMB_MARKS = 14
+
 
 def queens(solution: dict) -> bool:
     q = solution["q"]
@@ -55,3 +57,29 @@ def floats(solution: dict) -> bool:
 
 def floats_value(solution: dict) -> float:
     return 3 * solution["x"] + 4 * solution["y"]
+
+
+def golomb(solution: dict) -> bool:
+    mark = solution["mark"]
+    distances = [b - a for i, a in enumerate(mark) for b in mark[i + 1 :]]
+    return (
+        len(mark) == GOLOMB_MARKS
+        and mark[0] == 0
+        and min(distances) > 0
+        and len(set(distances)) == len(distances)
+    )
+
+
+def stopped_problems(result) -> list[str]:
+    """Say what is wrong with the result of a solver that was stopped during the Golomb model.
+
+    It may have found rulers or nothing yet. It must not claim more, and must not have crashed.
+    """
+    problems = [f"error: {error}" for error in result.errors]
+    problems += [f"not a Golomb ruler: {s}" for s in result.solutions if not golomb(s)]
+    expected = None if result.solutions else "UNKNOWN"
+    if result.status != expected:
+        problems.append(f"status {result.status} after {len(result.solutions)} solutions")
+    if result.seconds < 1.5:
+        problems.append(f"it ended by itself after {result.seconds:.2f} s")
+    return problems

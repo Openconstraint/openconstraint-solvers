@@ -5,6 +5,8 @@ from itertools import combinations, product
 import checkers
 import pytest
 
+from ocs.runner import Result
+
 
 def test_queens():
     assert checkers.queens({"q": [1, 3, 6, 8, 10, 5, 9, 2, 4, 7]})
@@ -55,3 +57,42 @@ def test_floats_optimum():
     grid = [i / 10 for i in range(101)]
     points = [{"x": x, "y": y} for x in grid for y in grid]
     assert max(checkers.floats_value(p) for p in points if checkers.floats(p)) == pytest.approx(34)
+
+
+RULER = {"mark": [0, 4, 6, 20, 35, 52, 59, 77, 78, 86, 89, 99, 122, 127]}
+
+
+def test_golomb():
+    assert checkers.golomb(RULER)
+    assert not checkers.golomb({"mark": [*RULER["mark"][:-1], 126]})  # 4 = 126 - 122 = 4 - 0
+    assert not checkers.golomb({"mark": RULER["mark"][:-1]})  # 13 marks
+    assert not checkers.golomb({"mark": [1 + mark for mark in RULER["mark"]]})
+    assert not checkers.golomb({"mark": RULER["mark"][::-1]})
+
+
+def stopped(**changes) -> Result:
+    """What a good solver returns when it is stopped during the Golomb model."""
+    good = {"exit_code": 0, "solutions": [], "status": "UNKNOWN", "errors": [], "bad_lines": []}
+    return Result(**(good | {"seconds": 3.0, "leftover": 0} | changes))
+
+
+def test_stopped_solver_may_have_found_something_or_nothing():
+    assert checkers.stopped_problems(stopped()) == []
+    assert checkers.stopped_problems(stopped(status=None, solutions=[RULER])) == []
+
+
+@pytest.mark.parametrize(
+    "wrong",
+    [
+        {"status": "UNSATISFIABLE"},  # the worst answer: the model has solutions
+        {"status": "OPTIMAL_SOLUTION", "solutions": [RULER]},
+        {"status": "ERROR"},
+        {"status": None},  # neither a solution nor a status
+        {"solutions": [RULER]},  # a solution, yet "unknown"
+        {"status": None, "solutions": [{"mark": list(range(14))}]},
+        {"errors": ["evaluation error: crash"]},
+        {"seconds": 0.1},  # it gave up at once
+    ],
+)
+def test_stopped_solver_must_not_claim_or_crash(wrong):
+    assert checkers.stopped_problems(stopped(**wrong)) != []

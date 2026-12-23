@@ -28,9 +28,9 @@ Prove the whole pipeline with the fewest parts: MiniZinc, CBC, Gecode and Chuffe
 - [x] No binary depends on anything beyond glibc and our own tree, and none needs glibc newer than 2.28
 - [x] Every component's licence files are in the tree
 - [x] CI refuses to publish a component whose licence is missing or not on the allowlist
-- [ ] The full pull request workflow runs on free standard runners
+- [x] The full pull request workflow runs on free standard runners
 
-**Proof**, run on 2026-12-23 with Docker 29.10.2 and Podman 6.2.1 on one x86-64 desktop:
+**Proof**, run on 2026-12-23 with Docker 29.10.2 and Podman 6.2.1 on one x86-64 desktop, and with Docker 28.0.4 and Podman 4.9.3 on GitHub:
 
 | Criterion | Proof |
 |---|---|
@@ -40,8 +40,8 @@ Prove the whole pipeline with the fewest parts: MiniZinc, CBC, Gecode and Chuffe
 | Rebuilds | `test_recipe_change_rebuilds_component_and_dependents_only` |
 | Libraries and glibc | `check_tree`, which `ocs assemble` runs on every file |
 | Licence files | `test_every_component_has_licence_files` |
-| Refusal to publish | `test_push_refuses_unlicensed_component` and `ocs licenses`. The publish job also waits for every other check. No real CI run has shown this yet |
-| Free runners | **Open.** Needs the GitHub repository. Podman 4.9 and the build times on 4 cores are also unproven until then |
+| Refusal to publish | `test_push_refuses_unlicensed_component` and `ocs licenses`. The publish job also waits for every other check, as its [first run](https://github.com/Openconstraint/openconstraint-solvers/actions/runs/51285057512) shows. No CI run has had a component to refuse yet |
+| Free runners | [Pull request 1](https://github.com/Openconstraint/openconstraint-solvers/pull/1) passed every check on `ubuntu-24.04`. The [build times](architecture.md#ci-capacity) are in the architecture |
 
 ## Phase 2: Remaining native solvers
 
@@ -123,13 +123,12 @@ Made by the maintainer on 2026-12-22:
 
 | Decision | Outcome |
 |---|---|
-| Picat SAT | Included |
+| Picat SAT | Included, with the [fallback](solver-matrix.md#picat-sat) front end unless `fzn_picat` gets a licence |
 | JaCoP | Deferred, so there is no separate AGPL image |
 | Licence for this repository | Apache-2.0 |
 | Default branch | `master` |
 | Image name | `ghcr.io/openconstraint/minizinc-solvers` |
 | Java runtime | The fastest we may ship: GraalVM Community |
-| Contacting the Picat authors | No. Use the [fallback](solver-matrix.md#picat-sat) unless they license `fzn_picat` on their own |
 
 Proposed, awaiting confirmation:
 

@@ -121,9 +121,8 @@ Picat SAT took silver in Free and Parallel in the [2026 Challenge](https://www.m
 
 **Plan**
 
-1. The maintainer decided on 2026-12-22 not to contact the authors. No existing issue mentions the licence **[V]**.
-2. When Phase 2 starts, check `fzn_picat` again. If it has a licence by then, ship it. It passed every test we ran.
-3. Otherwise, ship the front end from the official Picat 3.7 source archive (SHA-256 `65b28cede94442d9b38cd8a9c5faf3d96c7dd81110398cb2825d3a5a7394ef41`) on the 4.0 engine.
+1. When Phase 2 starts, check `fzn_picat` again. If it has a licence by then, ship it. It passed every test we ran. On 2026-12-22 no issue there mentioned the licence **[V]**.
+2. Otherwise, ship the front end from the official Picat 3.7 source archive (SHA-256 `65b28cede94442d9b38cd8a9c5faf3d96c7dd81110398cb2825d3a5a7394ef41`) on the 4.0 engine.
 
 **The fallback is weaker** **[T]**
 
@@ -190,7 +189,7 @@ Setup: Linux x86-64, official MiniZinc 2.11.1 bundle (Gecode 6.6.2, Chuffed 0.14
 
 ### Our own builds, Phase 1
 
-Tested on 2026-12-23 with MiniZinc 2.11.1, CBC 2.10.13, Gecode 6.6.3 and Chuffed 0.14.0, all built from source by `ocs`. The conformance tests gave the same results under Docker 29.10.2, under Podman 6.2.1 and from the unpacked archive **[T]**.
+Tested on 2026-12-23 with MiniZinc 2.11.1, CBC 2.10.13, Gecode 6.6.3 and Chuffed 0.14.0, all built from source by `ocs`. The conformance tests gave the same results under Docker 29.10.2, under Podman 6.2.1 and from the unpacked archive **[T]**. They also pass on GitHub's runners with Docker 28.0.4 and Podman 4.9.3 **[T]**.
 
 | Solver | Satisfy | Optimum proved | UNSAT proved | `-a` (15 expected) | `-n 2` | Float variables | Set variables |
 |---|---|---|---|---|---|---|---|

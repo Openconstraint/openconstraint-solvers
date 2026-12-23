@@ -2,7 +2,7 @@
 
 A reproducible MiniZinc distribution with as many free solvers as we can legally ship and reliably test.
 
-> **Status: early development.** MiniZinc, CBC, Gecode and Chuffed build and pass their tests. Nothing is published yet, so the commands under [Planned usage](#planned-usage) do not work today. You can [build it yourself](#build-it-yourself).
+> **Status: early development.** MiniZinc, CBC, Gecode and Chuffed build and pass their tests. There is no release yet, so the commands under [Planned usage](#planned-usage) do not work today. You can [build it yourself](#build-it-yourself).
 
 ## What it will provide
 
@@ -40,7 +40,7 @@ The [solver matrix](docs/solver-matrix.md) has the evidence for each decision an
 
 ## Build it yourself
 
-You need Linux on x86-64, [uv](https://docs.astral.sh/uv/), and Docker 28+ or Podman 4.9+. So far we have tested Docker 29.10 and Podman 6.2.
+You need Linux on x86-64, [uv](https://docs.astral.sh/uv/), and Docker 28+ or Podman 4.9+. We have tested Docker 28.0 and 29.10, and Podman 4.9 and 6.2.
 
 ```sh
 uv run ocs build      # build the components; takes minutes the first time, seconds after that

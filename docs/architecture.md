@@ -1,6 +1,6 @@
 # Architecture
 
-Status: **approved** by the maintainer on 2026-12-22. Phase 1 is implemented and tested locally as of 2026-12-23, but has not run on GitHub yet. See the [roadmap](roadmap.md) for what is done.
+Status: **approved** by the maintainer on 2026-12-22. Phase 1 is implemented, and tested locally and on GitHub, as of 2026-12-23. See the [roadmap](roadmap.md) for what is done.
 
 Evidence labels: **[V]** verified from a linked upstream source, **[T]** tested by us, **[A]** assumption, **[O]** open question. Unlabelled statements are design decisions.
 
@@ -165,7 +165,16 @@ Standard public runners have [4 CPUs, 16 GB RAM and 14 GB disk](https://docs.git
 |---|---|---|---|---|
 | 19–21 min | 18–22 min | 6–35 min | 6–27 min | 6–7 min |
 
-On a 20-core desktop Pumpkin and Huub each built in under a minute, and Picat in 5 seconds **[T]**. On the same machine Podman built Chuffed in 24 s, and then Gecode in 147 s while CBC and MiniZinc took 200 s together. Docker needed 118 s and 142 s for the last two **[T]**. Times on GitHub's 4-core runners are not measured yet **[O]**. SCIP's time is unknown **[O]**. One job per component also keeps each within the 14 GB disk.
+On a 20-core desktop Pumpkin and Huub each built in under a minute, and Picat in 5 seconds **[T]**. On the same machine Podman built Chuffed in 24 s, and then Gecode in 147 s while CBC and MiniZinc took 200 s together. Docker needed 118 s and 142 s for the last two **[T]**. SCIP's time is unknown **[O]**. One job per component also keeps each within the 14 GB disk.
+
+On GitHub's 4-core runners our own components took this long in the [first run](https://github.com/Openconstraint/openconstraint-solvers/actions/runs/51285057512) on 2026-12-23, one after the other **[T]**:
+
+| Engine | CBC | Gecode | Chuffed | MiniZinc | Whole job |
+|---|---|---|---|---|---|
+| Docker 28.0.4 | 4.0 min | 6.3 min | 0.6 min | 2.7 min | 14.8 min |
+| Podman 4.9.3 | 2.7 min | 4.6 min | 0.4 min | 2.0 min | 10.5 min |
+
+The whole job includes the conformance tests. The Docker job also tests the archive and saves the images. Times vary: in [pull request 1](https://github.com/Openconstraint/openconstraint-solvers/pull/1) the same jobs took 12.4 and 10.9 minutes **[T]**.
 
 ### Optimisation
 

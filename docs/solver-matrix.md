@@ -69,8 +69,8 @@ Notes on the pins:
 |---|---|---|---|
 | MiniZinc | [MPL-2.0](https://github.com/MiniZinc/libminizinc/blob/2.11.1/LICENSE.txt) **[V]** | CBC is linked in. HiGHS and SCIP are loaded at run time **[V]** | Ship licence, say where to get source |
 | CP-SAT | [Apache-2.0](https://github.com/google/or-tools/blob/v9.15/LICENSE) **[V]** | [abseil, protobuf, Eigen, RE2, zlib and others](https://github.com/google/or-tools/blob/v9.15/Dependencies.txt). GLPK is optional and [off by default](https://github.com/google/or-tools/blob/v9.15/CMakeLists.txt) **[V]** | Ship licences. Keep GLPK off: it is GPL **[A]** |
-| Gecode | [MIT](https://github.com/Gecode/gecode/blob/release-6.6.3/LICENSE) **[V]** | MPFR optional; upstream's MiniZinc build [disables it](https://github.com/MiniZinc/minizinc-vendor/blob/main/recipes/gecode.sh) **[V]** | Ship licence, keep MPFR off |
-| Chuffed | [MIT](https://github.com/chuffed/chuffed/blob/0.14.0/LICENSE) **[V]** | MurmurHash3, cp-profiler integration **[V]** | Ship licences |
+| Gecode | [MIT](https://github.com/Gecode/gecode/blob/release-6.6.3/LICENSE) **[V]** | Boost headers (BSL-1.0); [cp-profiler integration](#cp-profiler-integration) (MIT) **[V]**; MPFR optional; upstream's MiniZinc build [disables it](https://github.com/MiniZinc/minizinc-vendor/blob/main/recipes/gecode.sh) **[V]** | Ship licence, keep MPFR off |
+| Chuffed | [MIT](https://github.com/chuffed/chuffed/blob/0.14.0/LICENSE) **[V]** | MiniSat (MIT text) and MurmurHash3 (public domain), with notices only in the source files; [cp-profiler integration](#cp-profiler-integration) **[V]** | Ship licence and our `NOTICE` |
 | HiGHS | [MIT](https://github.com/ERGO-Code/HiGHS/blob/v1.16.1/LICENSE.txt) **[V]** | [Listed notices](https://github.com/ERGO-Code/HiGHS/blob/v1.16.1/THIRD_PARTY_NOTICES.md): AMD and METIS only if HiPO is on (off by default) **[V]** | Ship licence and notices |
 | CBC | [EPL-2.0 at the root](https://github.com/coin-or/Cbc/blob/releases/2.10.13/LICENSE), [EPL-1.0 in `Cbc/`](https://github.com/coin-or/Cbc/blob/releases/2.10.13/Cbc/LICENSE) **[V]** | Clp, Cgl, Osi, CoinUtils | Ship both texts and a source statement |
 | SCIP | [Apache-2.0](https://github.com/scipopt/scip/blob/v10.1.0/LICENSE), as is [SoPlex](https://github.com/scipopt/soplex/blob/v8.1.0/LICENSE) and [PaPILO](https://github.com/scipopt/papilo/blob/v3.0.2/LICENSE) **[V]** | Upstream's prebuilt library links GMP, MPFR, Ipopt, TBB, OpenBLAS, METIS, libgfortran **[T]** | Build our own with only SoPlex at first |
@@ -84,6 +84,14 @@ Licence obligations that shape the design:
 - **MPL-2.0** lets us ship binaries if recipients are told where to get the source ([FAQ Q8](https://www.mozilla.org/en-US/MPL/2.0/FAQ/)). Running it on a server is not distribution (same FAQ) **[V]**.
 - **EPL-2.0** [section 3.1](https://www.eclipse.org/legal/epl-2.0/) requires source availability and a statement saying so. [Section 4](https://www.eclipse.org/legal/epl-2.0/) makes a commercial distributor indemnify other contributors for claims it causes **[V]**. Companies that embed CBC should read it.
 - The official MiniZinc 2.11.1 Linux archive contains **no licence files** **[T]**. Ours must.
+
+#### cp-profiler integration
+
+Both Gecode and Chuffed contain a small socket client for the CP Profiler. Checked on 2026-12-23 at the pinned commits.
+
+- **Gecode: clear.** The three files in [`gecode/search/cpprofiler`](https://github.com/Gecode/gecode/tree/release-6.6.3/gecode/search/cpprofiler) carry the MIT text and name their authors **[V]**.
+- **Chuffed: not fully clear.** The files in [`thirdparty/cp-profiler-integration`](https://github.com/chuffed/chuffed/tree/0.14.0/thirdparty/cp-profiler-integration) have no copyright or licence notice. They are copied from [`MiniZinc/cpp-integration`](https://github.com/MiniZinc/cpp-integration), which has no licence file **[V]**. In their favour: Chuffed distributes them in a repository whose only licence is MIT, and Gecode publishes a closely related version by the same author under MIT **[V]**. We read Chuffed's `LICENSE` as covering them **[A]**.
+- **[O]** The maintainer decides before the first publication whether that reading is enough. The alternative is to build Chuffed without the profiler client, which needs a patch.
 
 ### Maintenance and integration
 

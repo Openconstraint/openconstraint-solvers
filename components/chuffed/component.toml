@@ -1,0 +1,18 @@
+name     = "chuffed"
+version  = "0.14.0"
+licenses = ["MIT"]
+needs    = []
+
+[[source]]
+name   = "chuffed"
+repo   = "https://github.com/chuffed/chuffed"
+ref    = "0.14.0"
+commit = "f698d5623bb0c2bcd497388ba966f0436d62caf4"
+url    = "https://codeload.github.com/chuffed/chuffed/tar.gz/f698d5623bb0c2bcd497388ba966f0436d62caf4"
+sha256 = "099fcfa9523f109a634c5d14a6575cdcde36a3d76ef6b1304a5cf8c1dcd3c680"
+[source.license_files]
+"LICENSE" = "66e1a8cf3ac3906253e91ed59116bfbab2e318ff70acda2060b5343da51475b3"
+
+[solver]
+id           = "org.chuffed.chuffed"
+capabilities = ["all_solutions", "num_solutions", "intermediate_solutions", "set_vars"]

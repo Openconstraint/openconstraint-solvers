@@ -5,7 +5,7 @@ on:
   workflow_call:
     inputs:
       push:
-        description: Publish the component images after the tests
+        description: Keep the tested component images, so that the caller can publish them
         type: boolean
         required: true
 
@@ -52,12 +52,16 @@ jobs:
       - if: matrix.engine == 'docker'
         run: uv run ocs test --target archive
 
+      # master.yml publishes these files, and not a second build of them.
       - if: inputs.push && matrix.engine == 'docker'
-        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        run: >-
+          docker save --output component-images.tar
+          $(docker images --format '{{.Repository}}:{{.Tag}}'
+          'ghcr.io/openconstraint/minizinc-solvers/components/*')
+      - if: inputs.push && matrix.engine == 'docker'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ github.token }}
-      # Refuses a component whose licence is missing or not on the allowlist.
-      - if: inputs.push && matrix.engine == 'docker'
-        run: uv run ocs build --push
+          name: component-images
+          path: component-images.tar
+          if-no-files-found: error
+          retention-days: 1

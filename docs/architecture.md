@@ -138,7 +138,7 @@ If an image with that key exists in GHCR, the build is skipped. No other cache i
 
 We use GHCR instead of the GitHub Actions cache because the latter is [limited to 10 GB per repository and evicts entries](https://docs.github.com/en/actions/reference/workflows-and-actions/dependency-caching) **[V]**. [Container storage for public packages is free](https://docs.github.com/en/billing/concepts/product-billing/github-packages) today; GitHub promises a month's notice of changes **[V]**.
 
-Only workflows on `master` push component images. A pull request builds its changed components locally and pulls the rest, so forks never need write access.
+Only one job, on `master`, pushes component images. It runs after every check has passed on both engines, and pushes the images that were tested. An image that is already published is never replaced. A pull request builds its changed components locally and pulls the rest, so forks never need write access.
 
 ### Files inside a component image
 

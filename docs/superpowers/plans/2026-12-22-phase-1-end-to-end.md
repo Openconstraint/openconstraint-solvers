@@ -585,12 +585,12 @@ def test_same_tree_everywhere                      # container targets: files an
 **Interfaces:**
 - `build-test.yml` is a reusable workflow (`workflow_call`) with one boolean input, `push`.
 - `pull-request.yml` calls it with `push: false` and `permissions: contents: read`.
-- `master.yml` calls it with `push: true` and `permissions: contents: read, packages: write`.
+- `master.yml` calls it with `push: true` and `permissions: contents: read`. Its own `publish` job then needs that call, gets `packages: write`, and publishes the tested images from an artifact (changed after the final review: publishing inside the Docker job did not wait for `check` or for Podman).
 
 - [x] **Step 1: Write the failing test**: every `uses:` of another repository is pinned to a 40-character commit, `pull-request.yml` never grants a write permission, and no workflow uses `pull_request_target`.
 - [x] **Step 2: Write the workflows.** Runner `ubuntu-24.04`. Jobs:
   - `check`: `uv sync --locked`, `uv run ruff check .`, `uv run pytest`, `uv run ocs licenses`
-  - `package`, matrix `engine: [docker, podman]`, 90-minute limit: `ocs build`, `ocs assemble`, `ocs test --target <engine>`. The Docker job also runs `ocs test --target archive`, logs in to GHCR and runs `ocs build --push` when `push` is true.
+  - `package`, matrix `engine: [docker, podman]`, 90-minute limit: `ocs build`, `ocs assemble`, `ocs test --target <engine>`. The Docker job also runs `ocs test --target archive`, and uploads the component images when `push` is true.
 
   Pins: `actions/checkout` `3d3c42e5aac5ba805825da76410c181273ba90b1` (v7.0.1), `astral-sh/setup-uv` `36300bab3f61b84e19f32b6bd26b7897f3c7e951` (v10.4.2) with `version: "0.14.0"`, `docker/login-action` `8aa5831fb8d48d8f76594c7ddde61ae58019f550` (v4.8.0).
 

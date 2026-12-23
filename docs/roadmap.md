@@ -40,7 +40,7 @@ Prove the whole pipeline with the fewest parts: MiniZinc, CBC, Gecode and Chuffe
 | Rebuilds | `test_recipe_change_rebuilds_component_and_dependents_only` |
 | Libraries and glibc | `check_tree`, which `ocs assemble` runs on every file |
 | Licence files | `test_every_component_has_licence_files` |
-| Refusal to publish | `test_push_refuses_unlicensed_component` and `ocs licenses`. The workflow runs both paths, but no real CI run has shown it yet |
+| Refusal to publish | `test_push_refuses_unlicensed_component` and `ocs licenses`. The publish job also waits for every other check. No real CI run has shown this yet |
 | Free runners | **Open.** Needs the GitHub repository. Podman 4.9 and the build times on 4 cores are also unproven until then |
 
 ## Phase 2: Remaining native solvers

@@ -40,6 +40,10 @@ def test_every_component_has_licence_files(project, tree):
             for path, expected in source.license_files.items():
                 text = (directory / source.name / path.replace("/", "__")).read_bytes()
                 assert hashlib.sha256(text).hexdigest() == expected
+            for pin in (source.repo, source.commit, source.url):
+                assert pin in (directory / "SOURCE").read_text()
+        for need in component.needs:
+            assert (directory / "contains" / need / "SOURCE").is_file()
         notice = component.dir / "NOTICE"
         if notice.exists():
             assert (directory / "NOTICE").read_bytes() == notice.read_bytes()

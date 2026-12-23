@@ -9,7 +9,13 @@ from support import write, write_toolchain
 
 from ocs.cli import main
 from ocs.manifest import load_component, load_toolchain
-from ocs.sources import SourceError, extract_licenses, fetch, license_problems
+from ocs.sources import (
+    SourceError,
+    extract_licenses,
+    fetch,
+    license_problems,
+    source_statement,
+)
 
 LICENSE = b"Do what you like.\n"
 
@@ -144,11 +150,29 @@ def test_licence_files_are_extracted(tmp_path, server, cache, monkeypatch):
     extract_licenses(demo, cache, tmp_path / "licenses")
     found = {p.relative_to(tmp_path / "licenses").as_posix(): p.read_bytes()
              for p in (tmp_path / "licenses").rglob("*") if p.is_file()}  # fmt: skip
+    source = found.pop("demo/SOURCE").decode()
     assert found == {
         "demo/NOTICE": b"Thanks.\n",
         "demo/demo/LICENSE": LICENSE,
         "demo/demo/third party__x__COPYING": b"Fine.\n",
     }
+    assert "demo 1.2.3" in source
+
+
+def test_source_statement_says_where_the_source_is(tmp_path):
+    # EPL-2.0 section 3.1 and MPL-2.0 section 3.2 ask for this next to a binary.
+    demo = load_component(write(tmp_path, licenses=["EPL-2.0", "MIT"]))
+    expected = f"""\
+demo 1.2.3 was built from the source code listed here. The source code is available
+under the same licences: EPL-2.0, MIT. Their texts are next to this file.
+
+demo v1.2.3
+  project: https://example.org/demo
+  commit:  {"a" * 40}
+  archive: https://example.org/demo.tar.gz
+  sha256:  {"b" * 64}
+"""
+    assert source_statement(demo) == expected
 
 
 def test_changed_licence_file_is_reported(tmp_path, server, cache, monkeypatch):

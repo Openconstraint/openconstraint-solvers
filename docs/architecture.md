@@ -179,7 +179,7 @@ Start with each project's own release flags and a plain x86-64 baseline. LTO, PG
   lib/minizinc/<solver>/     private libraries, one directory per solver
   share/minizinc/            standard library, solver libraries, solvers/*.msc
   jre/                       Java runtime
-  licenses/<component>/      licence texts and notices
+  licenses/<component>/      licence texts, notices, and SOURCE: where to get the source code
   manifest.json              versions, commits, checksums, component keys
   solvers.json               capability file (from Phase 4 on)
 ```

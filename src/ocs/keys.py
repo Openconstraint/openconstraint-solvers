@@ -9,7 +9,7 @@ from ocs.manifest import Component, Toolchain, build_order
 IMAGE = "ghcr.io/openconstraint/minizinc-solvers"
 
 # Raise this when a change in ocs itself makes the same recipe build something else.
-KEY_FORMAT = 1
+KEY_FORMAT = 2
 
 # Tables that do not affect the build.
 NOT_BUILD_INPUT = ("solver", "update")

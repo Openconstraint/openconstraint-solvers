@@ -20,6 +20,9 @@ def test_context_contents(root, tmp_path):
         "component.toml",
         "deps/cbc/lib/libcbc.a",
         "licenses/minizinc/NOTICE",
+        "licenses/minizinc/SOURCE",
+        "licenses/minizinc/contains/cbc/SOURCE",
+        "licenses/minizinc/contains/cbc/demo/LICENSE",
         "licenses/minizinc/demo/LICENSE",
         "sources/demo.tar.gz",
     ]

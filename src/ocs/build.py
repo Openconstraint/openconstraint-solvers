@@ -41,6 +41,9 @@ def prepare_context(project: Project, name: str, dep_files: dict[str, Path], des
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(component.dir / path, target)
     extract_licenses(component, cache, dest / "licenses")
+    # What a component needs can be linked into it, and its image is also published on its own.
+    for need in build_order(project.components, [name])[:-1]:
+        extract_licenses(project.components[need], cache, dest / "licenses" / name / "contains")
     (dest / "sources").mkdir()
     for source in component.sources:
         shutil.copyfile(fetch(source, cache), dest / "sources" / f"{source.name}.tar.gz")

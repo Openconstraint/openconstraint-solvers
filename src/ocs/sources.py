@@ -67,8 +67,26 @@ def _read_files(archive: Path, wanted: set[str]) -> dict[str, bytes]:
     return found
 
 
+def source_statement(component: Component) -> str:
+    """Say where the source code is, as the EPL and the MPL ask of anyone who ships binaries."""
+    name = f"{component.name} {component.version}"
+    text = f"{name} was built from the source code listed here. The source code is available\n"
+    text += f"under the same licences: {', '.join(component.licenses)}."
+    text += " Their texts are next to this file.\n"
+    for source in component.sources:
+        text += f"\n{source.name} {source.ref}\n"
+        text += f"  project: {source.repo}\n"
+        text += f"  commit:  {source.commit}\n"
+        text += f"  archive: {source.url}\n"
+        text += f"  sha256:  {source.sha256}\n"
+    return text
+
+
 def extract_licenses(component: Component, cache: Path, dest: Path) -> None:
-    """Write the component's licence files to dest/<component>, after checking every hash."""
+    """Write the licence files and the source statement to dest/<component>.
+
+    Every licence file is compared with the hash in the manifest first.
+    """
     problems = []
     texts: dict[Path, bytes] = {}
     for source in component.sources:
@@ -90,6 +108,7 @@ def extract_licenses(component: Component, cache: Path, dest: Path) -> None:
     for name, text in texts.items():
         (target / name).parent.mkdir(exist_ok=True)
         (target / name).write_bytes(text)
+    (target / "SOURCE").write_text(source_statement(component), encoding="utf-8")
     notice = component.dir / "NOTICE"
     if notice.is_file():
         shutil.copyfile(notice, target / "NOTICE")

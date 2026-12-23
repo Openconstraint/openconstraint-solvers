@@ -6,6 +6,7 @@ import tempfile
 from pathlib import Path
 
 from ocs import sources
+from ocs.assemble import CollisionError, assemble
 from ocs.build import BuildError, build_component, load_project
 from ocs.engine import NAMES, Engine, EngineError, default_engine
 from ocs.manifest import ManifestError, build_order, load_components, load_toolchain
@@ -48,6 +49,14 @@ def _build(args: argparse.Namespace) -> int:
     return 0
 
 
+def _assemble(args: argparse.Namespace) -> int:
+    project = load_project(_find_root())
+    engine = Engine(args.engine)
+    engine.verify()
+    assemble(project, engine, args.version)
+    return 0
+
+
 def _add_engine(parser: argparse.ArgumentParser) -> None:
     parser.add_argument(
         "--engine",
@@ -68,13 +77,21 @@ def _parser() -> argparse.ArgumentParser:
     build.add_argument("--push", action="store_true", help="publish the images")
     _add_engine(build)
     build.set_defaults(run=_build)
+
+    assemble_ = commands.add_parser("assemble", help="make the images and the archive")
+    assemble_.add_argument("--version", default="dev", help="default: dev")
+    _add_engine(assemble_)
+    assemble_.set_defaults(run=_assemble)
     return parser
+
+
+ERRORS = (ManifestError, sources.SourceError, EngineError, BuildError, CollisionError)
 
 
 def main(argv: list[str] | None = None) -> int:
     args = _parser().parse_args(argv)
     try:
         return args.run(args)
-    except (ManifestError, sources.SourceError, EngineError, BuildError) as error:
+    except ERRORS as error:
         print(f"error: {error}", file=sys.stderr)
         return 1

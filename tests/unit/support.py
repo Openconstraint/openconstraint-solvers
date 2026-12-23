@@ -1,6 +1,8 @@
 """Helpers that write small, valid projects for the unit tests."""
 
+import io
 import json
+import tarfile
 from pathlib import Path
 
 SOLVER_KEYS = {"id", "capabilities", "time_limit_grace"}
@@ -57,3 +59,67 @@ def write_toolchain(root: Path, **changes) -> Path:
     path = root / "toolchains.toml"
     path.write_text(_lines(table | changes))
     return path
+
+
+LICENSE = b"Do what you like.\n"
+
+
+def make_archive() -> bytes:
+    buffer = io.BytesIO()
+    with tarfile.open(fileobj=buffer, mode="w:gz") as tar:
+        info = tarfile.TarInfo("demo-1.2.3/LICENSE")
+        info.size = len(LICENSE)
+        tar.addfile(info, io.BytesIO(LICENSE))
+    return buffer.getvalue()
+
+
+ARCHIVE = make_archive()
+
+
+def files_in(directory: Path) -> list[str]:
+    return sorted(p.relative_to(directory).as_posix() for p in directory.rglob("*") if p.is_file())
+
+
+class FakeEngine:
+    """An engine whose images are entries in `local` and `registry`."""
+
+    name = "podman"
+
+    def __init__(self, local=(), registry=()):
+        self.local = {self._name(tag) for tag in local}
+        self.registry = {self._name(tag) for tag in registry}
+        self.built: list[str] = []
+        self.pushed: list[str] = []
+        self.contexts: dict[str, list[str]] = {}
+        self.build_args: dict[str, dict] = {}
+
+    @staticmethod
+    def _name(tag: str) -> str:
+        return tag.rpartition("/")[2].partition(":")[0]
+
+    def verify(self):
+        pass
+
+    def exists(self, tag):
+        return self._name(tag) in self.local
+
+    def pull(self, tag):
+        if self._name(tag) not in self.registry:
+            return False
+        self.local.add(self._name(tag))
+        return True
+
+    def build(self, context, tag, *, target=None, build_args=None):
+        name = self._name(tag)
+        self.built.append(name)
+        self.contexts[name] = files_in(context)
+        self.build_args[name] = build_args
+        self.local.add(name)
+
+    def push(self, tag):
+        self.pushed.append(self._name(tag))
+
+    def export(self, tag, path, dest):
+        assert self.exists(tag) and path == "/dev-files"
+        (dest / "lib").mkdir(parents=True)
+        (dest / "lib" / f"lib{self._name(tag)}.a").write_text("x")

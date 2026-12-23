@@ -57,7 +57,7 @@
 | `tests/models/`, `tests/conformance/` | Models, checkers, conformance cases |
 | `.github/workflows/` | `build-test.yml` (reusable), `pull-request.yml`, `master.yml` |
 
-Working files go in `.ocs/`: `sources/<sha256>`, `work/`, `trees/<engine>/`, `dist/`.
+Working files go in `.ocs/`: `sources/<sha256>`, `work/`, `trees/<engine>/`, `dist/<engine>/`.
 
 ---
 
@@ -448,7 +448,7 @@ def assemble(project: Project, engine: Engine, version: str) -> Path   # returns
 
 - Allowed libraries: `libc.so.6 libm.so.6 libpthread.so.0 libdl.so.2 librt.so.1 ld-linux-x86-64.so.2`, plus files in our tree.
 - `manifest.json`: `{"schema": 1, "version", "platform", "components": [{"name", "version", "licenses", "key", "sources": [{"name", "url", "commit", "sha256"}]}]}`.
-- Local tags: `minizinc-solvers:<version>` and `minizinc-solvers:<version>-dist`. Archive: `.ocs/dist/minizinc-solvers-<version>-linux-x86_64.tar.gz`, with one top directory of the same name.
+- Local tags: `minizinc-solvers:<version>` and `minizinc-solvers:<version>-dist`. Archive: `.ocs/dist/<engine>/minizinc-solvers-<version>-linux-x86_64.tar.gz`, with one top directory of the same name. Each engine has its own folder, because `minizinc` built by Docker and by Podman is not byte-identical (tested on 2026-12-23).
 - `ocs assemble [--engine E] [--version V]`. The version defaults to `dev`.
 
 - [ ] **Step 1: Write the failing tests**

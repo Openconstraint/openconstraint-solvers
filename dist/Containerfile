@@ -1,0 +1,11 @@
+# check=skip=InvalidDefaultArgInFrom
+ARG BASE_IMAGE
+FROM scratch AS dist
+COPY tree/ /opt/minizinc/
+
+FROM ${BASE_IMAGE} AS runtime
+COPY tree/ /opt/minizinc/
+ENV PATH=/opt/minizinc/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+USER 65532:65532
+WORKDIR /work
+ENTRYPOINT ["minizinc"]

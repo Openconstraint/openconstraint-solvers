@@ -23,7 +23,9 @@ RUN for name in picat fzn-picat; do \
  && install -m 644 -t /tree/lib/minizinc/picat /src/fzn-picat/fzn_*.pi \
  && install -D -t /tree/bin /files/picat /files/fzn-picat \
  && install -D -m 644 -t /tree/share/minizinc/solvers /files/picat.msc \
- && install -D -m 644 -t /tree/share/minizinc/picat /src/fzn-picat/mznlib/*.mzn
+ && install -D -m 644 -t /tree/share/minizinc/picat /src/fzn-picat/mznlib/*.mzn \
+ && test ! -e /tree/share/minizinc/picat/redefinitions-2.2.1.mzn \
+ && install -m 644 -t /tree/share/minizinc/picat /files/redefinitions-2.2.1.mzn
 
 FROM scratch
 COPY --from=build /tree/ /tree/

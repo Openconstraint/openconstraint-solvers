@@ -1,0 +1,34 @@
+# check=skip=InvalidDefaultArgInFrom
+ARG BUILD_IMAGE
+FROM ${BUILD_IMAGE} AS build
+COPY sources/ /sources/
+COPY patches/ /patches/
+COPY files/ /files/
+COPY deps/picat/ /deps/picat/
+# Picat compiles the modules that a program imports into files next to them, on first use. That
+# fails in a read-only directory, and when several solvers start at once. So the modules are
+# compiled here. Their sources are left out: Picat compiles again if a source is newer than its
+# compiled file, and not every way to copy a directory keeps the times of the files.
+# The archive's lines end in CRLF, and those of the patches do not.
+RUN mkdir /src \
+ && tar --no-same-owner -xzf /sources/picat37.tar.gz -C /src --strip-components=1 \
+ && sed -i 's/\r$//' /src/lib2/fzn_picat_cp.pi \
+ && for patch in /patches/*.patch; do \
+      patch -d /src -p1 --fuzz=0 < "${patch}" || exit 1; \
+    done \
+ && install -D -m 644 -t /build \
+      /src/lib2/fzn_picat_cp.pi /src/lib2/fzn_parser.pi /src/lib2/fzn_tokenizer.pi \
+ && cd /build \
+ && printf 'var 1..3: x :: output_var;\nconstraint int_le(3, x);\nsolve satisfy;\n' > /tmp/x.fzn \
+ && /deps/picat/picat fzn_picat_cp.pi /tmp/x.fzn \
+ && rm fzn_parser.pi fzn_tokenizer.pi \
+ && /deps/picat/picat fzn_picat_cp.pi /tmp/x.fzn | grep -x 'x = 3;' \
+ && install -D -m 644 -t /tree/lib/minizinc/picat-cp \
+      fzn_picat_cp.pi fzn_parser.qi fzn_tokenizer.qi \
+ && install -D -t /tree/bin /files/fzn-picat-cp \
+ && install -D -m 644 -t /tree/share/minizinc/solvers /files/picat-cp.msc \
+ && install -D -m 644 -t /tree/share/minizinc/picat-cp /files/redefinitions.mzn
+
+FROM scratch
+COPY --from=build /tree/ /tree/
+COPY licenses/ /tree/licenses/

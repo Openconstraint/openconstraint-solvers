@@ -17,11 +17,17 @@ def solver_table() -> dict[str, dict[str, str]]:
     return {row[0]: dict(zip(header, row, strict=True)) for row in rows}
 
 
+def component_in(name: str) -> str | None:
+    """The component with the longest name that fits: Picat CP is picat-cp, Picat SAT is picat."""
+    fits = [component for component in COMPONENTS if component in name.lower().replace(" ", "-")]
+    return max(fits, key=len, default=None)
+
+
 def test_table_has_the_version_of_every_solver_we_build():
     table = solver_table()
     for component in COMPONENTS.values():
         if component.solver:
-            (row,) = [r for name, r in table.items() if component.name in name.lower()]
+            (row,) = [r for name, r in table.items() if component_in(name) == component.name]
             # Picat calls its release 4.0#1, which cannot be part of an image tag.
             assert row["Version"].replace("#", ".") == component.version, component.name
             assert row["Status"] == "Works", component.name

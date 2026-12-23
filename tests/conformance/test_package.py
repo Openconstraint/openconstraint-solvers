@@ -3,7 +3,9 @@
 import hashlib
 import os
 import re
+import shutil
 import subprocess
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import checkers
@@ -124,6 +126,50 @@ def test_runs_through_symlink(engine, unpacked, tmp_path):
     link.parent.mkdir()
     link.symlink_to(unpacked / "bin" / "minizinc")
     assert_solves_knapsack(TreeTarget(link, MODELS))
+
+
+def copy_without_times(tree: Path, copy: Path) -> TreeTarget:
+    """Copy like `cp -r`, which gives every file a new time, in any order.
+
+    Picat compiles a module again if its source is newer, so make that the case.
+    """
+    shutil.copytree(tree, copy, symlinks=True, copy_function=shutil.copy)
+    for source in copy.rglob("*.pi"):
+        written = source.stat().st_mtime
+        os.utime(source, (written, written + 3600))
+    return TreeTarget(copy / "bin" / "minizinc", MODELS)
+
+
+def test_solvers_work_from_a_read_only_tree(engine, unpacked, project, tmp_path):
+    if engine is not None:
+        pytest.skip("the containers are always read-only")
+    copy = tmp_path / "copy"
+    target = copy_without_times(unpacked, copy)
+    before = contents(copy)
+    subprocess.run(["chmod", "-R", "a-w", copy], check=True)
+    try:
+        solvers = [c.solver.id for c in project.components.values() if c.solver]
+        results = {solver: target.solve(solver, "queens.mzn") for solver in solvers}
+    finally:
+        subprocess.run(["chmod", "-R", "u+w", copy], check=True)
+    failed = {
+        solver: result.errors or result.status
+        for solver, result in results.items()
+        if not any(map(checkers.queens, result.solutions))
+    }
+    assert failed == {}
+    assert contents(copy) == before
+
+
+def test_first_starts_at_the_same_time(engine, unpacked, component, tmp_path):
+    """A solver that writes files on its first run must not disturb the others."""
+    if engine is not None:
+        pytest.skip("the containers are always read-only")
+    target = copy_without_times(unpacked, tmp_path / "copy")
+    with ThreadPoolExecutor(20) as pool:
+        runs = [pool.submit(target.solve, component.solver.id, "queens.mzn") for _ in range(20)]
+    results = [run.result() for run in runs]
+    assert [any(map(checkers.queens, result.solutions)) for result in results] == [True] * 20
 
 
 @pytest.mark.parametrize("name", PRIVATE_LIBRARIES)

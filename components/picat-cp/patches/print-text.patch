@@ -1,0 +1,14 @@
+MiniZinc could not read the output, because writeln writes a term, here with quotes. println writes
+text.
+
+--- a/lib2/fzn_picat_cp.pi
++++ b/lib2/fzn_picat_cp.pi
+@@ -474,7 +474,7 @@
+ fzn_output([output_var(Ident,Type,Var)|L]) =>
+     printf("%w = ",Ident),
+     fzn_write(Type,Var),
+-    writeln(';'),
++    println(';'),
+     fzn_output(L).
+ fzn_output([output_array(Ident,Ranges,ElmType,BPArr)|L]) =>
+     length(Ranges) = Dim,

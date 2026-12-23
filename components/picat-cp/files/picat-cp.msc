@@ -1,0 +1,11 @@
+{
+  "id": "org.picat-lang.picat-cp",
+  "name": "Picat CP",
+  "version": "3.7",
+  "mznlib": "../picat-cp",
+  "executable": "../../../bin/fzn-picat-cp",
+  "tags": ["cp", "int"],
+  "stdFlags": ["-a", "-f", "-n"],
+  "supportsFzn": true,
+  "needsSolns2Out": true
+}

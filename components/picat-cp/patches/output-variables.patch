@@ -1,0 +1,15 @@
+MiniZinc introduces variables of its own. Some of them are part of the output, such as the elements of
+a set, and tell solutions apart. So treat those like the variables of the model.
+See all-solutions.patch.
+
+--- a/lib2/fzn_picat_cp.pi
++++ b/lib2/fzn_picat_cp.pi
+@@ -211,7 +211,7 @@
+ 
+ fzn_register_var(Type,Ident,Anns,SymTable,PVars0,PVars,SVars0,SVars,OutAnns0,OutAnns,Var) =>
+     SymTable.put(Ident,Var),
+-    (membchk(var_is_introduced,Anns)->
++    (membchk(var_is_introduced,Anns), not membchk(output_var,Anns)->
+         PVars=PVars0,SVars=[Var|SVars0]
+     ;
+         PVars=[Var|PVars0],SVars=SVars0

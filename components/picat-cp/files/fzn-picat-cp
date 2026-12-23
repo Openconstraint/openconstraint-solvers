@@ -1,0 +1,4 @@
+#!/bin/sh
+here=$(dirname "$(readlink -f "$0")")
+lib=$here/../lib/minizinc
+exec "$lib/picat/picat" "$lib/picat-cp/fzn_picat_cp.pi" "$@"

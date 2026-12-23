@@ -12,6 +12,8 @@ KNAPSACK_OPTIMUM = 59
 
 ENUMERATE_COUNT = 15
 
+DIVISION = [(-7, -2, -1), (-6, -2, 0), (-5, -1, -2)]  # x, quotient, remainder
+
 FLOATS_OPTIMUM = 34.0
 TOLERANCE = 1e-4
 

@@ -1,0 +1,17 @@
+The solver ran until its time limit when an annotation asks for indomain_split or
+indomain_reverse_split, and a variable of the model can be negative: with the options split and
+reverse_split, Picat 3.7 and 4.0#1 never stop then. So try the values one by one, in the same order.
+
+--- a/lib2/fzn_picat_cp.pi
++++ b/lib2/fzn_picat_cp.pi
+@@ -447,8 +447,8 @@
+ fzn_to_bp_option(indomain_max,Os,OsR) => Os=[down|OsR].
+ fzn_to_bp_option(indomain_middle,Os,OsR) => Os=[updown|OsR].
+ fzn_to_bp_option(indomain_median,Os,OsR) => Os=[updown|OsR].
+-fzn_to_bp_option(indomain_split,Os,OsR) => Os=[split|OsR].
+-fzn_to_bp_option(indomain_reverse_split,Os,OsR) => Os=[reverse_split|OsR].
++fzn_to_bp_option(indomain_split,Os,OsR) => Os=OsR.
++fzn_to_bp_option(indomain_reverse_split,Os,OsR) => Os=[down|OsR].
+ %
+ fzn_to_bp_option(indomain_random,Os,OsR) => Os=[rand_val|OsR].
+ fzn_to_bp_option(Ann,Os,OsR) => 

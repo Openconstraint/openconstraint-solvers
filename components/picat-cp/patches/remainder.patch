@@ -1,0 +1,14 @@
+The remainder of a negative number was wrong: Picat's mod rounds down, and MiniZinc's towards zero.
+In Picat's constraints, // rounds towards zero too.
+
+--- a/lib2/fzn_picat_cp.pi
++++ b/lib2/fzn_picat_cp.pi
+@@ -611,7 +611,7 @@
+ post(int_div(Dividend,Divisor,Quotient)) =>
+     Quotient #= Dividend//Divisor.
+ post(int_mod(Dividend,Divisor,Remainder)) =>
+-    Remainder #= Dividend mod Divisor.
++    Remainder #= Dividend - Divisor * (Dividend // Divisor).
+ post(int_min(X,Y,Z)) =>
+     Z #= min(X,Y).
+ post(int_max(X,Y,Z)) =>

@@ -1,0 +1,3 @@
+# Every pull request by someone else needs an approval from the maintainer.
+# The ruleset "master-review" enforces this.
+* @KeLiu99

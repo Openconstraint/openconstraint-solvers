@@ -121,9 +121,8 @@ Picat SAT took silver in Free and Parallel in the [2026 Challenge](https://www.m
 
 **Plan**
 
-1. The maintainer decided on 2026-12-22 not to contact the authors. No existing issue mentions the licence **[V]**.
-2. When Phase 2 starts, check `fzn_picat` again. If it has a licence by then, ship it. It passed every test we ran.
-3. Otherwise, ship the front end from the official Picat 3.7 source archive (SHA-256 `65b28cede94442d9b38cd8a9c5faf3d96c7dd81110398cb2825d3a5a7394ef41`) on the 4.0 engine.
+1. When Phase 2 starts, check `fzn_picat` again. If it has a licence by then, ship it. It passed every test we ran. On 2026-12-22 no issue there mentioned the licence **[V]**.
+2. Otherwise, ship the front end from the official Picat 3.7 source archive (SHA-256 `65b28cede94442d9b38cd8a9c5faf3d96c7dd81110398cb2825d3a5a7394ef41`) on the 4.0 engine.
 
 **The fallback is weaker** **[T]**
 

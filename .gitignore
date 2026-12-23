@@ -3,3 +3,7 @@
 __pycache__/
 .pytest_cache/
 .ruff_cache/
+.idea/
+# Implementation plans are local working notes
+docs/plans/
+docs/superpowers/

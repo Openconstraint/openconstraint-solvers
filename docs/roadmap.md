@@ -123,13 +123,12 @@ Made by the maintainer on 2026-12-22:
 
 | Decision | Outcome |
 |---|---|
-| Picat SAT | Included |
+| Picat SAT | Included, with the [fallback](solver-matrix.md#picat-sat) front end unless `fzn_picat` gets a licence |
 | JaCoP | Deferred, so there is no separate AGPL image |
 | Licence for this repository | Apache-2.0 |
 | Default branch | `master` |
 | Image name | `ghcr.io/openconstraint/minizinc-solvers` |
 | Java runtime | The fastest we may ship: GraalVM Community |
-| Contacting the Picat authors | No. Use the [fallback](solver-matrix.md#picat-sat) unless they license `fzn_picat` on their own |
 
 Proposed, awaiting confirmation:
 

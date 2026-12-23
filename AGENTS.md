@@ -4,7 +4,7 @@ Rules for coding agents and human contributors.
 
 ## Status
 
-The maintainer approved [docs/architecture.md](docs/architecture.md) on 2026-12-22. Phase 1 is complete: it is built and tested locally and on GitHub. Follow [docs/roadmap.md](docs/roadmap.md) one phase at a time. Plans are in `docs/superpowers/plans/`.
+The maintainer approved [docs/architecture.md](docs/architecture.md) on 2026-12-22. Phase 1 is complete: it is built and tested locally and on GitHub. Follow [docs/roadmap.md](docs/roadmap.md) one phase at a time.
 
 ## Scope
 

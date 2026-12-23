@@ -12,7 +12,7 @@ dependencies = []
 ocs = "ocs.cli:main"
 
 [dependency-groups]
-dev = ["pyelftools", "pytest", "pytest-xdist", "ruff"]
+dev = ["pyelftools", "pytest", "pytest-xdist", "pyyaml", "ruff"]
 
 [build-system]
 requires = ["uv_build==0.14.0"]

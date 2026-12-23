@@ -85,7 +85,7 @@ def build_order(components: dict[str, Component], names: Iterable[str]) -> list[
 
 - [ ] **Step 1: Create the project files**
 
-`pyproject.toml`: package `ocs` in `src/`, `requires-python = ">=3.12"`, script `ocs = "ocs.cli:main"`, no runtime dependencies, dev group `pytest`, `pytest-xdist`, `pyelftools`, `ruff`. Set pytest `testpaths = ["tests/unit"]`. Run `uv lock`.
+`pyproject.toml`: package `ocs` in `src/`, `requires-python = ">=3.12"`, script `ocs = "ocs.cli:main"`, no runtime dependencies, dev group `pytest`, `pytest-xdist`, `pyelftools`, `pyyaml` (for the workflow tests), `ruff`. Set pytest `testpaths = ["tests/unit"]`. Run `uv lock`.
 
 `toolchains.toml`:
 

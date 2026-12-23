@@ -4,7 +4,7 @@ Rules for coding agents and human contributors.
 
 ## Status
 
-The maintainer approved [docs/architecture.md](docs/architecture.md) on 2026-12-22. Phase 1 is built and tested locally, but has not run on GitHub yet. Follow [docs/roadmap.md](docs/roadmap.md) one phase at a time. Plans are in `docs/superpowers/plans/`.
+The maintainer approved [docs/architecture.md](docs/architecture.md) on 2026-12-22. Phase 1 is complete: it is built and tested locally and on GitHub. Follow [docs/roadmap.md](docs/roadmap.md) one phase at a time. Plans are in `docs/superpowers/plans/`.
 
 ## Scope
 
@@ -82,6 +82,7 @@ just ocs build gecode         # any other ocs command
 ## Commits
 
 - The default branch is `master`.
-- Keep each commit to one solver or one concern.
+- `master` changes only through pull requests, for the maintainer too. A pull request needs passing checks and a branch based on the latest `master`.
+- A pull request is squashed into one commit, so keep each one to one solver or one concern.
 - Do not commit build output, downloaded sources or binaries.
 - Update pins, matrix and tests together.

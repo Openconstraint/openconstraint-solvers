@@ -190,7 +190,7 @@ Setup: Linux x86-64, official MiniZinc 2.11.1 bundle (Gecode 6.6.2, Chuffed 0.14
 
 ### Our own builds, Phase 1
 
-Tested on 2026-12-23 with MiniZinc 2.11.1, CBC 2.10.13, Gecode 6.6.3 and Chuffed 0.14.0, all built from source by `ocs`. The conformance tests gave the same results under Docker 29.10.2, under Podman 6.2.1 and from the unpacked archive **[T]**.
+Tested on 2026-12-23 with MiniZinc 2.11.1, CBC 2.10.13, Gecode 6.6.3 and Chuffed 0.14.0, all built from source by `ocs`. The conformance tests gave the same results under Docker 29.10.2, under Podman 6.2.1 and from the unpacked archive **[T]**. They also pass on GitHub's runners with Docker 28.0.4 and Podman 4.9.3 **[T]**.
 
 | Solver | Satisfy | Optimum proved | UNSAT proved | `-a` (15 expected) | `-n 2` | Float variables | Set variables |
 |---|---|---|---|---|---|---|---|

@@ -598,7 +598,8 @@ def test_same_tree_everywhere                      # container targets: files an
 - [x] **Step 3: Add Dependabot** for `github-actions` and `uv`, weekly.
 - [x] **Step 4: Run** `uv run pytest`. Expected: PASS.
 - [x] **Step 5: Commit** `ci: build and test on Docker and Podman`
-- [ ] **Step 6: Ask the maintainer before this step.** It needs a public GitHub repository and a push. Then open a test pull request, confirm both jobs pass, and record the job times in `docs/architecture.md`. After the first push to `master`, the maintainer sets the new GHCR packages to public.
+- [x] **Step 6: Ask the maintainer before this step.** It needs a public GitHub repository and a push. Then open a test pull request, confirm both jobs pass, and record the job times in `docs/architecture.md`.
+- [ ] **Step 7: The maintainer sets the four new GHCR packages to public.** Until then a pull request cannot pull them, and builds every component itself.
 
 ---
 

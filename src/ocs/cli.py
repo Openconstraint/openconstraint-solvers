@@ -90,7 +90,9 @@ def _add_engine(parser: argparse.ArgumentParser) -> None:
 
 
 def _parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(prog="ocs", description=__doc__)
+    parser = argparse.ArgumentParser(
+        prog="ocs", description="Build, assemble and test the openconstraint-solvers package."
+    )
     commands = parser.add_subparsers(required=True, metavar="command")
     licenses = commands.add_parser("licenses", help="list licences and check their files")
     licenses.set_defaults(run=_licenses)

@@ -1,0 +1,380 @@
+# Architecture
+
+Status: **approved** by the maintainer on 2026-12-22. Nothing here is implemented yet.
+
+Evidence labels: **[V]** verified from a linked upstream source, **[T]** tested by us, **[A]** assumption, **[O]** open question. Unlabelled statements are design decisions.
+
+## Purpose
+
+openconstraint-solvers builds one tested, redistributable package of MiniZinc plus as many free solvers as we can legally and reliably ship. It serves OpenConstraint, its MCP server, and anyone else who runs MiniZinc.
+
+### Goals
+
+- Every input is pinned by version, commit and checksum.
+- Every included solver is tested through MiniZinc, not just compiled.
+- The same files ship as an OCI image and as a Linux archive.
+- A solver update rebuilds that solver and little else.
+- All of it runs on GitHub's free standard runners.
+
+### Non-goals
+
+- No gateway, billing, database, queue or worker logic.
+- No HTTP API or long-running service. This package is files and executables.
+- No solver portfolio or automatic solver selection.
+- No commercial solvers. Users can still point MiniZinc at their own copy.
+- No Windows or macOS builds. Upstream MiniZinc covers those.
+
+## Overview
+
+```
+components/<name>/          one directory per solver: pin, recipe, launcher
+        |
+        |  build (manylinux_2_28 container)
+        v
+component images            FROM scratch, holding only that solver's files
+ghcr.io/.../components/<name>:<version>-<platform>-<key>
+        |
+        |  ocs exports and merges them, and fails if two provide the same file
+        v
+one install tree            /opt/minizinc
+        |
+        +--> runtime image       Debian slim + tree
+        +--> dist image          FROM scratch + tree, for COPY --from in your own image
+        +--> Linux archive       the same tree, .tar.gz
+        |
+        v
+conformance tests           run against the image (Docker and Podman) and the archive
+        |
+        v
+release                     images, archive, sources, SBOM, checksums, attestations
+```
+
+## Approaches considered
+
+| Approach | For | Against |
+|---|---|---|
+| **A. Build components from source, assemble from OCI images** (chosen) | Full control of versions, flags, licences and dependencies. Standard container tools only | We maintain about a dozen recipes |
+| B. Repackage upstream binaries | Least CI time and least code | Tied to upstream's versions and flags. The official bundle has no licence files and no SCIP or JVM solvers **[T]**. Upstream SCIP drags in ten extra libraries **[T]** |
+| C. Nix, Guix or Spack | Strong reproducibility and caching | High learning curve for contributors. Relocatable archives need extra work **[A]** |
+
+Approach B still has a use: upstream binaries are a good reference to test and benchmark ours against.
+
+**Prior art.** [`MiniZinc/minizinc-vendor`](https://github.com/MiniZinc/minizinc-vendor) builds CBC, HiGHS, CP-SAT, Gecode and Chuffed from one pinned manifest, publishes each build separately, and opens a pull request per update **[V]**. That is close to what we need, and its recipes are a good starting point. The repository states no licence **[V]**, so we write our own recipes and copy none of its code. The [Homebrew tap](https://github.com/Dekker1/homebrew-minizinc) shows how to package Choco, Yuck, Picat, Pumpkin and Huub.
+
+## Repository layout
+
+```
+components/
+  gecode/
+    component.toml       pin, source, licence, update rule, dependencies
+    Containerfile        build recipe; last stage is FROM scratch
+    solver.msc           MiniZinc solver configuration, when we own it
+    launcher             optional, for JVM solvers
+  ...
+toolchains.toml          build images, Rust and JDK, pinned by digest or checksum
+dist/Containerfile       assembles runtime and dist images
+src/ocs/                 Python CLI, developer and CI use only
+tests/
+  models/                MiniZinc models with expected results
+  conformance/           test runner
+docs/
+```
+
+### Component manifest
+
+```toml
+name     = "gecode"
+version  = "6.6.3"
+licenses = ["MIT", "BSL-1.0"]        # SPDX ids, each must be on the allowlist
+needs    = []                        # other components, e.g. minizinc needs cbc
+
+[[source]]                           # one block per source archive
+name   = "gecode"
+repo   = "https://github.com/Gecode/gecode"
+ref    = "release-6.6.3"
+commit = "1d63fd206a069037c1297d6e76bd4d49e066f000"
+url    = "https://codeload.github.com/Gecode/gecode/tar.gz/1d63fd206a069037c1297d6e76bd4d49e066f000"
+sha256 = "31cd6561f2f763b95245467edd081fec602dfcc2319cf7a0086d32b229da3c39"
+
+[source.license_files]               # path in the archive = SHA-256
+"LICENSE" = "1ef29b58075f55a63000f35cc4a9f9610d44ebede930f51f920080c1dcfe38e6"
+
+[solver]
+id           = "org.gecode.gecode"
+capabilities = ["all_solutions", "num_solutions", "float_vars"]
+
+[update]                             # added in Phase 4
+kind    = "git-tag"                  # or github-release, http-page, commit
+pattern = '^release-(\d+\.\d+\.\d+)$'
+```
+
+A component often needs several sources. CBC needs five. MiniZinc's own build downloads mimalloc, tree-sitter and tree-feller unless told otherwise **[T]**, so those are pinned here too.
+
+`capabilities` is a claim that the tests check. It is also published for consumers (see [Capability file](#capability-file)).
+
+## Building
+
+### Toolchain
+
+- Build in `quay.io/pypa/manylinux_2_28_x86_64`, pinned by digest. It has [GCC 14 and a glibc 2.28 floor](https://github.com/pypa/manylinux) **[V]**, so binaries run on Debian 10+, Ubuntu 20.04+ and RHEL 8+ **[A]**. MiniZinc uses the same base **[V]**.
+- **Builds have no network.** `ocs` downloads and checks the sources first, then builds with `--network none`. All four Phase 1 components build this way **[T]**.
+- Link libstdc++ and libgcc statically, and use `-Wl,--as-needed`. A finished binary may depend only on glibc and files in our own tree. CI checks every binary. A test build of `minizinc` without `--as-needed` asked for `libatomic` and `libz`. It ran on a desktop and failed in Debian slim **[T]**.
+- Never pull from Docker Hub. Anonymous pulls hit its rate limit during this research **[T]**. Use quay.io, gcr.io or the AWS public mirror.
+
+### Component caching
+
+A component's key is a SHA-256 of:
+
+- the files in its directory, except the `[solver]` and `[update]` tables, which do not affect the build
+- the toolchain digest
+- the target platform and CPU baseline
+- the keys of the components it needs
+
+If an image with that key exists in GHCR, the build is skipped. No other cache is needed for correctness.
+
+We use GHCR instead of the GitHub Actions cache because the latter is [limited to 10 GB per repository and evicts entries](https://docs.github.com/en/actions/reference/workflows-and-actions/dependency-caching) **[V]**. [Container storage for public packages is free](https://docs.github.com/en/billing/concepts/product-billing/github-packages) today; GitHub promises a month's notice of changes **[V]**.
+
+Only workflows on `master` push component images. A pull request builds its changed components locally and pulls the rest, so forks never need write access.
+
+### Files inside a component image
+
+- `/tree/` is merged into the install tree.
+- `/dev-files/` holds headers and static libraries that only other components need. `ocs` copies them into the build context of those components.
+
+A `Containerfile` never names another local image in `FROM`. That fails when the user's default Docker builder uses the `docker-container` driver, which cannot see local images **[T]**.
+
+### Dependencies between components
+
+```
+cbc ----> minizinc          CBC is linked into the minizinc binary
+highs, scip                 loaded at run time, independent of minizinc
+jre ----> choco, yuck       built separately, joined at assembly
+```
+
+So a CBC update rebuilds MiniZinc, while a HiGHS update does not.
+
+### CI capacity
+
+Standard public runners have [4 CPUs, 16 GB RAM and 14 GB disk](https://docs.github.com/en/actions/reference/runners/github-hosted-runners), are free for public repositories, and allow [6 hours per job](https://docs.github.com/en/actions/reference/limits) **[V]**. The heaviest builds fit easily. These are job times from [minizinc-vendor's public runs](https://github.com/MiniZinc/minizinc-vendor/actions) on Linux x86-64 **[V]**:
+
+| OR-Tools | Gecode | HiGHS | CBC | Chuffed |
+|---|---|---|---|---|
+| 19–21 min | 18–22 min | 6–35 min | 6–27 min | 6–7 min |
+
+On a 20-core desktop Pumpkin and Huub each built in under a minute, and Picat in 5 seconds **[T]**. SCIP's time is unknown **[O]**. One job per component also keeps each within the 14 GB disk.
+
+### Optimisation
+
+Start with each project's own release flags and a plain x86-64 baseline. LTO, PGO and `-march` have no measured benefit yet **[O]**. The roadmap includes a benchmark, and a flag change must show a gain there to be adopted.
+
+## Install tree
+
+```
+/opt/minizinc/
+  bin/                       minizinc and FlatZinc solvers
+  lib/minizinc/<solver>/     private libraries, one directory per solver
+  share/minizinc/            standard library, solver libraries, solvers/*.msc
+  jre/                       Java runtime
+  licenses/<component>/      licence texts and notices
+  manifest.json              versions, commits, checksums, component digests
+  solvers.json               capability file
+```
+
+Rules:
+
+1. **Relocatable.** `.msc` files use relative paths. Launchers find their own location. The tree works from any directory.
+2. **Private libraries.** Each solver gets its own library directory. When we put SCIP's libraries in the shared `lib/`, its `libhighs.so.1` replaced MiniZinc's and HiGHS silently changed from 1.16.1 to 1.15.1 **[T]**.
+3. **No `LD_LIBRARY_PATH`.** We build `minizinc` with a `RUNPATH` that includes the HiGHS and SCIP directories. Adding a `RUNPATH` made SCIP load without extra flags **[T]**.
+4. **POSIX `sh` launchers.** No Python or Bash at run time. Launchers `exec` the solver so signals reach it.
+
+## Java runtime
+
+Choco and Yuck need Java 17 or later **[V]**.
+
+### Decision
+
+Ship **GraalVM Community 25**, reduced with `jlink`. It was the fastest runtime we may legally bundle. Let users supply their own JVM through `OCS_JAVA_HOME`.
+
+Pin for Phase 3: [`graal-25.6.5.1`](https://github.com/graalvm/graalvm-ce-builds/releases/tag/graal-25.6.5.1) (JDK 25.0.5.1), `graalvm-community-jdk-25i6-25.0.5.1_linux-x64_bin.tar.gz`, SHA-256 `d792848db26f1602f0a5cf2cd9279d9a652d32ab450d891ce616c9ca67e359d0` **[V]**. Our tests used 25.3.4.1, so repeat them with this version.
+
+Temurin 25 is the fallback if GraalVM Community falls behind on security updates. For the last three security updates (25.0.4.1, 25.0.5 and 25.0.5.1) it followed Temurin by 6 to 12 days, going by [its](https://github.com/graalvm/graalvm-ce-builds/releases) and [Temurin's](https://github.com/adoptium/temurin25-binaries/releases) release dates **[V]**.
+
+### Licensing
+
+| Runtime | Licence | Can we ship it in a package others may sell? |
+|---|---|---|
+| [Eclipse Temurin](https://adoptium.net/docs/faq/) (OpenJDK) | GPLv2 with Classpath Exception | Yes, with source available |
+| **GraalVM Community** | [GPLv2 with Classpath Exception](https://www.graalvm.org/faq/), also stated in the archive's own licence file | Yes, with source available |
+| Oracle JDK 25 | [NFTC](https://www.oracle.com/downloads/licenses/no-fee-license.html) | **No** |
+| Oracle GraalVM | [GFTC](https://www.oracle.com/downloads/licenses/graal-free-license.html) | **No** |
+
+Both Oracle licences allow redistribution only if you charge no fees, "including, without limitation, fees for products that include or are bundled with a copy of the Program or for services that involve the use of the distributed Program" **[V]**. Oracle's FAQ says charging for a *hosted* service is generally fine **[V]**. But we distribute, and anyone who bundles our image into a paid product would inherit the restriction.
+
+Oracle JDK 25 updates are also planned to [leave the free licence after September 2028](https://www.oracle.com/java/technologies/java-se-support-roadmap.html) **[V]**. GraalVM for JDK 24 was the [last version supported as part of Oracle Java SE](https://docs.oracle.com/en/graalvm/support-roadmap.html), and Oracle points Java workloads to its JDK **[V]**.
+
+### Performance
+
+Work done in 20 seconds, compared with Temurin 25.0.5.1 **[T]**. Higher is better. For Choco we count search nodes, for Yuck local-search moves.
+
+| Solver | Problems | GraalVM Community 25.3.4.1 | Faster in | Memory, Temurin → GraalVM |
+|---|---|---|---|---|
+| Choco | 11 | **+11%** (+7% without `vrp`) | 20 of 22 runs | 127 → 182 MB |
+| Choco with `-lcg` | 4 | **+11%** (+6% without `vrp`) | 7 of 8 runs | 372 → 423 MB |
+| Yuck | 10 | **+8%** | 20 of 20 runs | 385 → 451 MB |
+
+- The largest gain was `vrp`, vehicle routing: +70% with Choco. The rest ranged from −2% to +27%.
+- The parallel garbage collector gave Choco nothing clear. It gave Yuck about 4% and doubled its memory, so the serial collector stays the default.
+- Method: problems from [minizinc-benchmarks](https://github.com/MiniZinc/minizinc-benchmarks), two repetitions, two pinned performance cores (Choco) or efficiency cores (Yuck) per JVM of an Intel Core Ultra 7 265F, 2 GB heap. Compared runs ran at the same time and swapped cores between repetitions.
+- Limits: one machine, 20-second runs, and a desktop with other programs open and builds running on the spare cores. Single results varied by up to 15%, sometimes more, so trust the averages and not single problems. GraalVM's build was one security update older than Temurin's.
+
+An earlier, smaller test on one problem type also included Oracle's two runtimes. Oracle JDK matched Temurin, and Oracle GraalVM was close to GraalVM Community **[T]**. We lose little by not being allowed to ship them.
+
+Other OpenJDK builds (Corretto, Zulu, Liberica) use the same compiler as Temurin, so we expect the same speed **[A]**.
+
+### Startup and size
+
+- With the same modules, a `jlink` runtime was 131 MB for GraalVM Community and 92 MB for Temurin. The full GraalVM is 733 MB. The trimmed runtime kept its faster compiler: it stayed 54% ahead of Temurin on `vrp` **[T]**. A smaller module set brought Temurin to 63 MB, so there is room to trim.
+- A trivial Choco model took 0.20 s on GraalVM and 0.18 s on Temurin **[T]**.
+- On Temurin, Java 25's AOT cache cut startup from 0.15 to 0.07 s for Choco, 0.08 to 0.03 s for JaCoP, and 0.43 to 0.32 s for Yuck. Each cache is 16–32 MB **[T]**. It is a later, optional step.
+
+### Memory
+
+Under a 512 MB container limit the JVM chose a 128 MB heap, a quarter of the limit **[T]**. Our launchers set `-XX:MaxRAMPercentage` with an override, rather than fixed sizes like Choco's `-Xms2G -Xmx8G`.
+
+## Runtime contract for consumers
+
+This is what an application calling the package can rely on, and what it must handle itself.
+
+**Interface.** Call `minizinc --solver <id> --json-stream ...` and read [JSON messages](https://docs.minizinc.dev/en/stable/json-stream.html) from stdout.
+
+**Things callers must handle** (all **[T]** unless noted):
+
+| Behaviour | What to do |
+|---|---|
+| A satisfaction problem that stops at its first solution emits **no** status message | Treat "one or more solutions, exit code 0" as satisfied |
+| `--time-limit` is not strict. CBC took 9 s for a 5 s limit, and 16 s for a 4 s limit on a busy machine. HiGHS took 8 s for 5 s | Set your own hard deadline, with a grace period |
+| `SIGTERM` to `minizinc` stops the solver too. `SIGKILL` leaves it running | Send `SIGTERM` first, then kill the process group or container |
+| Unsupported standard flags such as `-n` are an error | Check `solvers.json` first |
+| MIP solvers and Yuck accept `-a` but return one solution | Check `solvers.json` first |
+| Choco does not report completion for `-a` | Do not assume the list is complete |
+| MiniZinc needs a writable temporary directory | Mount one at `/tmp` |
+
+### Capability file
+
+`solvers.json` lists each solver's id, version, licence and tested capabilities. It is generated from the manifests and checked by the conformance tests. OpenConstraint and other callers can read it instead of hard-coding solver knowledge.
+
+## Container images
+
+| Image | Contents |
+|---|---|
+| `ghcr.io/openconstraint/minizinc-solvers:<version>` | Debian slim plus the tree |
+| `...:<version>-dist` | `FROM scratch`, only the tree, for `COPY --from` |
+
+- **Base:** Debian 13 slim, pinned by digest, from a mirror other than Docker Hub. Distroless is smaller, but our launchers need `sh`.
+- **Entrypoint:** `minizinc`.
+- **User:** a fixed non-root numeric UID, which Kubernetes' `runAsNonRoot` check needs **[A]**.
+- **OCI only:** no `HEALTHCHECK`, since it is a Docker extension that the OCI image format does not carry **[A]**. No Docker-only build features. `Containerfile`s must build with both `docker build` and `podman build`.
+
+The official MiniZinc bundle ran correctly under both Docker 29.10 and Podman 6.2 with a read-only root filesystem, a non-root user, all capabilities dropped, no network, and a temporary `/tmp` **[T]**. That matches a restricted Kubernetes pod, so our tests use the same settings. Without a writable temporary directory it fails in both **[T]**.
+
+**Check which engine answers.** The `docker` command can be connected to Podman through `DOCKER_HOST`, and then a "Docker" test silently tests Podman. This happened during this research; the results above are from a repeat against the real Docker daemon **[T]**. `ocs` therefore asks the server what it is and stops if it does not match `--engine`.
+
+```console
+$ docker run --rm --read-only --tmpfs /tmp -v "$PWD:/work:ro" \
+    ghcr.io/openconstraint/minizinc-solvers:2026.12.0 --solver cp-sat /work/model.mzn
+$ podman run --rm --read-only --tmpfs /tmp -v "$PWD:/work:ro,Z" \
+    ghcr.io/openconstraint/minizinc-solvers:2026.12.0 --solver cp-sat /work/model.mzn
+```
+
+`Z` relabels the mount for SELinux hosts.
+
+## Testing
+
+| Layer | Checks | Runs on |
+|---|---|---|
+| Manifest | Schema, pins present, licence hashes, key calculation | Every pull request |
+| Component | Binary starts, version matches the pin, library allowlist, licence files present | Changed components |
+| Conformance | The matrix below, through `minizinc --json-stream` | Every pull request, all solvers |
+| Runtime | Conformance subset under Docker **and** Podman with restricted settings; archive unpacked to a random path | Every pull request |
+| Benchmark | Speed against upstream binaries and the previous release | On demand and before release |
+
+Conformance cases for each solver, filtered by its declared capabilities:
+
+1. Satisfaction, with the solution checked against the model
+2. Optimisation, with a known optimum
+3. Infeasibility
+4. All solutions, with a known count, and `-n`
+5. Time limit on a hard model: returns within limit plus a tolerance, leaves no process behind
+6. Intermediate solutions
+7. JSON output: every line parses, and values have the right types
+8. Integer, float and set variables where supported
+9. Regression models from upstream bug reports
+
+An undeclared capability is tested too: the solver must fail clearly or return `UNKNOWN`, never a wrong answer. Solutions are checked independently, because two solvers agreeing is not proof.
+
+Docker 28 and Podman 4.9 are both [preinstalled on the `ubuntu-24.04` runner](https://github.com/actions/runner-images/blob/main/images/ubuntu/Ubuntu2404-Readme.md) **[V]**. CI runs independent solver tests in parallel.
+
+## Updates
+
+A daily workflow runs `ocs update`, which checks each `[update]` rule and opens one pull request per component. CI tests it and a maintainer merges it. Nothing merges automatically.
+
+- **Stable only.** Pre-releases are skipped by pattern and by GitHub's pre-release flag. OR-Tools 10.0-rc.1 is a live example.
+- **Commit exceptions.** `kind = "commit"` is allowed only with a written reason. Picat's front end is the one current case, because it has no releases.
+- **Moved tags.** The check compares each pinned commit with the tag's current commit and reports differences. Yuck's current tag has moved **[V]**.
+- **Licence changes.** If a licence file's hash changes, the pull request is marked for licence review.
+- **Non-GitHub sources.** Picat publishes on [its own site](https://picat-lang.org/download.html), so an `http-page` rule exists.
+- **Workflow and Python dependencies** use Dependabot, not our tool.
+
+Two GitHub behaviours matter here **[V]**:
+
+- Pull requests opened with `GITHUB_TOKEN` [start their checks only after a maintainer approves the run](https://docs.github.com/en/actions/concepts/security/github_token). That one click is acceptable. A GitHub App can remove it later.
+- Scheduled workflows in public repositories [stop after 60 days without activity](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows).
+
+## Releases
+
+- **Version:** calendar based, `YYYY.MM.N`. The package has many upstream versions, so no single one can name it. Labels and `manifest.json` list them all.
+- **Tags:** `2026.12.0` never changes. `2026.12` and `latest` move.
+- **Trigger:** a maintainer pushes a release tag. Base-image security updates get a new `N`.
+
+Each release contains the images, the archive, `SHA256SUMS`, an SPDX SBOM, [build attestations](https://docs.github.com/en/actions/concepts/security/artifact-attestations), and a **source archive** for every copyleft component. Mirroring sources ourselves satisfies the MPL, EPL, LGPL and GPL terms even if an upstream site disappears.
+
+### What "reproducible" means here
+
+| Level | Promise |
+|---|---|
+| Pinned inputs | **Guaranteed.** Every source and build image is identified by commit, digest or checksum |
+| Same components | **Guaranteed.** A release records the digest of each component image, and unchanged components are reused byte for byte |
+| Bit-for-bit rebuild | **Goal, not a promise.** We set `SOURCE_DATE_EPOCH`, measure it, and publish which components achieve it |
+
+## Developer commands
+
+Python with uv drives builds. It is never included in the runtime image.
+
+```
+uv run ocs build gecode         build one component, or reuse it if the key exists
+uv run ocs assemble             build the images and archive
+uv run ocs test --solver gecode run conformance tests
+uv run ocs update               check for new upstream versions
+uv run ocs licenses             list licences and check their hashes
+```
+
+`--engine docker|podman` selects the container tool. The CLI calls it as a subprocess and does not depend on a daemon API.
+
+## Risks
+
+| Risk | Response |
+|---|---|
+| A component's licence is unclear | CI refuses to publish it. The rest of the release goes ahead |
+| A solver returns wrong answers | Independent solution checks, regression models, and the option to drop a solver from a release |
+| An upstream project goes quiet | The matrix records activity, and sources are mirrored |
+| A new MiniZinc breaks a solver's library, as happened to JaCoP | Conformance tests run every solver on each MiniZinc update |
+| GHCR pricing changes | Component images can be rebuilt from mirrored sources |
+| Too many solvers to maintain | A solver needs a licence, versioned releases and passing tests to join |
+
+## Open questions
+
+1. **Picat:** does `fzn_picat` have a licence by Phase 2? If not, we use the [fallback](solver-matrix.md#picat-sat).
+2. **Yuck:** which commit is release 20260620 meant to be?
+3. **SCIP:** does adding PaPILO improve results enough to accept Boost, and possibly TBB and GMP?
+4. **CPU variants:** is an `x86-64-v3` build measurably faster?
+5. **Choco:** are its ANTLR and xcsp3-tools licences fully covered?

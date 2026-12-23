@@ -1,6 +1,6 @@
 # Architecture
 
-Status: **approved** by the maintainer on 2026-12-22. Nothing here is implemented yet.
+Status: **approved** by the maintainer on 2026-12-22. Phase 1 is implemented and tested locally as of 2026-12-23, but has not run on GitHub yet. See the [roadmap](roadmap.md) for what is done.
 
 Evidence labels: **[V]** verified from a linked upstream source, **[T]** tested by us, **[A]** assumption, **[O]** open question. Unlabelled statements are design decisions.
 
@@ -68,6 +68,7 @@ components/
   gecode/
     component.toml       pin, source, licence, update rule, dependencies
     Containerfile        build recipe; last stage is FROM scratch
+    NOTICE               optional, notices that upstream keeps only inside source files
     solver.msc           MiniZinc solver configuration, when we own it
     launcher             optional, for JVM solvers
   ...
@@ -76,7 +77,8 @@ dist/Containerfile       assembles runtime and dist images
 src/ocs/                 Python CLI, developer and CI use only
 tests/
   models/                MiniZinc models with expected results
-  conformance/           test runner
+  conformance/           conformance cases and solution checkers
+  unit/                  fast tests of ocs itself
 docs/
 ```
 
@@ -98,10 +100,12 @@ sha256 = "31cd6561f2f763b95245467edd081fec602dfcc2319cf7a0086d32b229da3c39"
 
 [source.license_files]               # path in the archive = SHA-256
 "LICENSE" = "1ef29b58075f55a63000f35cc4a9f9610d44ebede930f51f920080c1dcfe38e6"
+"gecode/third-party/boost/LICENSE_1_0.txt" = "c9bff75738922193e67fa726fa225535870d2aa1059f91452c411736284ad566"
 
 [solver]
 id           = "org.gecode.gecode"
-capabilities = ["all_solutions", "num_solutions", "float_vars"]
+capabilities = ["all_solutions", "num_solutions", "intermediate_solutions", "float_vars", "set_vars"]
+# time_limit_grace = 15.0           # seconds a time limit may be overrun in tests, default 5
 
 [update]                             # added in Phase 4
 kind    = "git-tag"                  # or github-release, http-page, commit
@@ -118,7 +122,7 @@ A component often needs several sources. CBC needs five. MiniZinc's own build do
 
 - Build in `quay.io/pypa/manylinux_2_28_x86_64`, pinned by digest. It has [GCC 14 and a glibc 2.28 floor](https://github.com/pypa/manylinux) **[V]**, so binaries run on Debian 10+, Ubuntu 20.04+ and RHEL 8+ **[A]**. MiniZinc uses the same base **[V]**.
 - **Builds have no network.** `ocs` downloads and checks the sources first, then builds with `--network none`. All four Phase 1 components build this way **[T]**.
-- Link libstdc++ and libgcc statically, and use `-Wl,--as-needed`. A finished binary may depend only on glibc and files in our own tree. CI checks every binary. A test build of `minizinc` without `--as-needed` asked for `libatomic` and `libz`. It ran on a desktop and failed in Debian slim **[T]**.
+- Link libstdc++ and libgcc statically, and use `-Wl,--as-needed`. A finished binary may depend only on glibc and files in our own tree. CI checks every binary. A test build of `minizinc` without `--as-needed` asked for `libatomic` and `libz`. It ran on a desktop and failed in Debian slim **[T]**. With both flags, `minizinc`, `fzn-gecode` and `fzn-chuffed` need only glibc libraries, and nothing newer than glibc 2.26 **[T]**.
 - Never pull from Docker Hub. Anonymous pulls hit its rate limit during this research **[T]**. Use quay.io, gcr.io or the AWS public mirror.
 
 ### Component caching
@@ -161,7 +165,7 @@ Standard public runners have [4 CPUs, 16 GB RAM and 14 GB disk](https://docs.git
 |---|---|---|---|---|
 | 19–21 min | 18–22 min | 6–35 min | 6–27 min | 6–7 min |
 
-On a 20-core desktop Pumpkin and Huub each built in under a minute, and Picat in 5 seconds **[T]**. SCIP's time is unknown **[O]**. One job per component also keeps each within the 14 GB disk.
+On a 20-core desktop Pumpkin and Huub each built in under a minute, and Picat in 5 seconds **[T]**. On the same machine Podman built Chuffed in 24 s, and then Gecode in 147 s while CBC and MiniZinc took 200 s together. Docker needed 118 s and 142 s for the last two **[T]**. Times on GitHub's 4-core runners are not measured yet **[O]**. SCIP's time is unknown **[O]**. One job per component also keeps each within the 14 GB disk.
 
 ### Optimisation
 
@@ -176,8 +180,8 @@ Start with each project's own release flags and a plain x86-64 baseline. LTO, PG
   share/minizinc/            standard library, solver libraries, solvers/*.msc
   jre/                       Java runtime
   licenses/<component>/      licence texts and notices
-  manifest.json              versions, commits, checksums, component digests
-  solvers.json               capability file
+  manifest.json              versions, commits, checksums, component keys
+  solvers.json               capability file (from Phase 4 on)
 ```
 
 Rules:
@@ -344,7 +348,9 @@ Each release contains the images, the archive, `SHA256SUMS`, an SPDX SBOM, [buil
 |---|---|
 | Pinned inputs | **Guaranteed.** Every source and build image is identified by commit, digest or checksum |
 | Same components | **Guaranteed.** A release records the digest of each component image, and unchanged components are reused byte for byte |
-| Bit-for-bit rebuild | **Goal, not a promise.** We set `SOURCE_DATE_EPOCH`, measure it, and publish which components achieve it |
+| Bit-for-bit rebuild | **Goal, not a promise.** We measure it, and publish which components achieve it |
+
+First measurement, on 2026-12-23: Docker and Podman built the same recipes on the same day. Every file in the two trees was identical except `bin/minizinc`. CBC's static libraries, which are linked into it, already differed. We have not looked for the cause **[T]**. MiniZinc and CBC also store the build date. We do not set `SOURCE_DATE_EPOCH`, because `minizinc` then prints "1970" in its copyright line **[T]**. Phase 5 continues from here.
 
 ## Developer commands
 
@@ -353,8 +359,9 @@ Python with uv drives builds. It is never included in the runtime image.
 ```
 uv run ocs build gecode         build one component, or reuse it if the key exists
 uv run ocs assemble             build the images and archive
-uv run ocs test --solver gecode run conformance tests
-uv run ocs update               check for new upstream versions
+uv run ocs test --solver gecode run conformance tests on the images
+uv run ocs test --target archive  run them on the unpacked archive
+uv run ocs update               check for new upstream versions (from Phase 4 on)
 uv run ocs licenses             list licences and check their hashes
 ```
 

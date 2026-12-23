@@ -21,14 +21,27 @@ Prove the whole pipeline with the fewest parts: MiniZinc, CBC, Gecode and Chuffe
 
 **Accepted when:**
 
-- [ ] The three solvers pass every conformance case that their manifests declare
-- [ ] The same tests pass under Docker, under Podman, and from the archive unpacked to a random path
-- [ ] Tests pass with a read-only root, a non-root user, no capabilities and no network
-- [ ] Changing one component's recipe rebuilds that component and its dependents only
-- [ ] No binary depends on anything beyond glibc and our own tree, and none needs glibc newer than 2.28
-- [ ] Every component's licence files are in the tree
-- [ ] CI refuses to publish a component whose licence is missing or not on the allowlist
+- [x] The three solvers pass every conformance case that their manifests declare
+- [x] The same tests pass under Docker, under Podman, and from the archive unpacked to a random path
+- [x] Tests pass with a read-only root, a non-root user, no capabilities and no network
+- [x] Changing one component's recipe rebuilds that component and its dependents only
+- [x] No binary depends on anything beyond glibc and our own tree, and none needs glibc newer than 2.28
+- [x] Every component's licence files are in the tree
+- [x] CI refuses to publish a component whose licence is missing or not on the allowlist
 - [ ] The full pull request workflow runs on free standard runners
+
+**Proof**, run on 2026-12-23 with Docker 29.10.2 and Podman 6.2.1 on one x86-64 desktop:
+
+| Criterion | Proof |
+|---|---|
+| Declared cases pass | `ocs test`: `tests/conformance/test_solvers.py` |
+| Docker, Podman, archive | `ocs test --target docker`, `podman` and `archive`. The archive is unpacked to a new directory with a space in its name |
+| Restricted settings | `test_restrictions_are_in_force` looks from inside the container, and every container test runs with these settings |
+| Rebuilds | `test_recipe_change_rebuilds_component_and_dependents_only` |
+| Libraries and glibc | `check_tree`, which `ocs assemble` runs on every file |
+| Licence files | `test_every_component_has_licence_files` |
+| Refusal to publish | `test_push_refuses_unlicensed_component` and `ocs licenses`. The workflow runs both paths, but no real CI run has shown it yet |
+| Free runners | **Open.** Needs the GitHub repository. Podman 4.9 and the build times on 4 cores are also unproven until then |
 
 ## Phase 2: Remaining native solvers
 

@@ -2,7 +2,7 @@
 
 A reproducible MiniZinc distribution with as many free solvers as we can legally ship and reliably test.
 
-> **Status: design phase.** Nothing is built or published yet. The commands under [Planned usage](#planned-usage) show the intended interface and do not work today.
+> **Status: early development.** MiniZinc, CBC, Gecode and Chuffed build and pass their tests. Nothing is published yet, so the commands under [Planned usage](#planned-usage) do not work today. You can [build it yourself](#build-it-yourself).
 
 ## What it will provide
 
@@ -37,6 +37,27 @@ All of these allow commercial SaaS use and redistribution without a paid licence
 - **Mistral** is not included: it is dormant and has no releases.
 
 The [solver matrix](docs/solver-matrix.md) has the evidence for each decision and about 20 other solvers we looked at.
+
+## Build it yourself
+
+You need Linux on x86-64, [uv](https://docs.astral.sh/uv/), and Docker 28+ or Podman 4.9+.
+
+```sh
+uv run ocs build      # build the components; takes minutes the first time, seconds after that
+uv run ocs assemble   # make the images and the archive
+uv run ocs test       # optional: run the conformance tests
+```
+
+`ocs` uses Podman if it is installed, otherwise Docker. Choose with `--engine docker` or `--engine podman`. You get:
+
+- the image `minizinc-solvers:dev`
+- the image `minizinc-solvers:dev-dist`, which holds only the files, for `COPY --from`
+- an archive in `.ocs/dist/<engine>/`, which works from any directory
+
+```sh
+podman run --rm --read-only --tmpfs /tmp -v "$PWD:/work:ro,Z" \
+  minizinc-solvers:dev --solver gecode /work/model.mzn
+```
 
 ## Planned usage
 

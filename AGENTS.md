@@ -4,7 +4,7 @@ Rules for coding agents and human contributors.
 
 ## Status
 
-The maintainer approved [docs/architecture.md](docs/architecture.md) on 2026-12-22. There is no build system yet. Follow [docs/roadmap.md](docs/roadmap.md) one phase at a time. Plans are in `docs/superpowers/plans/`.
+The maintainer approved [docs/architecture.md](docs/architecture.md) on 2026-12-22. Phase 1 is built and tested locally, but has not run on GitHub yet. Follow [docs/roadmap.md](docs/roadmap.md) one phase at a time. Plans are in `docs/superpowers/plans/`.
 
 ## Scope
 
@@ -46,7 +46,24 @@ This repository packages MiniZinc and free solvers. It must not contain:
 
 ## Commands
 
-None yet. The planned commands are in [docs/architecture.md](docs/architecture.md#developer-commands). Replace this section with working commands in Phase 1.
+Run all Python through uv.
+
+```sh
+uv sync                            # set up the environment
+uv run ruff check .                # lint
+uv run pytest                      # unit tests, a few seconds, no containers
+uv run ocs licenses                # list licences and check their files
+uv run ocs build [name...]         # build components, or reuse images with the same key
+uv run ocs assemble                # make the images and the archive from those components
+uv run ocs test                    # conformance tests on the image
+uv run ocs test --target archive   # the same tests on the unpacked archive
+uv run ocs test --solver gecode    # one solver only
+```
+
+- `build`, `assemble` and `test` take `--engine docker|podman`. The default is `$OCS_ENGINE`, else Podman if it is installed, else Docker.
+- Run `assemble` again before `test` after any change to a component.
+- If `DOCKER_HOST` points at Podman, `ocs` refuses `--engine docker`. To use the real Docker daemon, prefix the command: `DOCKER_HOST=unix:///var/run/docker.sock uv run ocs test --engine docker`.
+- Do not claim a Docker result unless the real Docker daemon ran it.
 
 ## Commits
 

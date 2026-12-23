@@ -61,7 +61,7 @@ Notes on the pins:
 - **OR-Tools 10.0-rc.1** exists but is a [pre-release](https://github.com/google/or-tools/releases/tag/v10.0-rc.1) **[V]**, so it is not selected.
 - **Yuck's tag has moved** **[V]**. The release assets date from 2026-06-20, but tag `20260620` now resolves to `aeef087cd8f64699663cb742fb560ebc47227202`, committed 2026-09-12. Building "the tag" would not reproduce the published binary. The last commit before the release is `4c26cdb15c` (2026-06-20 16:07 UTC). **[O]** Confirm with upstream which commit is intended.
 - **Picat has no tags.** The commit above matches the release date. The official `picat40_1_src.tar.gz` (SHA-256 `85118248a0a91b320e5e9c6c8c9602d67ff46b16664986a319666352937c89bb`) differs from it in a few files **[T]**, so pin the archive and record the commit.
-- CBC also needs Clp, Cgl, Osi and CoinUtils. Each needs its own pin at implementation time.
+- CBC also needs Clp, Cgl, Osi and CoinUtils. Their pins are in [`components/cbc/component.toml`](../components/cbc/component.toml). On 2026-12-23 every tag used in Phase 1 still pointed at our pinned commit **[V]**.
 
 ### Licence and dependency detail
 
@@ -187,6 +187,18 @@ Setup: Linux x86-64, official MiniZinc 2.11.1 bundle (Gecode 6.6.2, Chuffed 0.14
 | Picat SAT | Yes | Yes | Yes | 15, complete | 2 | No | Yes |
 
 "Set variables" may be handled by MiniZinc's own decomposition rather than natively by the solver.
+
+### Our own builds, Phase 1
+
+Tested on 2026-12-23 with MiniZinc 2.11.1, CBC 2.10.13, Gecode 6.6.3 and Chuffed 0.14.0, all built from source by `ocs`. The conformance tests gave the same results under Docker 29.10.2, under Podman 6.2.1 and from the unpacked archive **[T]**.
+
+| Solver | Satisfy | Optimum proved | UNSAT proved | `-a` (15 expected) | `-n 2` | Float variables | Set variables |
+|---|---|---|---|---|---|---|---|
+| Gecode | Yes | Yes | Yes | 15, complete | 2 | Solution, no proof in 4 s | Yes |
+| Chuffed | Yes | Yes | Yes | 15, complete | 2 | No, reports an error | Yes |
+| CBC | Yes | Yes | Yes | **1 only** | Rejected | Yes, proved | Yes |
+
+On an idle machine all three stopped within 0.1 s of a 3 s time limit. CBC needs its larger tolerance only when the machine is busy.
 
 ### Choco launcher
 

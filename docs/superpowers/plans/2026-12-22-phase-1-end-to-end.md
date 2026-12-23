@@ -83,7 +83,7 @@ def load_components(root: Path) -> dict[str, Component]      # every root/*/comp
 def build_order(components: dict[str, Component], names: Iterable[str]) -> list[str]  # needs first
 ```
 
-- [ ] **Step 1: Create the project files**
+- [x] **Step 1: Create the project files**
 
 `pyproject.toml`: package `ocs` in `src/`, `requires-python = ">=3.12"`, script `ocs = "ocs.cli:main"`, no runtime dependencies, dev group `pytest`, `pytest-xdist`, `pyelftools`, `pyyaml` (for the workflow tests), `ruff`. Set pytest `testpaths = ["tests/unit"]`. Run `uv lock`.
 
@@ -97,7 +97,7 @@ cpu_baseline = "x86-64"
 allowed_licenses = ["Apache-2.0", "BSD-2-Clause", "BSD-3-Clause", "BSL-1.0", "EPL-1.0", "EPL-2.0", "MIT", "MPL-2.0", "Unicode-DFS-2016"]
 ```
 
-- [ ] **Step 2: Write the failing tests**
+- [x] **Step 2: Write the failing tests**
 
 A `write(tmp_path, **changes)` helper writes a valid one-source `component.toml` and applies changes.
 
@@ -128,10 +128,10 @@ def test_repository_manifests_load():
     load_toolchain(ROOT / "toolchains.toml"); load_components(ROOT / "components")
 ```
 
-- [ ] **Step 3: Run** `uv run pytest tests/unit/test_manifest.py`. Expected: FAIL, `ocs.manifest` has no `load_component`.
-- [ ] **Step 4: Implement `src/ocs/manifest.py`** with `tomllib`. `load_components` returns `{}` when the directory does not exist yet.
-- [ ] **Step 5: Run the tests again, and** `uv run ruff check .` Expected: PASS.
-- [ ] **Step 6: Commit** `feat: add project setup and component manifests`
+- [x] **Step 3: Run** `uv run pytest tests/unit/test_manifest.py`. Expected: FAIL, `ocs.manifest` has no `load_component`.
+- [x] **Step 4: Implement `src/ocs/manifest.py`** with `tomllib`. `load_components` returns `{}` when the directory does not exist yet.
+- [x] **Step 5: Run the tests again, and** `uv run ruff check .` Expected: PASS.
+- [x] **Step 6: Commit** `feat: add project setup and component manifests`
 
 ---
 
@@ -156,7 +156,7 @@ def main(argv: list[str] | None = None) -> int                    # cli.py
 - `extract_licenses` writes `dest/<component>/<source>/<path with "/" replaced by "__">`, and copies `NOTICE` to `dest/<component>/NOTICE` when the component has one.
 - `ocs licenses` prints each component's licences, fetches its sources, checks every licence hash, and exits 1 on any problem.
 
-- [ ] **Step 1: Write the failing tests.** Serve archives from a local `http.server` fixture and patch `ocs.sources._require_https` off for them.
+- [x] **Step 1: Write the failing tests.** Serve archives from a local `http.server` fixture and patch `ocs.sources._require_https` off for them.
 
 ```python
 def test_fetch_verifies_and_caches(server, tmp_path): ...       # second call makes no request
@@ -174,10 +174,10 @@ def test_license_problems():
     assert "no licence file" in license_problems(component_with_unlicensed_source, toolchain)[0]
 ```
 
-- [ ] **Step 2: Run them.** Expected: FAIL on import.
-- [ ] **Step 3: Implement.** Download to a temporary file in the cache directory, hash while writing, then `os.replace`. Read licence files with `tarfile`, dropping the first path component. Never extract the whole archive.
-- [ ] **Step 4: Run the tests.** Expected: PASS.
-- [ ] **Step 5: Commit** `feat: fetch pinned sources and check licence files`
+- [x] **Step 2: Run them.** Expected: FAIL on import.
+- [x] **Step 3: Implement.** Download to a temporary file in the cache directory, hash while writing, then `os.replace`. Read licence files with `tarfile`, dropping the first path component. Never extract the whole archive.
+- [x] **Step 4: Run the tests.** Expected: PASS.
+- [x] **Step 5: Commit** `feat: fetch pinned sources and check licence files`
 
 ---
 
@@ -200,7 +200,7 @@ def component_tag(component: Component, toolchain: Toolchain, key: str) -> str
 
 A key is the SHA-256 of canonical JSON holding: a format number (`1`), the manifest without its `solver` table, the path, executable bit and SHA-256 of each other file in the directory, the build image, the platform, the CPU baseline, and the keys of the components in `needs`. Skip files whose name starts with `.` or ends with `~`.
 
-- [ ] **Step 1: Write the failing tests** on a temporary copy of a `cbc` / `minizinc` (needs cbc) / `gecode` set.
+- [x] **Step 1: Write the failing tests** on a temporary copy of a `cbc` / `minizinc` (needs cbc) / `gecode` set.
 
 ```python
 def changed(before, after): return {n for n in before if before[n] != after[n]}
@@ -216,9 +216,9 @@ def test_tag_format(...):
     assert re.fullmatch(r"ghcr\.io/openconstraint/minizinc-solvers/components/gecode:6\.6\.3-linux-amd64-[0-9a-f]{16}", tag)
 ```
 
-- [ ] **Step 2: Run them.** Expected: FAIL on import.
-- [ ] **Step 3: Implement, then run again.** Expected: PASS.
-- [ ] **Step 4: Commit** `feat: compute content keys for components`
+- [x] **Step 2: Run them.** Expected: FAIL on import.
+- [x] **Step 3: Implement, then run again.** Expected: PASS.
+- [x] **Step 4: Commit** `feat: compute content keys for components`
 
 ---
 
@@ -250,7 +250,7 @@ def default_engine() -> str                      # $OCS_ENGINE, else podman if i
 - `build` always passes `--network none` and `-f <context>/Containerfile`. For Docker it adds `--load`, which the `docker-container` driver needs.
 - `run_command` always returns the restricted settings: `run --rm --network none --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges`. Mounts are read-only.
 
-- [ ] **Step 1: Write the failing tests** with a fake `run` that records commands.
+- [x] **Step 1: Write the failing tests** with a fake `run` that records commands.
 
 ```python
 def test_docker_connected_to_podman_is_rejected():
@@ -264,9 +264,9 @@ def test_export_removes_container_when_copy_fails(): ... # rm still called, Engi
 def test_failed_build_shows_last_lines_of_output(): ...  # EngineError contains the tail of stderr
 ```
 
-- [ ] **Step 2: Run them** (FAIL), **implement, run again** (PASS).
-- [ ] **Step 3: Check against the real engines.** Run `uv run python -c "from ocs.engine import Engine; Engine('podman').verify()"`, then the same for Docker with `DOCKER_HOST=unix:///var/run/docker.sock`. Both exit 0.
-- [ ] **Step 4: Commit** `feat: add container engine wrapper`
+- [x] **Step 2: Run them** (FAIL), **implement, run again** (PASS).
+- [x] **Step 3: Check against the real engines.** Run `uv run python -c "from ocs.engine import Engine; Engine('podman').verify()"`, then the same for Docker with `DOCKER_HOST=unix:///var/run/docker.sock`. Both exit 0.
+- [x] **Step 4: Commit** `feat: add container engine wrapper`
 
 ---
 
@@ -294,7 +294,7 @@ def build_component(project, name: str, engine: Engine, *, push: bool = False) -
 - `push=True` first calls `license_problems` and raises `BuildError` listing them.
 - `ocs build <name>... [--engine E] [--push]`. No names means all components.
 
-- [ ] **Step 1: Write the failing tests** with a fake `Engine`.
+- [x] **Step 1: Write the failing tests** with a fake `Engine`.
 
 ```python
 def test_context_contents(...): ...                       # exact relative file list for a component with one need
@@ -306,8 +306,8 @@ def test_push_refuses_unlicensed_component(...):
     assert engine.pushed == []
 ```
 
-- [ ] **Step 2: Run them** (FAIL), **implement `build.py` and the CLI command, run again** (PASS).
-- [ ] **Step 3: Add the Chuffed component**
+- [x] **Step 2: Run them** (FAIL), **implement `build.py` and the CLI command, run again** (PASS).
+- [x] **Step 3: Add the Chuffed component**
 
 ```toml
 name     = "chuffed"
@@ -353,8 +353,8 @@ COPY --from=build /tree/ /tree/
 COPY licenses/ /tree/licenses/
 ```
 
-- [ ] **Step 4: Run** `uv run ocs build chuffed`, twice. Expected: the first run builds (about 20 s on 20 cores), the second reports the existing image.
-- [ ] **Step 5: Commit** `feat: build Chuffed as the first component`
+- [x] **Step 4: Run** `uv run ocs build chuffed`, twice. Expected: the first run builds (about 20 s on 20 cores), the second reports the existing image.
+- [x] **Step 5: Commit** `feat: build Chuffed as the first component`
 
 ---
 
@@ -367,9 +367,9 @@ COPY licenses/ /tree/licenses/
 - Consumes: the recipe shape from Task 5
 - Produces: `/tree/bin/fzn-gecode`, `/tree/bin/minizinc`, `/tree/share/minizinc/**`; CBC's `/dev-files/{include,lib}`
 
-- [ ] **Step 1: Gecode 6.6.3.** Use the manifest in `docs/architecture.md`, with a second licence file `gecode/third-party/boost/LICENSE_1_0.txt` = `c9bff75738922193e67fa726fa225535870d2aa1059f91452c411736284ad566` and capabilities `all_solutions, num_solutions, intermediate_solutions, float_vars, set_vars`. Extra CMake flags: `-DBUILD_SHARED_LIBS=OFF -DBUILD_TESTING=OFF -DGECODE_ENABLE_QT=OFF -DGECODE_ENABLE_GIST=OFF -DGECODE_ENABLE_MPFR=OFF -DGECODE_ENABLE_EXAMPLES=OFF`. Ship `bin/fzn-gecode` and `share`.
+- [x] **Step 1: Gecode 6.6.3.** Use the manifest in `docs/architecture.md`, with a second licence file `gecode/third-party/boost/LICENSE_1_0.txt` = `c9bff75738922193e67fa726fa225535870d2aa1059f91452c411736284ad566` and capabilities `all_solutions, num_solutions, intermediate_solutions, float_vars, set_vars`. Extra CMake flags: `-DBUILD_SHARED_LIBS=OFF -DBUILD_TESTING=OFF -DGECODE_ENABLE_QT=OFF -DGECODE_ENABLE_GIST=OFF -DGECODE_ENABLE_MPFR=OFF -DGECODE_ENABLE_EXAMPLES=OFF`. Ship `bin/fzn-gecode` and `share`.
 
-- [ ] **Step 2: CBC 2.10.13.** Licences `EPL-2.0`, `EPL-1.0`. Five sources, each with URL `https://codeload.github.com/coin-or/<Repo>/tar.gz/<commit>`:
+- [x] **Step 2: CBC 2.10.13.** Licences `EPL-2.0`, `EPL-1.0`. Five sources, each with URL `https://codeload.github.com/coin-or/<Repo>/tar.gz/<commit>`:
 
 | name | repo | ref | commit | sha256 |
 |---|---|---|---|---|
@@ -393,7 +393,7 @@ Unpack `cbc` into `/src`, move the inner `CoinUtils`, `Osi`, `Clp` and `Cgl` dir
 
 The final stage copies `/dev-files/` and `licenses/`. CBC puts no program in the tree.
 
-- [ ] **Step 3: MiniZinc 2.11.1.** `needs = ["cbc"]`, no `[solver]`, licences `MPL-2.0`, `MIT`, `Unicode-DFS-2016`:
+- [x] **Step 3: MiniZinc 2.11.1.** `needs = ["cbc"]`, no `[solver]`, licences `MPL-2.0`, `MIT`, `Unicode-DFS-2016`:
 
 | name | repo, ref, commit | url | sha256 | licence files |
 |---|---|---|---|---|
@@ -415,9 +415,9 @@ Unpack each source to `/src/<name>`, `COPY deps/cbc/ /cbc/`, and add these CMake
 
 Ship `bin/minizinc` and `share`. End the build stage with `/tree/bin/minizinc --solvers | grep -q "COIN-BC 2.10.13"`, because MiniZinc silently builds without CBC when it cannot find it.
 
-- [ ] **Step 4: Run** `uv run ocs licenses` and `uv run ocs build`. Expected: exit 0. Reference times on a 20-core desktop: Gecode 139 s, CBC 108 s, MiniZinc 61 s.
-- [ ] **Step 5: Run** `uv run ocs build` **on the other engine.** Expected: exit 0.
-- [ ] **Step 6: Commit**, one commit per component: `feat: build Gecode`, `feat: build CBC`, `feat: build MiniZinc with CBC`
+- [x] **Step 4: Run** `uv run ocs licenses` and `uv run ocs build`. Expected: exit 0. Reference times on a 20-core desktop: Gecode 139 s, CBC 108 s, MiniZinc 61 s.
+- [x] **Step 5: Run** `uv run ocs build` **on the other engine.** Expected: exit 0.
+- [x] **Step 6: Commit**, one commit per component: `feat: build Gecode`, `feat: build CBC`, `feat: build MiniZinc with CBC`
 
 ---
 
@@ -451,7 +451,7 @@ def assemble(project: Project, engine: Engine, version: str) -> Path   # returns
 - Local tags: `minizinc-solvers:<version>` and `minizinc-solvers:<version>-dist`. Archive: `.ocs/dist/<engine>/minizinc-solvers-<version>-linux-x86_64.tar.gz`, with one top directory of the same name. Each engine has its own folder, because `minizinc` built by Docker and by Podman is not byte-identical (tested on 2026-12-23).
 - `ocs assemble [--engine E] [--version V]`. The version defaults to `dev`.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 ```python
 def test_rejects_libraries_missing_from_debian_slim():     # the real failure from the design spike
@@ -467,8 +467,8 @@ def test_archive_is_deterministic(tmp_path): ...           # two calls, differen
 def test_archive_owner_and_modes(tmp_path): ...            # uid 0, gid 0, 0755 or 0644, mtime 0
 ```
 
-- [ ] **Step 2: Run them** (FAIL), **implement, run again** (PASS). Use pyelftools for `read_elf`. Import it only in `elf.py`.
-- [ ] **Step 3: Write `dist/Containerfile`**
+- [x] **Step 2: Run them** (FAIL), **implement, run again** (PASS). Use pyelftools for `read_elf`. Import it only in `elf.py`.
+- [x] **Step 3: Write `dist/Containerfile`**
 
 ```dockerfile
 # check=skip=InvalidDefaultArgInFrom
@@ -484,8 +484,8 @@ WORKDIR /work
 ENTRYPOINT ["minizinc"]
 ```
 
-- [ ] **Step 4: Run** `uv run ocs assemble` on both engines. Expected: exit 0, two images, one archive. `podman run --rm minizinc-solvers:dev --version` prints `2.11.1`.
-- [ ] **Step 5: Commit** `feat: assemble images and archive from one tree`
+- [x] **Step 4: Run** `uv run ocs assemble` on both engines. Expected: exit 0, two images, one archive. `podman run --rm minizinc-solvers:dev --version` prints `2.11.1`.
+- [x] **Step 5: Commit** `feat: assemble images and archive from one tree`
 
 ---
 
@@ -526,9 +526,9 @@ The script must also kill what it counts, and stop a run that never ends (correc
 
 - `seconds` excludes the probe's one-second pause. `TreeTarget` sets `OCS_MINIZINC`, removes `MZN_SOLVER_PATH` and `LD_LIBRARY_PATH` from the environment and uses an empty `HOME`.
 
-- [ ] **Step 1: Write failing unit tests** for `parse_stream` (solution, status, error object, a non-JSON line lands in `bad_lines`), `decode` (`{"set": [[4, 5]]}` is `{4, 5}`, `{"set": [1, 3]}` is `{1, 3}`), and each checker below with one right and one wrong solution. Run (FAIL), implement, run (PASS).
+- [x] **Step 1: Write failing unit tests** for `parse_stream` (solution, status, error object, a non-JSON line lands in `bad_lines`), `decode` (`{"set": [[4, 5]]}` is `{4, 5}`, `{"set": [1, 3]}` is `{1, 3}`), and each checker below with one right and one wrong solution. Run (FAIL), implement, run (PASS).
 
-- [ ] **Step 2: Add the models.** Checkers are plain Python and share no code with MiniZinc.
+- [x] **Step 2: Add the models.** Checkers are plain Python and share no code with MiniZinc.
 
 | Model | Content | Expected |
 |---|---|---|
@@ -540,7 +540,7 @@ The script must also kill what it counts, and stop a run that never ends (correc
 | `floats.mzn` | maximise `3x+4y`, `x+2y<=14`, `3x-y>=0`, `x-y<=2`, both in 0..10 | Feasible within 1e-4; if status is `OPTIMAL_SOLUTION`, 34 within 1e-4 |
 | `golomb.mzn` | Golomb ruler with 14 marks, minimise the length | Not solved in the time limit |
 
-- [ ] **Step 3: Write `test_solvers.py`**, parametrised over every component that has a `[solver]` table. Every test also asserts `bad_lines == []` and `leftover == 0`.
+- [x] **Step 3: Write `test_solvers.py`**, parametrised over every component that has a `[solver]` table. Every test also asserts `bad_lines == []` and `leftover == 0`.
 
 ```python
 def test_version_matches_pin          # --solvers-json version starts with component.version
@@ -558,7 +558,7 @@ def test_terminate                    # golomb, term_after=2: exit code 143, end
 
 Gecode never finishes `floats.mzn` by itself, so the limit there is required.
 
-- [ ] **Step 4: Write `test_package.py`**
+- [x] **Step 4: Write `test_package.py`**
 
 ```python
 def test_every_component_has_licence_files         # licenses/<component>/ exists and matches the manifests' hashes
@@ -569,10 +569,10 @@ def test_runs_through_symlink                      # archive target: symlink in 
 def test_same_tree_everywhere                      # container targets: files and hashes in the dist image == archive
 ```
 
-- [ ] **Step 5: Add** `ocs test [--target docker|podman|archive] [--engine E] [--solver NAME]`, which runs pytest on `tests/conformance`. `--engine` is the default target, and says whose archive to test. The archive target unpacks into a new temporary directory whose name contains a space. Use `-n 4`; mark `test_time_limit` and `test_terminate` with one `xdist_group` so timings are not disturbed.
-- [ ] **Step 6: Run** all three targets. Expected: all pass. `docker` needs a real Docker daemon: on a machine where `DOCKER_HOST` points at Podman, prefix `DOCKER_HOST=unix:///var/run/docker.sock`.
-- [ ] **Step 7: Check that the tests can fail.** Remove `num_solutions` from Gecode's manifest and run `uv run ocs test --solver gecode`. Expected: `test_num_solutions` fails. Restore it.
-- [ ] **Step 8: Commit** `test: add conformance tests for all targets`
+- [x] **Step 5: Add** `ocs test [--target docker|podman|archive] [--engine E] [--solver NAME]`, which runs pytest on `tests/conformance`. `--engine` is the default target, and says whose archive to test. The archive target unpacks into a new temporary directory whose name contains a space. Use `-n 4`; mark `test_time_limit` and `test_terminate` with one `xdist_group` so timings are not disturbed.
+- [x] **Step 6: Run** all three targets. Expected: all pass. `docker` needs a real Docker daemon: on a machine where `DOCKER_HOST` points at Podman, prefix `DOCKER_HOST=unix:///var/run/docker.sock`.
+- [x] **Step 7: Check that the tests can fail.** Remove `num_solutions` from Gecode's manifest and run `uv run ocs test --solver gecode`. Expected: `test_num_solutions` fails. Restore it.
+- [x] **Step 8: Commit** `test: add conformance tests for all targets`
 
 ---
 
@@ -587,17 +587,17 @@ def test_same_tree_everywhere                      # container targets: files an
 - `pull-request.yml` calls it with `push: false` and `permissions: contents: read`.
 - `master.yml` calls it with `push: true` and `permissions: contents: read, packages: write`.
 
-- [ ] **Step 1: Write the failing test**: every `uses:` of another repository is pinned to a 40-character commit, `pull-request.yml` never grants a write permission, and no workflow uses `pull_request_target`.
-- [ ] **Step 2: Write the workflows.** Runner `ubuntu-24.04`. Jobs:
+- [x] **Step 1: Write the failing test**: every `uses:` of another repository is pinned to a 40-character commit, `pull-request.yml` never grants a write permission, and no workflow uses `pull_request_target`.
+- [x] **Step 2: Write the workflows.** Runner `ubuntu-24.04`. Jobs:
   - `check`: `uv sync --locked`, `uv run ruff check .`, `uv run pytest`, `uv run ocs licenses`
   - `package`, matrix `engine: [docker, podman]`, 90-minute limit: `ocs build`, `ocs assemble`, `ocs test --target <engine>`. The Docker job also runs `ocs test --target archive`, logs in to GHCR and runs `ocs build --push` when `push` is true.
 
   Pins: `actions/checkout` `3d3c42e5aac5ba805825da76410c181273ba90b1` (v7.0.1), `astral-sh/setup-uv` `36300bab3f61b84e19f32b6bd26b7897f3c7e951` (v10.4.2) with `version: "0.14.0"`, `docker/login-action` `8aa5831fb8d48d8f76594c7ddde61ae58019f550` (v4.8.0).
 
   Four small components fit in one job per engine. Phase 2 adds OR-Tools and should split builds into one job per component.
-- [ ] **Step 3: Add Dependabot** for `github-actions` and `uv`, weekly.
-- [ ] **Step 4: Run** `uv run pytest`. Expected: PASS.
-- [ ] **Step 5: Commit** `ci: build and test on Docker and Podman`
+- [x] **Step 3: Add Dependabot** for `github-actions` and `uv`, weekly.
+- [x] **Step 4: Run** `uv run pytest`. Expected: PASS.
+- [x] **Step 5: Commit** `ci: build and test on Docker and Podman`
 - [ ] **Step 6: Ask the maintainer before this step.** It needs a public GitHub repository and a push. Then open a test pull request, confirm both jobs pass, and record the job times in `docs/architecture.md`. After the first push to `master`, the maintainer sets the new GHCR packages to public.
 
 ---
@@ -607,9 +607,9 @@ def test_same_tree_everywhere                      # container targets: files an
 **Files:**
 - Modify: `AGENTS.md`, `README.md`, `docs/architecture.md`, `docs/roadmap.md`, `docs/solver-matrix.md`
 
-- [ ] **Step 1: `AGENTS.md`**: replace the "Commands" section with the working commands: `uv sync`, `uv run pytest`, `uv run ocs licenses|build|assemble|test`, and the `DOCKER_HOST` note from Task 8.
-- [ ] **Step 2: `README.md`**: add "Build it yourself" with `uv run ocs build` and `uv run ocs assemble`. Keep "Planned usage" for the published image, which arrives in Phase 4.
-- [ ] **Step 3: Check every Phase 1 criterion** in `docs/roadmap.md` and tick it with the test or command that proves it:
+- [x] **Step 1: `AGENTS.md`**: replace the "Commands" section with the working commands: `uv sync`, `uv run pytest`, `uv run ocs licenses|build|assemble|test`, and the `DOCKER_HOST` note from Task 8.
+- [x] **Step 2: `README.md`**: add "Build it yourself" with `uv run ocs build` and `uv run ocs assemble`. Keep "Planned usage" for the published image, which arrives in Phase 4.
+- [x] **Step 3: Check every Phase 1 criterion** in `docs/roadmap.md` and tick it with the test or command that proves it:
 
 | Criterion | Proof |
 |---|---|
@@ -622,4 +622,4 @@ def test_same_tree_everywhere                      # container targets: files an
 | CI refuses unlicensed components | `test_push_refuses_unlicensed_component`, `ocs licenses` |
 | Free standard runners | Task 9, Step 6 |
 
-- [ ] **Step 4: Commit** `docs: record working commands and Phase 1 results`
+- [x] **Step 4: Commit** `docs: record working commands and Phase 1 results`

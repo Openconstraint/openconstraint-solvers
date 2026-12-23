@@ -5,7 +5,9 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from elftools.common.exceptions import ELFError
+from elftools.elf.dynamic import DynamicSection
 from elftools.elf.elffile import ELFFile
+from elftools.elf.gnuversions import GNUVerNeedSection
 
 NEWEST_GLIBC = (2, 28)
 
@@ -36,10 +38,18 @@ def read_elf(path: Path) -> ElfInfo | None:
         dynamic = elf.get_section_by_name(".dynamic")
         if dynamic is None:
             return None
-        needed = tuple(tag.needed for tag in dynamic.iter_tags("DT_NEEDED"))
-        versions = set()
+        if not isinstance(dynamic, DynamicSection):
+            raise ELFError(".dynamic has the wrong section type")
+        # pyelftools sets tag.needed with setattr, so type checkers cannot see it.
+        needed = tuple(
+            tag.needed  # type: ignore[attr-defined]
+            for tag in dynamic.iter_tags("DT_NEEDED")
+        )
+        versions: set[str] = set()
         section = elf.get_section_by_name(".gnu.version_r")
         if section is not None:
+            if not isinstance(section, GNUVerNeedSection):
+                raise ELFError(".gnu.version_r has the wrong section type")
             for _, entries in section.iter_versions():
                 versions.update(entry.name for entry in entries)
         return ElfInfo(needed, tuple(sorted(versions)))

@@ -2,6 +2,7 @@ import shutil
 from pathlib import Path
 
 import pytest
+from elftools.elf.elffile import ELFFile
 
 from ocs.elf import ElfInfo, check_tree, elf_problems, read_elf
 
@@ -64,3 +65,16 @@ def test_check_tree_reports_a_damaged_binary(tmp_path):
     (tmp_path / "solver").write_bytes(Path("/bin/sh").read_bytes()[:200])
     (problem,) = check_tree(tmp_path)
     assert problem.startswith("solver: ")
+
+
+@pytest.mark.parametrize("section", [".dynamic", ".gnu.version_r"])
+def test_check_tree_reports_a_section_of_the_wrong_type(tmp_path, section):
+    solver = tmp_path / "solver"
+    shutil.copy("/bin/sh", solver)
+    with solver.open("r+b") as file:
+        elf = ELFFile(file)
+        header = elf["e_shoff"] + elf.get_section_index(section) * elf["e_shentsize"]
+        file.seek(header + 4)  # sh_type follows the 4-byte sh_name
+        file.write((1).to_bytes(4, "little"))  # SHT_PROGBITS
+    (problem,) = check_tree(tmp_path)
+    assert problem.startswith("solver: damaged ELF file: ") and section in problem

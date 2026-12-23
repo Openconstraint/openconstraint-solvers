@@ -1,0 +1,112 @@
+from pathlib import Path
+
+import pytest
+from support import write, write_toolchain
+
+from ocs.manifest import (
+    ManifestError,
+    build_order,
+    load_component,
+    load_components,
+    load_toolchain,
+)
+
+ROOT = Path(__file__).parents[2]
+
+
+def test_loads_valid_component(tmp_path):
+    c = load_component(write(tmp_path))
+    assert (c.name, c.sources[0].commit, c.solver.time_limit_grace) == ("demo", "a" * 40, 5.0)
+
+
+def test_loads_component_without_solver(tmp_path):
+    assert load_component(write(tmp_path, solver=False)).solver is None
+
+
+@pytest.mark.parametrize(
+    "change, message",
+    [
+        ({"commit": "abc123"}, "commit"),  # not 40 hex characters
+        ({"sha256": "xyz"}, "sha256"),
+        ({"license_files": {"LICENSE": "xyz"}}, "LICENSE"),
+        ({"url": "http://example.org/a.tar.gz"}, "https"),
+        ({"licenses": []}, "licenses"),
+        ({"licenses": "MIT"}, "licenses"),  # a string would be read as the letters M, I, T
+        ({"capabilities": ["flies"]}, "flies"),
+        ({"time_limit_grace": -1}, "time_limit_grace"),
+        ({"extra_key": 1}, "extra_key"),  # typos must not pass silently
+        ({"name": "other"}, "directory"),  # name must equal the directory name
+        ({"version": "1.2 beta"}, "version"),  # becomes part of an image tag
+    ],
+)
+def test_rejects_bad_component(tmp_path, change, message):
+    with pytest.raises(ManifestError, match=message):
+        load_component(write(tmp_path, **change))
+
+
+@pytest.mark.parametrize("key", ["name", "version", "licenses", "commit", "sha256", "url", "id"])
+def test_missing_key_is_named(tmp_path, key):
+    path = write(tmp_path) / "component.toml"
+    lines = path.read_text().splitlines()
+    position = next(i for i, line in enumerate(lines) if line.startswith(f"{key} = "))
+    del lines[position]
+    path.write_text("\n".join(lines))
+    with pytest.raises(ManifestError, match=f"missing.*{key}"):
+        load_component(path.parent)
+
+
+def test_component_needs_a_source(tmp_path):
+    path = write(tmp_path, solver=False) / "component.toml"
+    path.write_text(path.read_text().split("[[source]]")[0])
+    with pytest.raises(ManifestError, match="source"):
+        load_component(path.parent)
+
+
+def test_source_names_must_differ(tmp_path):
+    path = write(tmp_path, solver=False) / "component.toml"
+    path.write_text(path.read_text() + "\n[[source]]" + path.read_text().split("[[source]]")[1])
+    with pytest.raises(ManifestError, match="demo.*twice"):
+        load_component(path.parent)
+
+
+def test_loads_valid_toolchain(tmp_path):
+    toolchain = load_toolchain(write_toolchain(tmp_path))
+    assert toolchain.platform == "linux-amd64"
+    assert toolchain.allowed_licenses == {"MIT", "EPL-2.0"}
+
+
+@pytest.mark.parametrize("key", ["build_image", "base_image"])
+def test_toolchain_images_need_digests(tmp_path, key):
+    with pytest.raises(ManifestError, match=f"{key}.*digest"):
+        load_toolchain(write_toolchain(tmp_path, **{key: "debian:13-slim"}))
+
+
+def test_unknown_need_is_rejected(tmp_path):
+    write(tmp_path, needs=["ghost"])
+    with pytest.raises(ManifestError, match="ghost"):
+        load_components(tmp_path)
+
+
+def test_build_order_puts_needs_first(tmp_path):
+    write(tmp_path, "minizinc", needs=["cbc"])
+    write(tmp_path, "cbc")
+    write(tmp_path, "gecode")
+    components = load_components(tmp_path)
+    assert build_order(components, ["minizinc"]) == ["cbc", "minizinc"]
+
+
+def test_build_order_rejects_unknown_name(tmp_path):
+    with pytest.raises(ManifestError, match="gecoed"):
+        build_order(load_components(tmp_path), ["gecoed"])
+
+
+def test_cycle_is_rejected(tmp_path):
+    write(tmp_path, "a", needs=["b"])
+    write(tmp_path, "b", needs=["a"])
+    with pytest.raises(ManifestError, match="cycle"):
+        load_components(tmp_path)
+
+
+def test_repository_manifests_load():
+    load_toolchain(ROOT / "toolchains.toml")
+    load_components(ROOT / "components")

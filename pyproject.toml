@@ -1,0 +1,31 @@
+[project]
+name = "ocs"
+version = "0.1.0"
+description = "Builds, assembles and tests the openconstraint-solvers package"
+readme = "README.md"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+requires-python = ">=3.12"
+dependencies = []
+
+[project.scripts]
+ocs = "ocs.cli:main"
+
+[dependency-groups]
+dev = ["pyelftools", "pytest", "pytest-xdist", "ruff"]
+
+[build-system]
+requires = ["uv_build==0.14.0"]
+build-backend = "uv_build"
+
+[tool.pytest.ini_options]
+testpaths = ["tests/unit"]
+pythonpath = ["tests/unit", "tests/conformance"]
+addopts = "--strict-markers --strict-config"
+
+[tool.ruff]
+line-length = 100
+extend-exclude = ["docs"]  # ruff would also format code blocks in Markdown
+
+[tool.ruff.lint]
+select = ["B", "E", "F", "I", "UP", "W"]

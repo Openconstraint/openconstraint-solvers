@@ -1,0 +1,47 @@
+# check=skip=InvalidDefaultArgInFrom
+ARG BUILD_IMAGE
+FROM ${BUILD_IMAGE} AS build
+ARG JOBS=4
+COPY sources/ /sources/
+COPY files/ /files/
+# PaPILO, a presolver, halves SCIP's time on some models. It needs Boost's headers, in SCIP too. Its
+# own hash map does not compile with GCC 14, and is not faster than the standard one.
+# What is off would bring in the LGPL, Fortran or many more libraries.
+# Picat calls the program `scip`, which has all of SCIP linked in. Without CMAKE_SKIP_RPATH it would
+# keep a path of this container.
+RUN for name in scip soplex papilo boost; do \
+      mkdir -p "/src/${name}" \
+      && tar -xzf "/sources/${name}.tar.gz" -C "/src/${name}" --strip-components=1 || exit 1; \
+    done \
+ && cmake -S /src/soplex -B /build/soplex -DCMAKE_BUILD_TYPE=Release \
+      -DCMAKE_INSTALL_PREFIX=/deps -DCMAKE_POSITION_INDEPENDENT_CODE=ON \
+      -DBOOST=OFF -DGMP=OFF -DMPFR=OFF -DPAPILO=OFF -DZLIB=OFF -DBUILD_TESTING=OFF \
+ && cmake --build /build/soplex -j "${JOBS}" --target install \
+ && cmake -S /src/papilo -B /build/papilo -DCMAKE_BUILD_TYPE=Release \
+      -DCMAKE_INSTALL_PREFIX=/deps -DCMAKE_POSITION_INDEPENDENT_CODE=ON \
+      -DCMAKE_CXX_FLAGS=-I/src/boost -DBoost_DIR=/files \
+      -DPAPILO_BYTELL_HASHMAP_WORKS=OFF \
+      -DGMP=OFF -DLUSOL=OFF -DQUADMATH=OFF -DTBB=OFF -DBUILD_TESTING=OFF \
+ && cmake --build /build/papilo -j "${JOBS}" --target install \
+ && cmake -S /src/scip -B /build/scip -DCMAKE_BUILD_TYPE=Release \
+      -DCMAKE_PREFIX_PATH=/deps -DCMAKE_SKIP_RPATH=ON -DCMAKE_CXX_FLAGS=-I/src/boost \
+      -DCMAKE_EXE_LINKER_FLAGS="-static-libstdc++ -static-libgcc -Wl,--as-needed" \
+      -DCMAKE_SHARED_LINKER_FLAGS="-static-libstdc++ -static-libgcc -Wl,--as-needed" \
+      -DSHARED=ON -DLPS=spx -DPAPILO=ON -DSYM=snauty -DEXPRINT=cppad -DTPI=tny \
+      -DAUTOBUILD=OFF -DAMPL=OFF -DEXACTSOLVE=OFF -DGMP=OFF -DIPOPT=OFF -DMPFR=OFF \
+      -DREADLINE=OFF -DZIMPL=OFF -DZLIB=OFF -DBUILD_TESTING=OFF \
+ && cmake --build /build/scip -j "${JOBS}" --target libscip scip \
+ && mkdir -p /tree/bin /tree/lib/minizinc/scip \
+ && cp -P /build/scip/lib/libscip.so* /tree/lib/minizinc/scip/ \
+ && cp /build/scip/bin/scip /tree/bin/ \
+ && strip --strip-unneeded /tree/lib/minizinc/scip/libscip.so.*.*.* \
+ && strip /tree/bin/scip \
+ && for file in /tree/bin/scip /tree/lib/minizinc/scip/libscip.so; do \
+      strings "${file}" > /strings && grep -q "MILP presolver" /strings \
+      && readelf -d "${file}" > /dynamic && grep -q NEEDED /dynamic \
+      && if grep -E 'RPATH|RUNPATH' /dynamic; then exit 1; fi || exit 1; \
+    done
+
+FROM scratch
+COPY --from=build /tree/ /tree/
+COPY licenses/ /tree/licenses/

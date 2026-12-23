@@ -29,8 +29,9 @@ def test_version_matches_pin(component, engine, tree, version):
         minizinc = engine.run_command(f"{NAME}:{version}")  # with the image's own entrypoint
     done = subprocess.run([*minizinc, "--solvers-json"], capture_output=True, check=True)
     versions = {solver["id"]: solver["version"] for solver in json.loads(done.stdout)}
-    # CBC reports "2.10.13/1.17.11", with the version of Clp.
-    assert versions[component.solver.id].partition("/")[0] == component.version
+    # CBC reports "2.10.13/1.17.11", with the version of Clp. SCIP reports four numbers, "10.1.0.0".
+    reported = versions[component.solver.id].partition("/")[0]
+    assert reported in (component.version, f"{component.version}.0")
 
 
 def test_satisfaction(solve):

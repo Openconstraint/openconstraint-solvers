@@ -50,6 +50,8 @@ These are the latest stable releases on 2026-12-22 **[V]**.
 | [CBC](https://github.com/coin-or/Cbc/releases/tag/releases%2F2.10.13) | 2.10.13 | `8e898d0a4ab7bb5b202c2ebbf3f2d2c0823c1e9d` | 2026-03-11 |
 | [SCIP](https://github.com/scipopt/scip/releases/tag/v10.1.0) | 10.1.0 | `c8e5737a847219d2811f7dfbd7cc6aa5b96df684` | 2026-09-17 |
 | [SoPlex](https://github.com/scipopt/soplex/releases/tag/v8.1.0) (for SCIP) | 8.1.0 | `a00610534e044f35aa298059eb963312336c4c9c` | 2026-09-13 |
+| [PaPILO](https://github.com/scipopt/papilo/releases/tag/v3.0.2) (for SCIP) | 3.0.2 | `3f1ba692ee0adf94f7da7fafb8c86cc829adaf79` | 2026-09-17 |
+| [Boost](https://github.com/boostorg/boost/releases/tag/boost-1.92.0) headers (for SCIP) | 1.92.0 | `afdfa32505af73e3d208144b3f623f0096cb62b6` | 2026-08-05 |
 | [Choco](https://github.com/chocoteam/choco-solver/releases/tag/v6.0.5) | 6.0.5 | `8cf28f880192435b21e93c99b50e8ff858afd97e` | 2026-12-18 |
 | [Yuck](https://github.com/informarte/yuck/releases/tag/20260620) | 20260620 | See the note below | |
 | [Pumpkin](https://github.com/ConSol-Lab/Pumpkin/tree/pumpkin-solver-v0.5.0) | 0.5.0 | `b2574d46f8d5b64665f289e7f94e542994a73750` | 2026-08-05 |
@@ -61,6 +63,8 @@ Notes on the pins:
 - **OR-Tools 10.0-rc.1** exists but is a [pre-release](https://github.com/google/or-tools/releases/tag/v10.0-rc.1) **[V]**, so it is not selected.
 - **Yuck's tag has moved** **[V]**. The release assets date from 2026-06-20, but tag `20260620` now resolves to `aeef087cd8f64699663cb742fb560ebc47227202`, committed 2026-09-12. Building "the tag" would not reproduce the published binary. The last commit before the release is `4c26cdb15c` (2026-06-20 16:07 UTC). **[O]** Confirm with upstream which commit is intended.
 - **Picat has no tags.** The commit above matches the release date. The official `picat40_1_src.tar.gz` (SHA-256 `85118248a0a91b320e5e9c6c8c9602d67ff46b16664986a319666352937c89bb`) differs from it in a few files **[T]**, so pin the archive and record the commit.
+- **Boost 1.93.0** has been out [since 2026-12-11](https://github.com/boostorg/boost/releases/tag/boost-1.93.0) **[V]**. We built and tested SCIP with 1.92.0, and use only its headers.
+- **PaPILO must not go below 3.0.** It is Apache-2.0 [from 3.0.0 on](https://github.com/scipopt/papilo/blob/v3.0.0/LICENSE), and was [LGPL-3.0 before](https://github.com/scipopt/papilo/blob/v2.4.4/COPYING.LESSER) **[V]**.
 - CBC also needs Clp, Cgl, Osi and CoinUtils. Their pins are in [`components/cbc/component.toml`](../components/cbc/component.toml). On 2026-12-23 every tag used in Phase 1 still pointed at our pinned commit **[V]**.
 
 ### Licence and dependency detail
@@ -73,7 +77,7 @@ Notes on the pins:
 | Chuffed | [MIT](https://github.com/chuffed/chuffed/blob/0.14.0/LICENSE) **[V]** | MiniSat (MIT text) and MurmurHash3 (public domain), with notices only in the source files; the [cp-profiler integration](#cp-profiler-integration) is left out **[V]** | Ship licence and our `NOTICE` |
 | HiGHS | [MIT](https://github.com/ERGO-Code/HiGHS/blob/v1.16.1/LICENSE.txt) **[V]** | [Listed notices](https://github.com/ERGO-Code/HiGHS/blob/v1.16.1/THIRD_PARTY_NOTICES.md): pdqsort (Zlib) and [cuPDLP-C](https://github.com/ERGO-Code/HiGHS/blob/v1.16.1/highs/pdlp/cupdlp/LICENSE) (MIT) are compiled in. AMD, METIS and QDLDL only if HiPO is on (off by default) **[V]** | Ship licences and notices, keep HiPO off. The recipe fails if a symbol of theirs is in the library |
 | CBC | [EPL-2.0 at the root](https://github.com/coin-or/Cbc/blob/releases/2.10.13/LICENSE), [EPL-1.0 in `Cbc/`](https://github.com/coin-or/Cbc/blob/releases/2.10.13/Cbc/LICENSE) **[V]** | Clp, Cgl, Osi, CoinUtils | Ship both texts and a source statement. `ocs` writes one, `SOURCE`, for every component. Our `NOTICE` says what we [changed](#cbc-time-limit) |
-| SCIP | [Apache-2.0](https://github.com/scipopt/scip/blob/v10.1.0/LICENSE), as is [SoPlex](https://github.com/scipopt/soplex/blob/v8.1.0/LICENSE) and [PaPILO](https://github.com/scipopt/papilo/blob/v3.0.2/LICENSE) **[V]** | Upstream's prebuilt library links GMP, MPFR, Ipopt, TBB, OpenBLAS, METIS, libgfortran **[T]** | Build our own with only SoPlex at first |
+| SCIP | [Apache-2.0](https://github.com/scipopt/scip/blob/v10.1.0/LICENSE), as is [SoPlex](https://github.com/scipopt/soplex/blob/v8.1.0/LICENSE) and [PaPILO](https://github.com/scipopt/papilo/blob/v3.0.2/LICENSE) **[V]** | [Nauty, dejavu, CppAD, TinyCThread, fmt, pdqsort and Boost headers](#scip-third-party-code) are compiled in **[T]**. Upstream's prebuilt library also links GMP, MPFR, Ipopt, TBB, OpenBLAS, METIS and libgfortran **[T]** | Ship licences and our `NOTICE`, and keep those libraries off |
 | Choco | [BSD-3-Clause](https://github.com/chocoteam/choco-solver/blob/v6.0.5/LICENSE) **[V]** | [xcsp3-tools, ANTLR](https://github.com/chocoteam/choco-solver/blob/v6.0.5/parsers/pom.xml) **[V]**; their licences are not yet checked **[O]** | Ship licences |
 | Yuck | [MPL-2.0](https://github.com/informarte/yuck/blob/master/LICENSE) **[V]** | 12 JARs; the archive ships ASL-2.0, EPL-1.0, MPL-2.0, Scala and scopt licence texts **[T]** | Ship licences and a source statement |
 | Pumpkin | [MIT](https://github.com/ConSol-Lab/Pumpkin/blob/pumpkin-solver-v0.5.0/LICENSE-MIT) OR [Apache-2.0](https://github.com/ConSol-Lab/Pumpkin/blob/pumpkin-solver-v0.5.0/LICENSE-APACHE) **[V]** | Crates are all permissively licensed **[T]** | Generate crate notices |
@@ -93,6 +97,28 @@ Both Gecode and Chuffed contain a small socket client for the CP Profiler. Check
 - **Chuffed: left out.** The files in [`thirdparty/cp-profiler-integration`](https://github.com/chuffed/chuffed/tree/0.14.0/thirdparty/cp-profiler-integration) have no copyright or licence notice. They are copied from [`MiniZinc/cpp-integration`](https://github.com/MiniZinc/cpp-integration), which has no licence file **[V]**. Chuffed's own MIT licence may cover them **[A]**, but our rule is not to ship code without a licence. So we build with `-DCP_PROFILER=OFF` and remove `--cp-profiler` from `chuffed.msc`. The recipe fails if a trace of it is left **[T]**.
 - **What users lose:** Chuffed cannot send its search tree to the CP Profiler. Gecode still can. Revisit when `cpp-integration` has a licence.
 
+#### SCIP third-party code
+
+Checked on 2026-12-23 in the pinned sources, and in the dependency files that the compiler wrote during our build. Those list every header that was read.
+
+| Compiled in | Licence **[V]** | Used for |
+|---|---|---|
+| [SoPlex](https://github.com/scipopt/soplex/blob/v8.1.0/LICENSE) 8.1.0 | Apache-2.0 | Linear programs |
+| [PaPILO](https://github.com/scipopt/papilo/blob/v3.0.2/LICENSE) 3.0.2 | Apache-2.0 | Presolving |
+| [Boost](https://github.com/boostorg/boost/blob/boost-1.92.0/LICENSE_1_0.txt) 1.92.0, headers only | BSL-1.0 | PaPILO |
+| [pdqsort](https://github.com/scipopt/papilo/blob/v3.0.2/src/papilo/external/pdqsort/license.txt) | Zlib | PaPILO |
+| [fmt](https://github.com/scipopt/papilo/blob/v3.0.2/src/papilo/external/fmt/LICENSE.rst) | MIT | PaPILO and SoPlex |
+| [Nauty](https://github.com/scipopt/scip/blob/v10.1.0/src/nauty/COPYRIGHT) 2.8.8 | Apache-2.0 | Symmetries |
+| [dejavu](https://github.com/scipopt/scip/blob/v10.1.0/src/dejavu/LICENSE), which SCIP calls sassy | MIT | Symmetries |
+| [CppAD](https://github.com/scipopt/scip/blob/v10.1.0/src/cppad/COPYING) | EPL-1.0 | Derivatives |
+| [TinyCThread](https://github.com/scipopt/scip/blob/v10.1.0/src/tinycthread/COPYRIGHT) 1.2 | Zlib | Threads |
+
+- **In the archives, but not compiled:** the AMPL reader, zstr, LUSOL, Catch2 and PaPILO's own hash map **[T]**. We do not list their licences.
+- **PaPILO's hash map** does not compile with GCC 14, because it does not include `<limits>`. PaPILO's CMake files then use the one from the standard library without a warning. Upstream's binary has the original. Both took the same time within 2.5%, on 7 models with 9 seeds each **[T]**. The recipe switches it off, so that another compiler does not change this unseen.
+- **MultinomialSeries.jl:** [`expr_sum.c`](https://github.com/scipopt/scip/blob/v10.1.0/src/scip/expr_sum.c) calculates multinomials in a way adapted from this [MIT project](https://github.com/m-j-w/MultinomialSeries.jl/blob/master/LICENSE.md), without its notice **[V]**. Our `NOTICE` has it.
+- **GAOL:** one line of inline assembly in [`intervalarith.c`](https://github.com/scipopt/scip/blob/v10.1.0/src/scip/intervalarith.c), which negates a number, is "taken from GAOL". GAOL is under the [LGPL 2.0](https://github.com/goualard-f/GAOL/blob/master/COPYING.LIB) **[V]**. Section 5 of that licence does not restrict object files that use only inline functions of up to ten lines, so we ship it under SCIP's licence **[A]**.
+- **Nauty's random numbers:** [`naurng.c`](https://github.com/scipopt/scip/blob/v10.1.0/src/nauty/naurng.c) is by George Marsaglia, who published it in a forum without a licence. Nauty's authors say so, and include it under their own **[V]**.
+
 ### Maintenance and integration
 
 | Solver | Activity **[V]** | MiniZinc integration | Known issues to handle |
@@ -102,7 +128,7 @@ Both Gecode and Chuffed contain a small socket client for the CP Profiler. Check
 | Chuffed | 0.14.0, July 2026 | FlatZinc, in the official bundle | No GitHub Releases, only tags |
 | HiGHS | 1.16.1, December 2026 | Library loaded by MiniZinc | Overran a 5 s limit by about 3 s in one run of the official bundle. [Our build](#our-own-builds-phase-2) stopped within 0.7 s **[T]** |
 | CBC | 2.10.13, March 2026 | Linked into MiniZinc | Overran a 5 s limit by about 4 s in 3 of 3 runs **[T]**. Could answer "unsatisfiable" when it ran out of time, which [we patch](#cbc-time-limit) **[T]** |
-| SCIP | 10.1.0, September 2026 | Library loaded by MiniZinc, **not** in the official bundle | Its archive carries another `libhighs.so.1`, which replaced ours **[T]** |
+| SCIP | 10.1.0, September 2026 | Library loaded by MiniZinc, **not** in the official bundle | Upstream's archive carries another `libhighs.so.1`, which replaced ours **[T]**. `-p` has [no effect](#our-own-builds-phase-2) **[T]** |
 | Choco | 6.0.5, December 2026; Challenge medals in Fixed and Parallel | FlatZinc, upstream `.msc` | See [launcher findings](#choco-launcher) **[T]** |
 | Yuck | June 2026 release; bronze in Local Search | FlatZinc, upstream `.msc` | Never proves optimality or infeasibility **[T]** |
 | Pumpkin | 0.5.0, August 2026; silver in Fixed | FlatZinc, upstream `.msc` | `-n` and float variables unsupported. `.msc` has trailing commas, so it is not strict JSON; MiniZinc still reads it **[T]** |
@@ -211,15 +237,25 @@ On an idle machine all three stopped within 0.1 s of a 3 s time limit. CBC needs
 
 ### Our own builds, Phase 2
 
-Tested on 2026-12-23 in the same way, with MiniZinc 2.11.1 and HiGHS 1.16.1 built from source by `ocs`, under Docker 29.10.2, under Podman 6.2.1 and from the unpacked archive **[T]**. The same tests pass on [GitHub's runners](https://github.com/Openconstraint/openconstraint-solvers/actions/runs/51356753516) **[T]**.
+Tested on 2026-12-23 in the same way, with MiniZinc 2.11.1, HiGHS 1.16.1 and SCIP 10.1.0 built from source by `ocs`, under Docker 29.10.2, under Podman 6.2.1 and from the unpacked archive **[T]**. For HiGHS the same tests pass on [GitHub's runners](https://github.com/Openconstraint/openconstraint-solvers/actions/runs/51356753516) **[T]**.
 
 | Solver | Satisfy | Optimum proved | UNSAT proved | `-a` (15 expected) | `-n 2` | Float variables | Set variables |
 |---|---|---|---|---|---|---|---|
 | HiGHS | Yes | Yes | Yes | **1 only** | Rejected | Yes, proved | Yes |
+| SCIP | Yes | Yes | Yes | **1 only** | Rejected | Yes, proved | Yes |
 
-- **Time limit:** on the 14-mark Golomb model HiGHS stopped 0.6 s after a 3 s limit and 0.3 to 0.4 s after a 5 s limit, in 8 runs on the desktop, with one thread and with `-p 2` **[T]**.
-- **Threads:** the time limit and `SIGTERM` are now tested with `-p 2` too. Gecode, Chuffed, CBC and HiGHS all accept the flag and leave no process behind **[T]**.
-- **Library:** `minizinc` loads HiGHS from `lib/minizinc/highs/`, also when another `libhighs.so` is installed on the system **[T]**. See the [rules for the install tree](architecture.md#install-tree).
+- **Time limit:** on the 14-mark Golomb model HiGHS stopped 0.6 s after a 3 s limit and 0.3 to 0.4 s after a 5 s limit, in 8 runs on the desktop, with one thread and with `-p 2` **[T]**. SCIP stopped within 0.1 s in 16 such runs, before it had found a solution **[T]**.
+- **Threads:** the time limit and `SIGTERM` are now tested with `-p 2` too. Gecode, Chuffed, CBC, HiGHS and SCIP all accept the flag and leave no process behind **[T]**. SCIP still uses one core with `-p 4` **[T]**: MiniZinc sets SCIP's `lp/threads`, which the interface to SoPlex does not support **[V]** ([MiniZinc](https://github.com/MiniZinc/libminizinc/blob/2.11.1/solvers/MIP/MIP_scip_wrap.cpp#L817), [SCIP](https://github.com/scipopt/scip/blob/v10.1.0/src/lpi/lpi_spx.cpp)).
+- **PaPILO makes SCIP faster**, so we include it. These are medians of 5 seeds on the desktop, on two [minizinc-benchmarks](https://github.com/MiniZinc/minizinc-benchmarks) problems. "Without" means that the presolver is switched off with a parameter **[T]**. Upstream's binary uses TBB in PaPILO and ours does not, which made no difference here.
+
+  | Problem | Ours | Ours without PaPILO | Upstream's binary | Upstream's without PaPILO |
+  |---|---|---|---|---|
+  | `tpp` | 1.01 s | 1.88 s | 1.01 s | 1.90 s |
+  | `bacp` | 0.56 s | 1.06 s | 0.58 s | 1.07 s |
+
+- **SCIP's version** has four numbers in MiniZinc, `10.1.0.0` **[T]**.
+- **The program `scip`** is in `bin/`, for Picat's `mip` module, which calls it by name. It holds all of SCIP and does not need `libscip.so` **[T]**.
+- **Library:** `minizinc` loads HiGHS from `lib/minizinc/highs/` and SCIP from `lib/minizinc/scip/`, also when another `libhighs.so` or `libscip.so` is installed on the system **[T]**. See the [rules for the install tree](architecture.md#install-tree).
 
 ### Choco launcher
 

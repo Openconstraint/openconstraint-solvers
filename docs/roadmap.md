@@ -50,8 +50,8 @@ Add CP-SAT, HiGHS, SCIP, Pumpkin, Huub and Picat SAT.
 **Accepted when:**
 
 - [ ] All nine native solvers pass their declared conformance cases
-- [ ] HiGHS and SCIP load together and each reports its pinned version
-- [ ] SCIP works without `--scip-dll` or `LD_LIBRARY_PATH`
+- [x] HiGHS and SCIP load together and each reports its pinned version
+- [x] SCIP works without `--scip-dll` or `LD_LIBRARY_PATH`
 - [ ] Picat SAT uses the current front end if it is licensed by then, otherwise the [fallback](solver-matrix.md#picat-sat)
 - [ ] Picat SAT passes both upstream "wrong UNSAT" models, and never gives a wrong answer on set models
 - [ ] Rust crate notices are generated from the lock files

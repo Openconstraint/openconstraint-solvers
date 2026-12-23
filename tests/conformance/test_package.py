@@ -16,7 +16,7 @@ from ocs.runner import TreeTarget
 GECODE = "org.gecode.gecode"
 
 # Libraries that minizinc loads at run time, by the directory they are in.
-PRIVATE_LIBRARIES = {"highs": "libhighs.so"}
+PRIVATE_LIBRARIES = {"highs": "libhighs.so", "scip": "libscip.so"}
 
 
 def contents(tree) -> dict[str, tuple[str, bool]]:
@@ -118,6 +118,16 @@ def test_private_library_comes_from_the_tree(engine, unpacked, name):
     wanted = unpacked / "lib" / "minizinc" / name / PRIVATE_LIBRARIES[name]
     copies = {Path(path).resolve() for path in loaded if Path(path).name.startswith(wanted.name)}
     assert copies == {wanted.resolve()}
+
+
+def test_scip_program_starts(engine, unpacked, project, version):
+    """MiniZinc loads the library. The program is for Picat, which finds it on the PATH."""
+    if engine is None:
+        scip = [unpacked / "bin" / "scip"]
+    else:
+        scip = engine.run_command(f"{NAME}:{version}", entrypoint="scip")
+    done = subprocess.run([*scip, "--version"], capture_output=True, text=True)
+    assert done.stdout.startswith(f"SCIP version {project.components['scip'].version} ")
 
 
 def test_same_tree_everywhere(engine, tree, unpacked, version, tmp_path):

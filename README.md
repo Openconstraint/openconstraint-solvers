@@ -16,9 +16,9 @@ It targets Linux x86-64 first, then ARM64.
 
 ## Solvers
 
-All of them run through MiniZinc 2.11.1. Solvers marked "Works" build and pass their tests today. The others are planned for the [phase](docs/roadmap.md) shown, with the version we have pinned: the latest stable release on 2026-12-22.
+All of them run through MiniZinc 2.11.1. Solvers marked "Works" build and pass their tests today. The others are planned for the [phase](docs/roadmap.md) shown, with the version we have pinned: the latest stable release on 2026-12-22. "Language" is what the solver itself is written in; the models are always MiniZinc.
 
-| Solver | Development language | Version | Type | Licence | Status |
+| Solver | Language | Version | Type | Licence | Status |
 |---|---|---|---|---|---|
 | OR-Tools CP-SAT | C++ | 9.15 | CP/SAT/LP hybrid | Apache-2.0 | Phase 2 |
 | Gecode | C++ | 6.6.3 | Constraint programming | MIT | Works |

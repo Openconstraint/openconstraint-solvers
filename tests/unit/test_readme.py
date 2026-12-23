@@ -33,7 +33,7 @@ def test_table_does_not_claim_solvers_we_do_not_build():
 
 
 def test_table_names_the_language_of_every_solver():
-    assert [name for name, row in solver_table().items() if not row["Development language"]] == []
+    assert [name for name, row in solver_table().items() if not row["Language"]] == []
 
 
 def test_minizinc_version():

@@ -52,8 +52,8 @@ Add CP-SAT, HiGHS, SCIP, Pumpkin, Huub and Picat SAT.
 - [ ] All nine native solvers pass their declared conformance cases
 - [x] HiGHS and SCIP load together and each reports its pinned version
 - [x] SCIP works without `--scip-dll` or `LD_LIBRARY_PATH`
-- [ ] Picat SAT uses the current front end if it is licensed by then, otherwise the [fallback](solver-matrix.md#picat-sat)
-- [ ] Picat SAT passes both upstream "wrong UNSAT" models, and never gives a wrong answer on set models
+- [x] Picat SAT uses the current front end, with a recorded [licence exception](solver-matrix.md#picat-sat)
+- [x] Picat SAT passes both upstream "wrong UNSAT" models, and never gives a wrong answer on set models
 - [ ] Rust crate notices are generated from the lock files
 - [ ] Time-limit overrun is measured per solver and recorded in `solvers.json`
 - [ ] Every solver is at least as fast as the upstream binary, within 5%, on the benchmark set, or the difference is explained
@@ -133,7 +133,7 @@ Made by the maintainer on 2026-12-22:
 
 | Decision | Outcome |
 |---|---|
-| Picat SAT | Included, with the [fallback](solver-matrix.md#picat-sat) front end unless `fzn_picat` gets a licence |
+| Picat SAT | Included, with an older front end unless `fzn_picat` gets a licence. Changed on 2026-12-23, see below |
 | JaCoP | Deferred, so there is no separate AGPL image |
 | Licence for this repository | Apache-2.0 |
 | Default branch | `master` |
@@ -141,6 +141,8 @@ Made by the maintainer on 2026-12-22:
 | Java runtime | The fastest we may ship: GraalVM Community |
 
 On 2026-12-23 the maintainer moved `ocs update` out of the release phase and into its own phase, right after Phase 2. Every later phase moved back by one number.
+
+On the same day the maintainer decided to ship the current `fzn_picat` although it has [no licence](solver-matrix.md#picat-sat), and every part of Picat except its neural network module `nn`.
 
 Proposed, awaiting confirmation:
 

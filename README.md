@@ -2,7 +2,7 @@
 
 A reproducible MiniZinc distribution with as many free solvers as we can legally ship and reliably test.
 
-> **Status: early development.** MiniZinc, CBC, Gecode, Chuffed, HiGHS and SCIP build and pass their tests. There is no release yet, so the commands under [Planned usage](#planned-usage) do not work today. You can [build it yourself](#build-it-yourself).
+> **Status: early development.** MiniZinc, CBC, Gecode, Chuffed, HiGHS, SCIP and Picat SAT build and pass their tests. There is no release yet, so the commands under [Planned usage](#planned-usage) do not work today. You can [build it yourself](#build-it-yourself).
 
 ## What it will provide
 
@@ -20,7 +20,7 @@ All of them run through MiniZinc 2.11.1. Solvers marked "Works" build and pass t
 
 | Solver | Language | Version | Type | Licence | Status |
 |---|---|---|---|---|---|
-| Picat SAT | C, front end in Picat | 4.0#1 | SAT compilation | MPL-2.0 engine; front end [being clarified](docs/solver-matrix.md#picat-sat) | Phase 2 |
+| Picat SAT | C, front end in Picat | 4.0#1 | SAT compilation | MPL-2.0 engine; front end [has no licence](docs/solver-matrix.md#picat-sat) | Works |
 | SCIP | C | 10.1.0 | Mixed integer programming | Apache-2.0 | Works |
 | Chuffed | C++ | 0.14.0 | Lazy clause generation | MIT | Works |
 | COIN-OR CBC | C++ | 2.10.13 | Mixed integer programming | EPL-2.0 | Works |
@@ -32,9 +32,9 @@ All of them run through MiniZinc 2.11.1. Solvers marked "Works" build and pass t
 | Pumpkin | Rust | 0.5.0 | Lazy clause generation | MIT OR Apache-2.0 | Phase 2 |
 | Yuck | Scala | 20260620 | Local search | MPL-2.0 | Phase 4 |
 
-All of these allow commercial SaaS use and redistribution without a paid licence, except that Picat SAT's front end is still unconfirmed.
+All of these allow commercial SaaS use and redistribution without a paid licence, except Picat SAT's front end: its author has not published a licence.
 
-- **Picat SAT** will only be published once its MiniZinc front end has a clear licence.
+- **Picat SAT** ships with the latest `fzn_picat`, although its author has not published a licence for it. We have [asked for one](https://github.com/picat-lang/Picat/issues/7). If you need a clear licence for every file, delete `bin/fzn-picat`, `lib/minizinc/picat/*.pi`, `share/minizinc/picat/` and `share/minizinc/solvers/picat.msc`.
 - **JaCoP** (AGPL-3.0) is deferred.
 - **Mistral** is not included: it is dormant and has no releases.
 
@@ -42,11 +42,11 @@ The [solver matrix](docs/solver-matrix.md) has the evidence for each decision an
 
 ### What we include from Picat
 
-Picat is a programming language with several solvers inside. We will ship the part that MiniZinc can use, as one solver called **Picat SAT**. It is planned for Phase 2.
+Picat is a programming language with several solvers inside. We ship all of it except neural networks.
 
-- **Included:** the Picat engine with its SAT solver Kissat, the latest [`fzn_picat`](https://github.com/nfzhou/fzn_picat) front end with its files unmodified, and that front end's MiniZinc library. Together they solve models with integer, Boolean and set variables, but not floats.
-- **Not included as a solver:** Picat CP. Its older front end gave a wrong answer in our tests.
-- **Not included at all:** the neural network module `nn`, which MiniZinc does not use and which needs an LGPL library, and a `picat` command for running your own Picat programs.
+- **Picat SAT**, a MiniZinc solver: the engine with its SAT solver Kissat and the latest [`fzn_picat`](https://github.com/nfzhou/fzn_picat) front end, with its files unmodified. It solves models with integer, Boolean and set variables, but not floats.
+- **The `picat` command**, for your own programs in the Picat language. Its `mip` module uses our `scip` command. Its `smt` module needs Z3 or CVC4, which you install yourself.
+- **Not included:** the neural network module `nn`, which MiniZinc does not use and which needs an LGPL library.
 
 ## Build it yourself
 

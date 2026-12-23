@@ -1,0 +1,30 @@
+name     = "picat"
+version  = "4.0.1"
+licenses = ["MPL-2.0", "MIT", "LicenseRef-Espresso", "HPND", "LicenseRef-CMPL-1.1"]
+needs    = []
+
+[[source]]
+name   = "picat"
+repo   = "https://github.com/picat-lang/Picat"
+ref    = "4.0#1"
+commit = "01e79c2a60215ff7a72ca78b43e00b4ef7ce6f3a"
+url    = "https://picat-lang.org/download/picat40_1_src.tar.gz"
+sha256 = "85118248a0a91b320e5e9c6c8c9602d67ff46b16664986a319666352937c89bb"
+[source.license_files]
+"LICENSE" = "6ef21f752f9dc0fcc1bce5b4683cd319ed4f7f73d5ebe5d28efd056e8b45488d"
+"emu/kissat/LICENSE" = "a121faa393345ed060382d0c054575f9e36c8250813c895d9f24c1c5186bd3f9"
+"emu/espresso/COPYING" = "b2aaa0e4da24dd555a9782e73ebfbab266490bbd0864fba8bc305e4689d1c759"
+
+# The MiniZinc front end. It has no releases and no tags, so this is its latest commit.
+[[source]]
+name   = "fzn-picat"
+repo   = "https://github.com/nfzhou/fzn_picat"
+ref    = "main"
+commit = "a4baee3bbac1fb59b25506b8ee63cbc941868724"
+url    = "https://codeload.github.com/nfzhou/fzn_picat/tar.gz/a4baee3bbac1fb59b25506b8ee63cbc941868724"
+sha256 = "7f426fa4df3d572a07b8cec6d390600812c02936805b46914108148263110adf"
+license_exception = "its author has published none; asked on 2026-12-23 in https://github.com/picat-lang/Picat/issues/7"
+
+[solver]
+id = "org.picat-lang.picat"
+capabilities = ["all_solutions", "num_solutions", "intermediate_solutions", "set_vars"]

@@ -17,7 +17,7 @@ This repository packages MiniZinc and free solvers. It must not contain:
 ## Hard rules
 
 1. **Pin everything.** Every source needs a version, a full commit and a SHA-256. Every image needs a digest. Never use `latest` or a bare tag as a build input: upstream tags do move.
-2. **Check licences at the source.** Read the licence file at the pinned commit. Do not trust GitHub's label, a package index or another distribution. No licence file means we do not ship it.
+2. **Check licences at the source.** Read the licence file at the pinned commit. Do not trust GitHub's label, a package index or another distribution. No licence file means we do not ship it. The only exception is `fzn_picat`, Picat's MiniZinc front end, decided by the maintainer on 2026-12-23.
 3. **Do not add AGPL solvers.** JaCoP is deferred for this reason. Changing that is the maintainer's decision.
 4. **Do not ship Oracle JDK or Oracle GraalVM.** Their licences forbid charging for products that bundle them.
 5. **Stable releases only.** A commit pin needs a written reason in the manifest.

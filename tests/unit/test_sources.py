@@ -91,6 +91,24 @@ def component(tmp_path, server, monkeypatch, **changes):
     return loaded
 
 
+def add_unlicensed_source(path, exception=None):
+    """Give the component at path a second source, which has no licence file."""
+    text = f"""
+[[source]]
+name = "extra"
+repo = "https://example.org/extra"
+ref = "main"
+commit = "{"d" * 40}"
+url = "https://example.org/extra.tar.gz"
+sha256 = "{"e" * 64}"
+"""
+    if exception:
+        text += f'license_exception = "{exception}"\n'
+    with (path / "component.toml").open("a") as manifest:
+        manifest.write(text)
+    return path
+
+
 def test_https_is_required(cache, tmp_path):
     source = load_component(write(tmp_path)).sources[0]
     object.__setattr__(source, "url", "http://127.0.0.1:1/demo.tar.gz")
@@ -175,6 +193,29 @@ demo v1.2.3
     assert source_statement(demo) == expected
 
 
+def test_source_statement_names_the_exception(tmp_path):
+    demo = load_component(add_unlicensed_source(write(tmp_path), "nobody answered"))
+    expected = f"""\
+demo 1.2.3 was built from the source code listed here. The source code is available
+under the same licences: MIT. Their texts are next to this file.
+This does not apply to sources marked "licence: none".
+
+demo v1.2.3
+  project: https://example.org/demo
+  commit:  {"a" * 40}
+  archive: https://example.org/demo.tar.gz
+  sha256:  {"b" * 64}
+
+extra main
+  project: https://example.org/extra
+  commit:  {"d" * 40}
+  archive: https://example.org/extra.tar.gz
+  sha256:  {"e" * 64}
+  licence: none (nobody answered)
+"""
+    assert source_statement(demo) == expected
+
+
 def test_changed_licence_file_is_reported(tmp_path, server, cache, monkeypatch):
     demo = component(tmp_path, server, monkeypatch, license_files={"LICENSE": "0" * 64})
     with pytest.raises(SourceError) as caught:
@@ -198,6 +239,19 @@ def test_license_problems(tmp_path):
     assert len(license_problems(agpl, toolchain)) == 1
     assert "AGPL-3.0-only" in license_problems(agpl, toolchain)[0]
     assert "no licence file" in license_problems(unlicensed, toolchain)[0]
+
+
+def test_exception_replaces_a_licence_file(tmp_path):
+    toolchain = load_toolchain(write_toolchain(tmp_path))
+    demo = load_component(add_unlicensed_source(write(tmp_path), "nobody answered"))
+    assert license_problems(demo, toolchain) == []
+
+
+def test_other_sources_still_need_a_licence_file(tmp_path):
+    toolchain = load_toolchain(write_toolchain(tmp_path))
+    path = write(tmp_path, license_files={}, license_exception="nobody answered")
+    demo = load_component(add_unlicensed_source(path))
+    assert license_problems(demo, toolchain) == ["demo: source extra has no licence file"]
 
 
 @pytest.fixture

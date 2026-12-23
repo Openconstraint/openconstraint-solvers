@@ -27,12 +27,12 @@ This is an engineering assessment, not legal advice.
 | Yuck | Local search | MPL-2.0 | Default |
 | Pumpkin | LCG | MIT OR Apache-2.0 | Default |
 | Huub | LCG | MPL-2.0 | Default |
-| [Picat SAT](#picat-sat) | SAT | Engine MPL-2.0; current front end has no licence | Default, **published only once the licence is clear** |
+| [Picat SAT](#picat-sat) | SAT | Engine MPL-2.0; front end has no licence | Default, with a **licence exception** |
 | [JaCoP](#deferred-jacop) | CP | AGPL-3.0 | Deferred |
-| [Picat CP](#picat-sat) | CP | Same as the fallback front end | Not included: wrong result on a set model |
+| [Picat CP](#picat-sat) | CP | Ships with Picat 3.7, under its licence | Not included: wrong result on a set model |
 | [Mistral](#not-included) | CP | AGPL-3.0 | Not included: dormant, no releases |
 
-The first ten permit commercial SaaS use and redistribution without a paid licence. So does the Picat engine.
+The first ten permit commercial SaaS use and redistribution without a paid licence. So does the Picat engine, by its licence file.
 
 ## Included by default
 
@@ -146,31 +146,35 @@ CBC 2.10.13 can call a satisfiable model unsatisfiable when its time limit ends 
 
 ## Picat SAT
 
-Picat SAT took silver in Free and Parallel in the [2026 Challenge](https://www.minizinc.org/challenge/2026/results). The engine is ready to ship. The open point is the licence of its MiniZinc front end.
+Picat SAT took silver in Free and Parallel in the [2026 Challenge](https://www.minizinc.org/challenge/2026/results). We ship three parts of Picat, since 2026-12-23:
 
-| Part | Licence | Status |
-|---|---|---|
-| [Picat engine](https://github.com/picat-lang/Picat/blob/main/LICENSE) 4.0#1 | "Free of charge, for any purposes, including commercial ones"; C sources MPL-2.0 **[V]** | Ready. Builds from source and passes our tests **[T]** |
-| Bundled Kissat / Espresso / FANN | MIT / permissive with notice / LGPL-2.1-or-later **[V]** | Ready, with notices and source |
-| Current front end, [`fzn_picat`](https://github.com/nfzhou/fzn_picat) commit `a4baee3bbac1fb59b25506b8ee63cbc941868724` | **No licence file** **[V]** | **Do not publish unless it gets one** |
-| Older front end, inside the official `picat37_src.tar.gz` | Shipped in the same archive as Picat's licence **[V]** | Fallback |
+- **The engine**, version 4.0#1, with its SAT solver Kissat.
+- **The current MiniZinc front end**, [`fzn_picat`](https://github.com/nfzhou/fzn_picat), with its files unmodified. The solver configuration and the launcher are ours, because upstream's `picat.msc.in` has placeholders and names version 3.0.2. The archive also has a compiled `fzn_picat_sat`, which we do not ship.
+- **The `picat` command**, for programs in the Picat language. Its modules `cp`, `sat`, `planner` and `mip` pass our tests, `mip` with our `scip`. `smt` needs Z3 or CVC4, and stops with `existence_error(smt_solver)` without one **[T]**.
 
-**Plan**
+The neural network module `nn` is left out, because it needs FANN, which is under the LGPL. A program that uses it stops with "Undefined procedure" **[T]**.
 
-1. When Phase 2 starts, check `fzn_picat` again. If it has a licence by then, ship it. It passed every test we ran. On 2026-12-22 no issue there mentioned the licence **[V]**.
-2. Otherwise, ship the front end from the official Picat 3.7 source archive (SHA-256 `65b28cede94442d9b38cd8a9c5faf3d96c7dd81110398cb2825d3a5a7394ef41`) on the 4.0 engine.
+**Licence exception.** `fzn_picat` has no licence. On 2026-12-23 its latest commit was still the pinned `a4baee3bbac1fb59b25506b8ee63cbc941868724` of 2026-06-19, without a licence file, and our [question](https://github.com/picat-lang/Picat/issues/7) from that day had no answer **[V]**. The maintainer decided to ship it anyway. The manifest records this as `license_exception`, and the package says it in `licenses/picat/SOURCE` and `NOTICE`. If it gets a licence, pin the commit that has it and remove the exception. The [README](../README.md#solvers) says which files to delete to go without the front end. We tried it: `picat` and the other solvers still work **[T]**.
 
-**The fallback is weaker** **[T]**
+**Correctness.** Two "wrong UNSAT" reports are still open ([#4](https://github.com/nfzhou/fzn_picat/issues/4), [#6](https://github.com/nfzhou/fzn_picat/issues/6)). Our build gives correct answers to both models, which are now regression tests. On 115 small random models with integer, Boolean and set variables it found exactly the same solutions as Gecode, 67 times none **[T]**. Five more models hit the time limit and were not compared.
 
-- It needs a two-line output fix and a one-line MiniZinc library of our own.
-- With those, it passes all integer and Boolean tests, including both "wrong UNSAT" models below.
-- It fails on set variables with an error. Without our library it is worse: it answers "unsatisfiable" to a satisfiable model.
-- It has fewer native global constraints, so expect it to be slower **[A]**.
-- Picat's licence names only the C files as MPL. We read its general "for any purposes" grant as covering the bundled `.pi` files **[A]**. `fzn_parser.pi` has its own Cisco-style MPL 1.1 header.
+**Picat CP** has a front end in the official Picat 3.7 source archive (`picat37_src.tar.gz`, SHA-256 `65b28cede94442d9b38cd8a9c5faf3d96c7dd81110398cb2825d3a5a7394ef41`) and on [Picat's site](https://picat-lang.org/projects.html). It reported all solutions found after 1 of 3 on a set model **[T]**. It stays out until that is understood.
 
-**Picat CP** has a front end in the same 3.7 archive and on [Picat's site](https://picat-lang.org/projects.html). With the same fixes it reported all solutions found after 1 of 3 on a set model **[T]**. It stays out until that is understood.
+### Picat third-party code
 
-**Correctness.** Two "wrong UNSAT" reports are still open ([#4](https://github.com/nfzhou/fzn_picat/issues/4), [#6](https://github.com/nfzhou/fzn_picat/issues/6)). Both models gave correct answers with the current front end and engine **[T]**. Keep both as regression tests.
+Checked on 2026-12-23 in the pinned archives, and in the dependency files that the compiler wrote when we built the engine with `-MMD` added. Those list every file that was read.
+
+| Compiled in | Licence **[V]** |
+|---|---|
+| [Picat engine](https://github.com/picat-lang/Picat/blob/01e79c2a60215ff7a72ca78b43e00b4ef7ce6f3a/LICENSE) | "Free of charge, for any purposes, including commercial ones"; C sources MPL-2.0 |
+| [Kissat](https://github.com/picat-lang/Picat/blob/01e79c2a60215ff7a72ca78b43e00b4ef7ce6f3a/emu/kissat/LICENSE) | MIT |
+| [Espresso](https://github.com/picat-lang/Picat/blob/01e79c2a60215ff7a72ca78b43e00b4ef7ce6f3a/emu/espresso/COPYING), from UC Berkeley | Its own, which asks only for its notice |
+| [getline](https://github.com/picat-lang/Picat/blob/01e79c2a60215ff7a72ca78b43e00b4ef7ce6f3a/emu/getline.c), by Chris Thewalt | HPND. The notice is only in the source file, so our `NOTICE` has it |
+| A hash function by Bob Jenkins, in [`loader.c`](https://github.com/picat-lang/Picat/blob/01e79c2a60215ff7a72ca78b43e00b4ef7ce6f3a/emu/loader.c) | Free for any use |
+
+- **Not compiled:** FANN **[T]**. The recipe fails if a symbol of it is in the engine.
+- **`fzn_parser.pi`**, in the front end, has a licence of its own: the [Cisco-style MPL 1.1](https://eclipseclp.org/license/) **[V]**. Our `NOTICE` has its text, because the address in the file no longer leads to it.
+- **SB-Prolog:** [`token.c`](https://github.com/picat-lang/Picat/blob/01e79c2a60215ff7a72ca78b43e00b4ef7ce6f3a/emu/token.c) and parts of `loader.c` come from [SB-Prolog 3.1](https://www.cs.cmu.edu/afs/cs/project/ai-repository/ai/lang/prolog/impl/prolog/sbprolog/0.html) **[T]**. Its [licence](https://www.cs.cmu.edu/afs/cs/project/ai-repository/ai/lang/prolog/impl/prolog/sbprolog/copying.txt) allows changed versions only under the same terms **[V]**. Picat's authors publish both files under the MPL-2.0. Their guide calls `token.c`, "by Richard O'Keefe", a "public domain module", but it says the same of getline, Espresso and FANN, which have licences, and it does not mention SB-Prolog **[V]**. Whether they have permission is open **[O]**. We follow Picat's licence file.
 
 ## Deferred: JaCoP
 
@@ -237,15 +241,16 @@ On an idle machine all three stopped within 0.1 s of a 3 s time limit. CBC needs
 
 ### Our own builds, Phase 2
 
-Tested on 2026-12-23 in the same way, with MiniZinc 2.11.1, HiGHS 1.16.1 and SCIP 10.1.0 built from source by `ocs`, under Docker 29.10.2, under Podman 6.2.1 and from the unpacked archive **[T]**. For HiGHS the same tests pass on [GitHub's runners](https://github.com/Openconstraint/openconstraint-solvers/actions/runs/51356753516) **[T]**.
+Tested on 2026-12-23 in the same way, with MiniZinc 2.11.1, HiGHS 1.16.1, SCIP 10.1.0 and Picat 4.0#1 built from source by `ocs`, under Docker 29.10.2, under Podman 6.2.1 and from the unpacked archive **[T]**. For HiGHS and SCIP the same tests pass on [GitHub's runners](https://github.com/Openconstraint/openconstraint-solvers/actions/runs/51370347462), and for Picat SAT in a [later run](https://github.com/Openconstraint/openconstraint-solvers/actions/runs/51432854382) **[T]**.
 
 | Solver | Satisfy | Optimum proved | UNSAT proved | `-a` (15 expected) | `-n 2` | Float variables | Set variables |
 |---|---|---|---|---|---|---|---|
 | HiGHS | Yes | Yes | Yes | **1 only** | Rejected | Yes, proved | Yes |
 | SCIP | Yes | Yes | Yes | **1 only** | Rejected | Yes, proved | Yes |
+| Picat SAT | Yes | Yes | Yes | 15, complete | 2 | No, `UNKNOWN` | Yes |
 
-- **Time limit:** on the 14-mark Golomb model HiGHS stopped 0.6 s after a 3 s limit and 0.3 to 0.4 s after a 5 s limit, in 8 runs on the desktop, with one thread and with `-p 2` **[T]**. SCIP stopped within 0.1 s in 16 such runs, before it had found a solution **[T]**.
-- **Threads:** the time limit and `SIGTERM` are now tested with `-p 2` too. Gecode, Chuffed, CBC, HiGHS and SCIP all accept the flag and leave no process behind **[T]**. SCIP still uses one core with `-p 4` **[T]**: MiniZinc sets SCIP's `lp/threads`, which the interface to SoPlex does not support **[V]** ([MiniZinc](https://github.com/MiniZinc/libminizinc/blob/2.11.1/solvers/MIP/MIP_scip_wrap.cpp#L817), [SCIP](https://github.com/scipopt/scip/blob/v10.1.0/src/lpi/lpi_spx.cpp)).
+- **Time limit:** on the 14-mark Golomb model HiGHS stopped 0.6 s after a 3 s limit and 0.3 to 0.4 s after a 5 s limit, in 8 runs on the desktop, with one thread and with `-p 2` **[T]**. SCIP stopped within 0.1 s in 16 such runs, before it had found a solution **[T]**. Picat SAT stopped within 0.1 s in 10 runs, and had found a solution each time **[T]**.
+- **Threads:** the time limit and `SIGTERM` are now tested with `-p 2` too. Gecode, Chuffed, CBC, HiGHS, SCIP and Picat SAT all accept the flag and leave no process behind **[T]**. Picat SAT still uses one core with `-p 4` **[T]**. So does SCIP with `-p 4` **[T]**: MiniZinc sets SCIP's `lp/threads`, which the interface to SoPlex does not support **[V]** ([MiniZinc](https://github.com/MiniZinc/libminizinc/blob/2.11.1/solvers/MIP/MIP_scip_wrap.cpp#L817), [SCIP](https://github.com/scipopt/scip/blob/v10.1.0/src/lpi/lpi_spx.cpp)).
 - **PaPILO makes SCIP faster**, so we include it. These are medians of 5 seeds on the desktop, on two [minizinc-benchmarks](https://github.com/MiniZinc/minizinc-benchmarks) problems. "Without" means that the presolver is switched off with a parameter **[T]**. Upstream's binary uses TBB in PaPILO and ours does not, which made no difference here.
 
   | Problem | Ours | Ours without PaPILO | Upstream's binary | Upstream's without PaPILO |

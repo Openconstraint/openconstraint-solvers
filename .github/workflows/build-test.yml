@@ -44,6 +44,8 @@ jobs:
             components: highs
           - name: scip
             components: scip
+          - name: picat
+            components: picat
     env:
       OCS_ENGINE: ${{ matrix.engine }}
     steps:

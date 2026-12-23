@@ -3,6 +3,7 @@ ARG BUILD_IMAGE
 FROM ${BUILD_IMAGE} AS build
 ARG JOBS=4
 COPY sources/ /sources/
+COPY patches/ /patches/
 # Cbc's build expects its dependencies as directories next to its own.
 RUN mkdir /src /build \
  && tar -xzf /sources/cbc.tar.gz -C /src --strip-components=1 \
@@ -12,6 +13,7 @@ RUN mkdir /src /build \
       && tar -xzf "/sources/${archive}.tar.gz" -C "/tmp/${archive}" --strip-components=1 \
       && mv "/tmp/${archive}/${name}" /src/ || exit 1; \
     done \
+ && patch -d /src -p1 --fuzz=0 < /patches/time-limit-is-not-infeasible.patch \
  && cd /build \
  && /src/configure --prefix=/dev-files --disable-shared --enable-static --with-pic \
       --disable-zlib --disable-bzlib --without-blas --without-lapack --enable-cbc-parallel \

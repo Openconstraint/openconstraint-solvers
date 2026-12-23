@@ -1,0 +1,5 @@
+This build of CBC is modified. The changes are the files in components/cbc/patches/ of
+https://github.com/Openconstraint/openconstraint-solvers, under the same licences as CBC:
+
+time-limit-is-not-infeasible.patch: when the time limit ends pre-processing, CBC says that it
+stopped, and no longer that the model is infeasible. Backported from CBC's master branch.

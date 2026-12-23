@@ -120,6 +120,21 @@ def test_time_limit(component, solve):
     assert result.seconds <= 3 + component.solver.time_limit_grace
 
 
+# CBC took "out of time" for "infeasible" in one step of pre-processing, see components/cbc/patches.
+# That step ends about 13% later than it starts. These limits are 7% apart, so that one of them ends
+# in it, even on a machine four times slower than ours. They go to CBC itself: MiniZinc's own
+# limit includes the time to flatten the model, which varies too much.
+@pytest.mark.parametrize("seconds", [round(0.35 * 1.07**i, 2) for i in range(22)])
+def test_cbc_stopped_in_preprocessing(make_target, project, pytestconfig, seconds):
+    if pytestconfig.getoption("--solver") not in (None, "cbc"):
+        pytest.skip("another solver was chosen")
+    solver = project.components["cbc"].solver.id
+    result = make_target().solve(solver, "golomb.mzn", "--cbcArgs", f"-sec {seconds}")
+    assert all(map(checkers.golomb, result.solutions))
+    assert result.status == (None if result.solutions else "UNKNOWN")
+    assert (result.errors, result.exit_code) == ([], 0)
+
+
 @timing
 def test_terminate(component, solve):
     result = solve("golomb.mzn", term_after=2)

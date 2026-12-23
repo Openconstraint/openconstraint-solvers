@@ -68,7 +68,8 @@ components/
   gecode/
     component.toml       pin, source, licence, update rule, dependencies
     Containerfile        build recipe; last stage is FROM scratch
-    NOTICE               optional, notices that upstream keeps only inside source files
+    NOTICE               optional, notices that upstream keeps only inside source files, and our changes
+    patches/             optional, fixes for upstream bugs that no release has yet
     solver.msc           MiniZinc solver configuration, when we own it
     launcher             optional, for JVM solvers
   ...

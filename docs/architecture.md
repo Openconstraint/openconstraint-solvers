@@ -186,6 +186,8 @@ Later the same day each group of components got its own job, `component`, which 
 
 The [regression test for CBC](solver-matrix.md#cbc-time-limit) then added 13 to 20 s for each tested target. In the [first run with it](https://github.com/Openconstraint/openconstraint-solvers/actions/runs/51347043103) `package` took 1.7 min on Docker, which tests two targets, and 1.0 min on Podman. The whole run took 9.1 minutes **[T]**.
 
+HiGHS has its own group. In its [first run](https://github.com/Openconstraint/openconstraint-solvers/actions/runs/51356753516) the job took 2.5 min on Docker and 2.4 min on Podman. With HiGHS, and with the time limit and `SIGTERM` also tested with two threads, `package` took 2.4 and 1.4 min, and the whole run 10.1 minutes **[T]**.
+
 GitHub counts a skipped required check as passed, and skips a job when the job it needs has failed. So `package` always runs, and its first step fails if a build did. We tried it with a [commit that broke Chuffed's recipe](https://github.com/Openconstraint/openconstraint-solvers/actions/runs/51337710501): both `package` checks failed and the pull request was blocked. A cancelled run blocks it too **[T]**.
 
 ### Optimisation

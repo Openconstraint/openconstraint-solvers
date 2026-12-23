@@ -211,7 +211,7 @@ On an idle machine all three stopped within 0.1 s of a 3 s time limit. CBC needs
 
 ### Our own builds, Phase 2
 
-Tested on 2026-12-23 in the same way, with MiniZinc 2.11.1 and HiGHS 1.16.1 built from source by `ocs`, under Docker 29.10.2, under Podman 6.2.1 and from the unpacked archive **[T]**.
+Tested on 2026-12-23 in the same way, with MiniZinc 2.11.1 and HiGHS 1.16.1 built from source by `ocs`, under Docker 29.10.2, under Podman 6.2.1 and from the unpacked archive **[T]**. The same tests pass on [GitHub's runners](https://github.com/Openconstraint/openconstraint-solvers/actions/runs/51356753516) **[T]**.
 
 | Solver | Satisfy | Optimum proved | UNSAT proved | `-a` (15 expected) | `-n 2` | Float variables | Set variables |
 |---|---|---|---|---|---|---|---|

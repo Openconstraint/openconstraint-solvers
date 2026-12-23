@@ -3,13 +3,16 @@ ARG BUILD_IMAGE
 FROM ${BUILD_IMAGE} AS build
 ARG JOBS=4
 COPY sources/ /sources/
+# The CP Profiler client in Chuffed's sources comes without a licence, so it is left out.
 RUN mkdir /src && tar -xzf /sources/chuffed.tar.gz -C /src --strip-components=1 \
  && cmake -S /src -B /build -DCMAKE_BUILD_TYPE=Release \
-      -DCMAKE_INSTALL_PREFIX=/install -DCMAKE_INSTALL_LIBDIR=lib \
+      -DCMAKE_INSTALL_PREFIX=/install -DCMAKE_INSTALL_LIBDIR=lib -DCP_PROFILER=OFF \
       -DCMAKE_EXE_LINKER_FLAGS="-static-libstdc++ -static-libgcc -Wl,--as-needed" \
  && cmake --build /build -j "${JOBS}" --target install \
  && mkdir -p /tree/bin && cp -a /install/bin/fzn-chuffed /tree/bin/ && strip /tree/bin/fzn-chuffed \
- && cp -a /install/share /tree/
+ && cp -a /install/share /tree/ \
+ && sed -i 's/,"--cp-profiler"//' /tree/share/minizinc/solvers/chuffed.msc \
+ && if grep -rq cp-profiler /tree; then echo "the profiler client is still there"; exit 1; fi
 
 FROM scratch
 COPY --from=build /tree/ /tree/

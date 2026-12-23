@@ -4,7 +4,7 @@ FROM ${BUILD_IMAGE} AS build
 ARG JOBS=4
 COPY sources/ /sources/
 # The CP Profiler client in Chuffed's sources comes without a licence, so it is left out.
-RUN false && mkdir /src && tar -xzf /sources/chuffed.tar.gz -C /src --strip-components=1 \
+RUN mkdir /src && tar -xzf /sources/chuffed.tar.gz -C /src --strip-components=1 \
  && cmake -S /src -B /build -DCMAKE_BUILD_TYPE=Release \
       -DCMAKE_INSTALL_PREFIX=/install -DCMAKE_INSTALL_LIBDIR=lib -DCP_PROFILER=OFF \
       -DCMAKE_EXE_LINKER_FLAGS="-static-libstdc++ -static-libgcc -Wl,--as-needed" \

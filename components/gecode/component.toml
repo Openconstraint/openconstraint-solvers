@@ -1,0 +1,19 @@
+name     = "gecode"
+version  = "6.6.3"
+licenses = ["MIT", "BSL-1.0"]
+needs    = []
+
+[[source]]
+name   = "gecode"
+repo   = "https://github.com/Gecode/gecode"
+ref    = "release-6.6.3"
+commit = "1d63fd206a069037c1297d6e76bd4d49e066f000"
+url    = "https://codeload.github.com/Gecode/gecode/tar.gz/1d63fd206a069037c1297d6e76bd4d49e066f000"
+sha256 = "31cd6561f2f763b95245467edd081fec602dfcc2319cf7a0086d32b229da3c39"
+[source.license_files]
+"LICENSE"                                = "1ef29b58075f55a63000f35cc4a9f9610d44ebede930f51f920080c1dcfe38e6"
+"gecode/third-party/boost/LICENSE_1_0.txt" = "c9bff75738922193e67fa726fa225535870d2aa1059f91452c411736284ad566"
+
+[solver]
+id           = "org.gecode.gecode"
+capabilities = ["all_solutions", "num_solutions", "intermediate_solutions", "float_vars", "set_vars"]

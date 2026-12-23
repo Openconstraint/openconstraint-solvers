@@ -1,0 +1,19 @@
+# check=skip=InvalidDefaultArgInFrom
+ARG BUILD_IMAGE
+FROM ${BUILD_IMAGE} AS build
+ARG JOBS=4
+COPY sources/ /sources/
+RUN mkdir /src && tar -xzf /sources/gecode.tar.gz -C /src --strip-components=1 \
+ && cmake -S /src -B /build -DCMAKE_BUILD_TYPE=Release \
+      -DCMAKE_INSTALL_PREFIX=/install -DCMAKE_INSTALL_LIBDIR=lib \
+      -DCMAKE_EXE_LINKER_FLAGS="-static-libstdc++ -static-libgcc -Wl,--as-needed" \
+      -DBUILD_SHARED_LIBS=OFF -DBUILD_TESTING=OFF \
+      -DGECODE_ENABLE_QT=OFF -DGECODE_ENABLE_GIST=OFF \
+      -DGECODE_ENABLE_MPFR=OFF -DGECODE_ENABLE_EXAMPLES=OFF \
+ && cmake --build /build -j "${JOBS}" --target install \
+ && mkdir -p /tree/bin && cp -a /install/bin/fzn-gecode /tree/bin/ && strip /tree/bin/fzn-gecode \
+ && cp -a /install/share /tree/
+
+FROM scratch
+COPY --from=build /tree/ /tree/
+COPY licenses/ /tree/licenses/

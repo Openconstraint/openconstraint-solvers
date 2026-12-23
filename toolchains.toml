@@ -5,4 +5,4 @@ platform     = "linux-amd64"
 cpu_baseline = "x86-64"
 
 # SPDX ids that we may redistribute. AGPL is left out on purpose, see AGENTS.md.
-allowed_licenses = ["Apache-2.0", "BSD-2-Clause", "BSD-3-Clause", "BSL-1.0", "EPL-1.0", "EPL-2.0", "MIT", "MPL-2.0", "Unicode-DFS-2016"]
+allowed_licenses = ["Apache-2.0", "BSD-2-Clause", "BSD-3-Clause", "BSL-1.0", "EPL-1.0", "EPL-2.0", "MIT", "MPL-2.0", "Unicode-DFS-2016", "Zlib"]

@@ -1,0 +1,23 @@
+# check=skip=InvalidDefaultArgInFrom
+ARG BUILD_IMAGE
+FROM ${BUILD_IMAGE} AS build
+ARG JOBS=4
+COPY sources/ /sources/
+# HiPO would bring in METIS, AMD and QDLDL, whose licences the manifest does not list, hence the
+# check at the end. Without a shared "extras" library, all of HiGHS is in one file.
+RUN mkdir /src && tar -xzf /sources/highs.tar.gz -C /src --strip-components=1 \
+ && cmake -S /src -B /build -DCMAKE_BUILD_TYPE=Release \
+      -DCMAKE_INSTALL_PREFIX=/install -DCMAKE_INSTALL_LIBDIR=lib \
+      -DCMAKE_SHARED_LINKER_FLAGS="-static-libstdc++ -static-libgcc -Wl,--as-needed" \
+      -DFAST_BUILD=ON -DBUILD_SHARED_LIBS=ON -DBUILD_SHARED_EXTRAS_LIB=OFF \
+      -DBUILD_TESTING=OFF -DBUILD_CXX_EXE=OFF -DHIPO=OFF -DZLIB=OFF \
+ && cmake --build /build -j "${JOBS}" --target install \
+ && mkdir -p /tree/lib/minizinc/highs \
+ && cp -P /install/lib/libhighs.so* /tree/lib/minizinc/highs/ \
+ && strip --strip-unneeded /tree/lib/minizinc/highs/libhighs.so.*.*.* \
+ && nm -DC /tree/lib/minizinc/highs/libhighs.so > /symbols && grep -q Highs_run /symbols \
+ && if grep -E 'METIS_|amd_|QDLDL_' /symbols; then echo "HiPO's libraries are there"; exit 1; fi
+
+FROM scratch
+COPY --from=build /tree/ /tree/
+COPY licenses/ /tree/licenses/

@@ -1,7 +1,10 @@
 """The package around the solvers: licences, contents, and unusual ways to run it."""
 
 import hashlib
+import os
+import re
 import subprocess
+from pathlib import Path
 
 import checkers
 import pytest
@@ -11,6 +14,9 @@ from ocs.assemble import NAME
 from ocs.runner import TreeTarget
 
 GECODE = "org.gecode.gecode"
+
+# Libraries that minizinc loads at run time, by the directory they are in.
+PRIVATE_LIBRARIES = {"highs": "libhighs.so"}
 
 
 def contents(tree) -> dict[str, tuple[str, bool]]:
@@ -99,6 +105,19 @@ def test_runs_through_symlink(engine, unpacked, tmp_path):
     link.parent.mkdir()
     link.symlink_to(unpacked / "bin" / "minizinc")
     assert_solves_knapsack(TreeTarget(link, MODELS))
+
+
+@pytest.mark.parametrize("name", PRIVATE_LIBRARIES)
+def test_private_library_comes_from_the_tree(engine, unpacked, name):
+    if engine is not None:
+        pytest.skip("the containers run the same files")
+    command = [unpacked / "bin" / "minizinc", "--solvers-json"]
+    env = {**os.environ, "LD_DEBUG": "libs"}
+    done = subprocess.run(command, env=env, capture_output=True, text=True, check=True)
+    loaded = re.findall(r"calling init: (\S.*)", done.stderr)
+    wanted = unpacked / "lib" / "minizinc" / name / PRIVATE_LIBRARIES[name]
+    copies = {Path(path).resolve() for path in loaded if Path(path).name.startswith(wanted.name)}
+    assert copies == {wanted.resolve()}
 
 
 def test_same_tree_everywhere(engine, tree, unpacked, version, tmp_path):

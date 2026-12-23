@@ -32,5 +32,9 @@ def test_table_does_not_claim_solvers_we_do_not_build():
     assert len(working) == len([c for c in COMPONENTS.values() if c.solver])
 
 
+def test_table_names_the_language_of_every_solver():
+    assert [name for name, row in solver_table().items() if not row["Development language"]] == []
+
+
 def test_minizinc_version():
     assert f"MiniZinc {COMPONENTS['minizinc'].version}" in README

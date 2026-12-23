@@ -71,7 +71,7 @@ Notes on the pins:
 | CP-SAT | [Apache-2.0](https://github.com/google/or-tools/blob/v9.15/LICENSE) **[V]** | [abseil, protobuf, Eigen, RE2, zlib and others](https://github.com/google/or-tools/blob/v9.15/Dependencies.txt). GLPK is optional and [off by default](https://github.com/google/or-tools/blob/v9.15/CMakeLists.txt) **[V]** | Ship licences. Keep GLPK off: it is GPL **[A]** |
 | Gecode | [MIT](https://github.com/Gecode/gecode/blob/release-6.6.3/LICENSE) **[V]** | Boost headers (BSL-1.0); [cp-profiler integration](#cp-profiler-integration) (MIT) **[V]**; MPFR optional; upstream's MiniZinc build [disables it](https://github.com/MiniZinc/minizinc-vendor/blob/main/recipes/gecode.sh) **[V]** | Ship licence, keep MPFR off |
 | Chuffed | [MIT](https://github.com/chuffed/chuffed/blob/0.14.0/LICENSE) **[V]** | MiniSat (MIT text) and MurmurHash3 (public domain), with notices only in the source files; the [cp-profiler integration](#cp-profiler-integration) is left out **[V]** | Ship licence and our `NOTICE` |
-| HiGHS | [MIT](https://github.com/ERGO-Code/HiGHS/blob/v1.16.1/LICENSE.txt) **[V]** | [Listed notices](https://github.com/ERGO-Code/HiGHS/blob/v1.16.1/THIRD_PARTY_NOTICES.md): AMD and METIS only if HiPO is on (off by default) **[V]** | Ship licence and notices |
+| HiGHS | [MIT](https://github.com/ERGO-Code/HiGHS/blob/v1.16.1/LICENSE.txt) **[V]** | [Listed notices](https://github.com/ERGO-Code/HiGHS/blob/v1.16.1/THIRD_PARTY_NOTICES.md): pdqsort (Zlib) and [cuPDLP-C](https://github.com/ERGO-Code/HiGHS/blob/v1.16.1/highs/pdlp/cupdlp/LICENSE) (MIT) are compiled in. AMD, METIS and QDLDL only if HiPO is on (off by default) **[V]** | Ship licences and notices, keep HiPO off. The recipe fails if a symbol of theirs is in the library |
 | CBC | [EPL-2.0 at the root](https://github.com/coin-or/Cbc/blob/releases/2.10.13/LICENSE), [EPL-1.0 in `Cbc/`](https://github.com/coin-or/Cbc/blob/releases/2.10.13/Cbc/LICENSE) **[V]** | Clp, Cgl, Osi, CoinUtils | Ship both texts and a source statement. `ocs` writes one, `SOURCE`, for every component. Our `NOTICE` says what we [changed](#cbc-time-limit) |
 | SCIP | [Apache-2.0](https://github.com/scipopt/scip/blob/v10.1.0/LICENSE), as is [SoPlex](https://github.com/scipopt/soplex/blob/v8.1.0/LICENSE) and [PaPILO](https://github.com/scipopt/papilo/blob/v3.0.2/LICENSE) **[V]** | Upstream's prebuilt library links GMP, MPFR, Ipopt, TBB, OpenBLAS, METIS, libgfortran **[T]** | Build our own with only SoPlex at first |
 | Choco | [BSD-3-Clause](https://github.com/chocoteam/choco-solver/blob/v6.0.5/LICENSE) **[V]** | [xcsp3-tools, ANTLR](https://github.com/chocoteam/choco-solver/blob/v6.0.5/parsers/pom.xml) **[V]**; their licences are not yet checked **[O]** | Ship licences |
@@ -100,7 +100,7 @@ Both Gecode and Chuffed contain a small socket client for the CP Profiler. Check
 | CP-SAT | Pushed 2026-12-22; won Fixed, Free, Parallel and Open in the [2026 Challenge](https://www.minizinc.org/challenge/2026/results) | FlatZinc, in the official bundle | `-n` unsupported **[T]** |
 | Gecode | 6.6.3 on 2026-12-14 | FlatZinc, in the official bundle (6.6.2) | None found |
 | Chuffed | 0.14.0, July 2026 | FlatZinc, in the official bundle | No GitHub Releases, only tags |
-| HiGHS | 1.16.1, December 2026 | Library loaded by MiniZinc | Overran a 5 s limit by about 3 s in one run **[T]** |
+| HiGHS | 1.16.1, December 2026 | Library loaded by MiniZinc | Overran a 5 s limit by about 3 s in one run of the official bundle. [Our build](#our-own-builds-phase-2) stopped within 0.7 s **[T]** |
 | CBC | 2.10.13, March 2026 | Linked into MiniZinc | Overran a 5 s limit by about 4 s in 3 of 3 runs **[T]**. Could answer "unsatisfiable" when it ran out of time, which [we patch](#cbc-time-limit) **[T]** |
 | SCIP | 10.1.0, September 2026 | Library loaded by MiniZinc, **not** in the official bundle | Its archive carries another `libhighs.so.1`, which replaced ours **[T]** |
 | Choco | 6.0.5, December 2026; Challenge medals in Fixed and Parallel | FlatZinc, upstream `.msc` | See [launcher findings](#choco-launcher) **[T]** |
@@ -208,6 +208,18 @@ Tested on 2026-12-23 with MiniZinc 2.11.1, CBC 2.10.13, Gecode 6.6.3 and Chuffed
 | CBC | Yes | Yes | Yes | **1 only** | Rejected | Yes, proved | Yes |
 
 On an idle machine all three stopped within 0.1 s of a 3 s time limit. CBC needs its larger tolerance only when the machine is busy.
+
+### Our own builds, Phase 2
+
+Tested on 2026-12-23 in the same way, with MiniZinc 2.11.1 and HiGHS 1.16.1 built from source by `ocs`, under Docker 29.10.2, under Podman 6.2.1 and from the unpacked archive **[T]**.
+
+| Solver | Satisfy | Optimum proved | UNSAT proved | `-a` (15 expected) | `-n 2` | Float variables | Set variables |
+|---|---|---|---|---|---|---|---|
+| HiGHS | Yes | Yes | Yes | **1 only** | Rejected | Yes, proved | Yes |
+
+- **Time limit:** on the 14-mark Golomb model HiGHS stopped 0.6 s after a 3 s limit and 0.3 to 0.4 s after a 5 s limit, in 8 runs on the desktop, with one thread and with `-p 2` **[T]**.
+- **Threads:** the time limit and `SIGTERM` are now tested with `-p 2` too. Gecode, Chuffed, CBC and HiGHS all accept the flag and leave no process behind **[T]**.
+- **Library:** `minizinc` loads HiGHS from `lib/minizinc/highs/`, also when another `libhighs.so` is installed on the system **[T]**. See the [rules for the install tree](architecture.md#install-tree).
 
 ### Choco launcher
 

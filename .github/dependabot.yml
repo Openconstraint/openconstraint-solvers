@@ -1,4 +1,4 @@
-# Workflow and Python dependencies only. Solver pins are updated by `ocs update` (Phase 4).
+# Workflow and Python dependencies only. Solver pins are updated by `ocs update` (Phase 3).
 version: 2
 updates:
   - package-ecosystem: github-actions

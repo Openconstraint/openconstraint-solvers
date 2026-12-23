@@ -33,7 +33,13 @@ def test_table_does_not_claim_solvers_we_do_not_build():
 
 
 def test_table_names_the_language_of_every_solver():
-    assert [name for name, row in solver_table().items() if not row["Development language"]] == []
+    assert [name for name, row in solver_table().items() if not row["Language"]] == []
+
+
+def test_table_is_sorted_by_main_language_and_name():
+    table = solver_table()
+    order = [(row["Language"].partition(",")[0], name.lower()) for name, row in table.items()]
+    assert order == sorted(order)
 
 
 def test_minizinc_version():

@@ -40,7 +40,7 @@ The [solver matrix](docs/solver-matrix.md) has the evidence for each decision an
 
 ## Build it yourself
 
-You need Linux on x86-64, [uv](https://docs.astral.sh/uv/), and Docker 28+ or Podman 4.9+.
+You need Linux on x86-64, [uv](https://docs.astral.sh/uv/), and Docker 28+ or Podman 4.9+. So far we have tested Docker 29.10 and Podman 6.2.
 
 ```sh
 uv run ocs build      # build the components; takes minutes the first time, seconds after that

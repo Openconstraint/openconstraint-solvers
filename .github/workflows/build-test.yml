@@ -40,6 +40,8 @@ jobs:
             components: gecode
           - name: chuffed
             components: chuffed
+          - name: highs
+            components: highs
     env:
       OCS_ENGINE: ${{ matrix.engine }}
     steps:

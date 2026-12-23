@@ -122,8 +122,8 @@ A component often needs several sources. CBC needs five. MiniZinc's own build do
 ### Toolchain
 
 - Build in `quay.io/pypa/manylinux_2_28_x86_64`, pinned by digest. It has [GCC 14 and a glibc 2.28 floor](https://github.com/pypa/manylinux) **[V]**, so binaries run on Debian 10+, Ubuntu 20.04+ and RHEL 8+ **[A]**. MiniZinc uses the same base **[V]**.
-- **Builds have no network.** `ocs` downloads and checks the sources first, then builds with `--network none`. All four Phase 1 components build this way **[T]**.
-- Link libstdc++ and libgcc statically, and use `-Wl,--as-needed`. A finished binary may depend only on glibc and files in our own tree. CI checks every binary. A test build of `minizinc` without `--as-needed` asked for `libatomic` and `libz`. It ran on a desktop and failed in Debian slim **[T]**. With both flags, `minizinc`, `fzn-gecode` and `fzn-chuffed` need only glibc libraries, and nothing newer than glibc 2.26 **[T]**.
+- **Builds have no network.** `ocs` downloads and checks the sources first, then builds with `--network none`. All five components so far build this way **[T]**.
+- Link libstdc++ and libgcc statically, and use `-Wl,--as-needed`. A finished binary may depend only on glibc and files in our own tree. CI checks every binary. A test build of `minizinc` without `--as-needed` asked for `libatomic` and `libz`. It ran on a desktop and failed in Debian slim **[T]**. With both flags, `minizinc`, `fzn-gecode`, `fzn-chuffed` and `libhighs.so` need only glibc libraries, and nothing newer than glibc 2.26 **[T]**.
 - Never pull from Docker Hub. Anonymous pulls hit its rate limit during this research **[T]**. Use quay.io, gcr.io or the AWS public mirror.
 
 ### Component caching
@@ -186,6 +186,8 @@ Later the same day each group of components got its own job, `component`, which 
 
 The [regression test for CBC](solver-matrix.md#cbc-time-limit) then added 13 to 20 s for each tested target. In the [first run with it](https://github.com/Openconstraint/openconstraint-solvers/actions/runs/51347043103) `package` took 1.7 min on Docker, which tests two targets, and 1.0 min on Podman. The whole run took 9.1 minutes **[T]**.
 
+HiGHS has its own group. In its [first run](https://github.com/Openconstraint/openconstraint-solvers/actions/runs/51356753516) the job took 2.5 min on Docker and 2.4 min on Podman. With HiGHS, and with the time limit and `SIGTERM` also tested with two threads, `package` took 2.4 and 1.4 min, and the whole run 10.1 minutes **[T]**.
+
 GitHub counts a skipped required check as passed, and skips a job when the job it needs has failed. So `package` always runs, and its first step fails if a build did. We tried it with a [commit that broke Chuffed's recipe](https://github.com/Openconstraint/openconstraint-solvers/actions/runs/51337710501): both `package` checks failed and the pull request was blocked. A cancelled run blocks it too **[T]**.
 
 ### Optimisation
@@ -209,7 +211,7 @@ Rules:
 
 1. **Relocatable.** `.msc` files use relative paths. Launchers find their own location. The tree works from any directory.
 2. **Private libraries.** Each solver gets its own library directory. When we put SCIP's libraries in the shared `lib/`, its `libhighs.so.1` replaced MiniZinc's and HiGHS silently changed from 1.16.1 to 1.15.1 **[T]**.
-3. **No `LD_LIBRARY_PATH`.** We build `minizinc` with a `RUNPATH` that includes the HiGHS and SCIP directories. Adding a `RUNPATH` made SCIP load without extra flags **[T]**.
+3. **No `LD_LIBRARY_PATH`.** We build `minizinc` with a `RUNPATH` that includes the HiGHS and SCIP directories. Our own build loads HiGHS this way, and prefers it to a `libhighs.so` installed on the system. A `libhighs.so` in the user's own `LD_LIBRARY_PATH` still comes first **[T]**. Adding a `RUNPATH` to the official `minizinc` made SCIP load without extra flags **[T]**.
 4. **POSIX `sh` launchers.** No Python or Bash at run time. Launchers `exec` the solver so signals reach it.
 
 ## Java runtime
@@ -371,7 +373,7 @@ Each release contains the images, the archive, `SHA256SUMS`, an SPDX SBOM, [buil
 | Same components | **Guaranteed.** A release records the digest of each component image, and unchanged components are reused byte for byte |
 | Bit-for-bit rebuild | **Goal, not a promise.** We measure it, and publish which components achieve it |
 
-First measurement, on 2026-12-23: Docker and Podman built the same recipes on the same day. Every file in the two trees was identical except `bin/minizinc`. CBC's static libraries, which are linked into it, already differed. We have not looked for the cause **[T]**. MiniZinc and CBC also store the build date. We do not set `SOURCE_DATE_EPOCH`, because `minizinc` then prints "1970" in its copyright line **[T]**. Phase 5 continues from here.
+First measurement, on 2026-12-23: Docker and Podman built the same recipes on the same day. Every file in the two trees was identical except `bin/minizinc`. CBC's static libraries, which are linked into it, already differed. We have not looked for the cause **[T]**. HiGHS, added later that day, came out identical **[T]**. MiniZinc and CBC also store the build date. We do not set `SOURCE_DATE_EPOCH`, because `minizinc` then prints "1970" in its copyright line **[T]**. Phase 5 continues from here.
 
 ## Developer commands
 

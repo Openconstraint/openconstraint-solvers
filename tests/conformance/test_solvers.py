@@ -14,6 +14,9 @@ from ocs.assemble import NAME
 # One worker runs these one after the other, so that they do not disturb each other's timing.
 timing = pytest.mark.xdist_group("timing")
 
+# Stopping a solver must also stop the threads or processes it started for `-p`.
+one_or_two_threads = pytest.mark.parametrize("args", [(), ("-p", "2")], ids=["p1", "p2"])
+
 
 def declares(component, capability: str) -> bool:
     return capability in component.solver.capabilities
@@ -113,8 +116,9 @@ def test_floats(component, solve):
 
 
 @timing
-def test_time_limit(component, solve):
-    result = solve("golomb.mzn", "--time-limit", "3000")
+@one_or_two_threads
+def test_time_limit(component, solve, args):
+    result = solve("golomb.mzn", "--time-limit", "3000", *args)
     assert checkers.stopped_problems(result) == []
     assert result.exit_code == 0
     assert result.seconds <= 3 + component.solver.time_limit_grace
@@ -136,8 +140,9 @@ def test_cbc_stopped_in_preprocessing(make_target, project, pytestconfig, second
 
 
 @timing
-def test_terminate(component, solve):
-    result = solve("golomb.mzn", term_after=2)
+@one_or_two_threads
+def test_terminate(component, solve, args):
+    result = solve("golomb.mzn", *args, term_after=2)
     assert all(map(checkers.golomb, result.solutions))
     assert result.status in (None, "UNKNOWN")
     assert result.exit_code == 143

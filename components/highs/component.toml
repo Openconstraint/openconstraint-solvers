@@ -1,0 +1,21 @@
+name     = "highs"
+version  = "1.16.1"
+licenses = ["MIT", "Zlib"]
+needs    = []
+
+[[source]]
+name   = "highs"
+repo   = "https://github.com/ERGO-Code/HiGHS"
+ref    = "v1.16.1"
+commit = "ae2dc9ee986af5687dc9c0bf2759f3d5e8b558da"
+url    = "https://codeload.github.com/ERGO-Code/HiGHS/tar.gz/ae2dc9ee986af5687dc9c0bf2759f3d5e8b558da"
+sha256 = "81142211554d2bd0c78e4bb10096fd2b017d85a8043f6825e012fd54d2f07de0"
+[source.license_files]
+"LICENSE.txt" = "795e6090936bcf2e1a0bfb339053de0c5bb6f3102035ead0ecc0ed4a7c41f1b7"
+"THIRD_PARTY_NOTICES.md" = "34b6cb143e1425344c30af4bd0175d8ed7c0fd4f4cd3e2aa5788865d8fd9513a"
+"highs/pdlp/cupdlp/LICENSE" = "41c622a03c428fa0ead1fd81ff7c2bbd84dab7c852ad83e11920ca0e64945ab4"
+"extern/pdqsort/license.txt" = "323fc18e35fcf058d69d684022ef844f206cb8fefb2bac1298fa1767e0b9ae38"
+
+[solver]
+id           = "org.minizinc.mip.highs"
+capabilities = ["intermediate_solutions", "float_vars", "set_vars"]

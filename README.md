@@ -40,6 +40,14 @@ All of these allow commercial SaaS use and redistribution without a paid licence
 
 The [solver matrix](docs/solver-matrix.md) has the evidence for each decision and about 20 other solvers we looked at.
 
+### What we include from Picat
+
+Picat is a programming language with several solvers inside. We will ship the part that MiniZinc can use, as one solver called **Picat SAT**. It is planned for Phase 2.
+
+- **Included:** the Picat engine with its SAT solver Kissat, the latest [`fzn_picat`](https://github.com/nfzhou/fzn_picat) front end with its files unmodified, and that front end's MiniZinc library. Together they solve models with integer, Boolean and set variables, but not floats.
+- **Not included as a solver:** Picat CP. Its older front end gave a wrong answer in our tests.
+- **Not included at all:** the neural network module `nn`, which MiniZinc does not use and which needs an LGPL library, and a `picat` command for running your own Picat programs.
+
 ## Build it yourself
 
 You need Linux on x86-64, [uv](https://docs.astral.sh/uv/), and Docker 28+ or Podman 4.9+. We have tested Docker 28.0 and 29.10, and Podman 4.9 and 6.2.

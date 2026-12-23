@@ -1,0 +1,134 @@
+"""Runs docker or podman. No other module calls them."""
+
+import os
+import shutil
+import subprocess
+import sys
+from collections.abc import Mapping
+from pathlib import Path
+
+NAMES = ("docker", "podman")
+
+# How the engines and GHCR say that an image is not there. GHCR refuses access to a package that
+# does not exist, so as not to reveal whether it is private.
+ABSENT = ("manifest unknown", "name unknown", "not found", "denied", "unauthorized", "forbidden")
+
+TAIL_LINES = 40
+
+
+class EngineError(RuntimeError):
+    """The container tool failed, or is not the one that was asked for."""
+
+
+def default_engine() -> str:
+    return os.environ.get("OCS_ENGINE") or ("podman" if shutil.which("podman") else "docker")
+
+
+class Engine:
+    def __init__(self, name: str, run=subprocess.run):
+        if name not in NAMES:
+            raise EngineError(f"unknown engine {name!r}, use one of: {', '.join(NAMES)}")
+        self.name = name
+        self._subprocess_run = run
+
+    def _try(self, *arguments: str, stderr=subprocess.PIPE) -> subprocess.CompletedProcess:
+        try:
+            return self._subprocess_run(
+                [self.name, *arguments],
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.PIPE,
+                stderr=stderr,
+                encoding="utf-8",
+                errors="replace",
+            )
+        except FileNotFoundError as error:
+            raise EngineError(f"{self.name} is not installed") from error
+
+    def _run(self, *arguments: str, stderr=subprocess.PIPE) -> str:
+        done = self._try(*arguments, stderr=stderr)
+        if done.returncode != 0:
+            output = ((done.stdout or "") + (done.stderr or "")).splitlines()
+            tail = "\n".join(output[-TAIL_LINES:])
+            raise EngineError(
+                f"{self.name} {arguments[0]} failed with exit code {done.returncode}:\n{tail}"
+            )
+        return done.stdout
+
+    def verify(self) -> None:
+        """Check that the engine answers, and that `docker` is not Podman under another name."""
+        if self.name == "podman":
+            self._run("version")
+            return
+        template = "{{range .Server.Components}}{{.Name}};{{end}}"
+        server = self._run("version", "--format", template)
+        if "podman" in server.lower():
+            raise EngineError(
+                "the docker command is connected to Podman, probably through DOCKER_HOST. "
+                "Use --engine podman, or point DOCKER_HOST at a Docker daemon"
+            )
+
+    def build(
+        self,
+        context: Path,
+        tag: str,
+        *,
+        target: str | None = None,
+        build_args: Mapping[str, str] | None = None,
+    ) -> None:
+        arguments = ["build", "--network", "none", "-f", str(context / "Containerfile"), "-t", tag]
+        if self.name == "docker":
+            arguments.append("--load")  # the docker-container driver keeps the image otherwise
+        if target:
+            arguments += ["--target", target]
+        for key, value in (build_args or {}).items():
+            arguments += ["--build-arg", f"{key}={value}"]
+        self._run(*arguments, str(context), stderr=subprocess.STDOUT)
+
+    def exists(self, tag: str) -> bool:
+        return self._try("image", "inspect", tag).returncode == 0
+
+    def pull(self, tag: str) -> bool:
+        done = self._try("pull", tag)
+        if done.returncode == 0:
+            return True
+        if not any(word in done.stderr.lower() for word in ABSENT):
+            print(f"warning: could not pull {tag}: {done.stderr.strip()}", file=sys.stderr)
+        return False
+
+    def push(self, tag: str) -> None:
+        self._run("push", tag)
+
+    def export(self, tag: str, path: str, dest: Path) -> None:
+        """Copy the contents of a directory in the image to dest."""
+        dest.mkdir(parents=True, exist_ok=True)
+        # An image made from scratch has no command, and create insists on one. It never runs.
+        container = self._run("create", "--pull", "never", tag, "none").strip()
+        try:
+            self._run("cp", f"{container}:{path}/.", str(dest))
+        finally:
+            self._run("rm", container)
+
+    def run_command(
+        self,
+        tag: str,
+        *,
+        mounts: Mapping[Path, str] | None = None,
+        env: Mapping[str, str] | None = None,
+        entrypoint: str | None = None,
+        user: str | None = None,
+    ) -> list[str]:
+        """Return the command that runs the image as a restricted Kubernetes pod would."""
+        command = [self.name, "run", "--rm", "--network", "none", "--read-only"]
+        command += ["--tmpfs", "/tmp", "--cap-drop", "ALL"]
+        command += ["--security-opt", "no-new-privileges"]
+        # Never look for a missing local image on Docker Hub.
+        command += ["--pull", "never"]
+        for source, destination in (mounts or {}).items():
+            command += ["-v", f"{source}:{destination}:ro"]
+        for key, value in (env or {}).items():
+            command += ["-e", f"{key}={value}"]
+        if entrypoint:
+            command += ["--entrypoint", entrypoint]
+        if user:
+            command += ["--user", user]
+        return [*command, tag]

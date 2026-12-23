@@ -3,6 +3,7 @@ from support import ARCHIVE, FakeEngine, files_in
 
 from ocs.build import BuildError, build_component, load_project, prepare_context
 from ocs.cli import main
+from ocs.engine import EngineError
 
 
 def test_context_contents(root, tmp_path):
@@ -85,6 +86,23 @@ def test_push_never_replaces_a_published_image(root):
     engine = FakeEngine(local=["cbc"], registry=["cbc"])
     build_component(load_project(root), "cbc", engine, push=True)
     assert (engine.built, engine.pushed) == ([], [])
+
+
+def test_push_stops_when_the_registry_does_not_answer(root):
+    # The image may be published already, and a second build of it need not be identical.
+    engine = FakeEngine(local=["cbc"])
+    engine.registry_answers = False
+    with pytest.raises(EngineError, match="503"):
+        build_component(load_project(root), "cbc", engine, push=True)
+    assert engine.pushed == []
+
+
+def test_build_works_without_the_registry(root, capsys):
+    engine = FakeEngine()
+    engine.registry_answers = False
+    build_component(load_project(root), "minizinc", engine)
+    assert engine.built == ["cbc", "minizinc"]
+    assert "503" in capsys.readouterr().err
 
 
 def test_push_refuses_unlicensed_component(root):

@@ -2,11 +2,12 @@
 
 import os
 import shutil
+import sys
 import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 
-from ocs.engine import Engine
+from ocs.engine import Engine, EngineError
 from ocs.keys import component_files, component_keys, component_tag
 from ocs.manifest import Component, Toolchain, build_order, load_components, load_toolchain
 from ocs.sources import extract_licenses, fetch, license_problems
@@ -77,19 +78,29 @@ def _refuse_unlicensed(project: Project, name: str) -> None:
         raise BuildError(f"{name} must not be published:\n" + "\n".join(problems))
 
 
+def _pull_if_possible(engine: Engine, tag: str) -> bool:
+    try:
+        return engine.pull(tag)
+    except EngineError as error:
+        # Building needs no registry, so a developer without a network can go on.
+        print(f"warning: {error}", file=sys.stderr)
+        return False
+
+
 def build_component(project: Project, name: str, engine: Engine, *, push: bool = False) -> str:
     """Make sure the component's image exists locally, and in the registry too if push is set."""
     tag = component_tag(project.components[name], project.toolchain, project.keys[name])
     if push:
         _refuse_unlicensed(project, name)
-        # A published image is never replaced: others may already have used it.
+        # A published image is never replaced: others may already have used it. So this stops when
+        # the registry does not say whether it has the image.
         if engine.pull(tag):
             print(f"{name}: already published as {tag}", flush=True)
             return tag
 
     if engine.exists(tag):
         print(f"{name}: using existing image {tag}", flush=True)
-    elif not push and engine.pull(tag):
+    elif not push and _pull_if_possible(engine, tag):
         print(f"{name}: pulled {tag}", flush=True)
     else:
         _build(project, name, engine, tag, push)

@@ -5,6 +5,8 @@ import json
 import tarfile
 from pathlib import Path
 
+from ocs.engine import EngineError
+
 SOLVER_KEYS = {"id", "capabilities", "time_limit_grace"}
 SOURCE_KEYS = {"repo", "ref", "commit", "url", "sha256", "license_files"}
 
@@ -88,6 +90,7 @@ class FakeEngine:
     def __init__(self, local=(), registry=()):
         self.local = {self._name(tag) for tag in local}
         self.registry = {self._name(tag) for tag in registry}
+        self.registry_answers = True
         self.built: list[str] = []
         self.pushed: list[str] = []
         self.contexts: dict[str, list[str]] = {}
@@ -104,6 +107,8 @@ class FakeEngine:
         return self._name(tag) in self.local
 
     def pull(self, tag):
+        if not self.registry_answers:
+            raise EngineError("503 Service Unavailable")
         if self._name(tag) not in self.registry:
             return False
         self.local.add(self._name(tag))

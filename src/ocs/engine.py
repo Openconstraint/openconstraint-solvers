@@ -3,7 +3,6 @@
 import os
 import shutil
 import subprocess
-import sys
 from collections.abc import Mapping
 from pathlib import Path
 
@@ -88,12 +87,13 @@ class Engine:
         return self._try("image", "inspect", tag).returncode == 0
 
     def pull(self, tag: str) -> bool:
+        """Return False if the registry does not have the image, and raise if it cannot tell."""
         done = self._try("pull", tag)
         if done.returncode == 0:
             return True
-        if not any(word in done.stderr.lower() for word in ABSENT):
-            print(f"warning: could not pull {tag}: {done.stderr.strip()}", file=sys.stderr)
-        return False
+        if any(word in done.stderr.lower() for word in ABSENT):
+            return False
+        raise EngineError(f"could not pull {tag}: {done.stderr.strip()}")
 
     def push(self, tag: str) -> None:
         self._run("push", tag)

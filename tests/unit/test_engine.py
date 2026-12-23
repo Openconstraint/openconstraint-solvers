@@ -126,7 +126,7 @@ def test_exists():
     assert not Engine("podman", run=FakeRun(image="exit 1")).exists("demo:1")
 
 
-def test_pull_says_whether_the_registry_has_the_image(capsys):
+def test_pull_says_whether_the_registry_has_the_image():
     assert Engine("docker", run=FakeRun()).pull("demo:1")
     for answer in (
         "manifest unknown",
@@ -134,13 +134,12 @@ def test_pull_says_whether_the_registry_has_the_image(capsys):
         "Requesting bearer token: received unexpected HTTP status: 403 Forbidden",  # Podman, GHCR
     ):
         assert not Engine("docker", run=FakeRun(pull=f"echo '{answer}' >&2; exit 1")).pull("demo:1")
-    assert capsys.readouterr().err == ""
 
 
-def test_unexpected_pull_failure_is_shown_but_does_not_stop_the_build(capsys):
-    run = FakeRun(pull="echo 'no route to host' >&2; exit 1")
-    assert not Engine("docker", run=run).pull("demo:1")
-    assert "no route to host" in capsys.readouterr().err
+def test_unexpected_pull_failure_is_not_mistaken_for_an_absent_image():
+    run = FakeRun(pull="echo '503 Service Unavailable' >&2; exit 1")
+    with pytest.raises(EngineError, match="503"):
+        Engine("docker", run=run).pull("demo:1")
 
 
 def test_failed_push_is_an_error():

@@ -193,6 +193,8 @@ HiGHS has its own group. In its [first run](https://github.com/Openconstraint/op
 
 SCIP has its own group too. In its [first run](https://github.com/Openconstraint/openconstraint-solvers/actions/runs/51370347462) the job took 7.3 min on Docker and 8.5 min on Podman. `package` took 2.9 and 1.8 min, and the whole run 11.6 minutes **[T]**.
 
+Picat has its own group as well, and is the quickest to build. In its [first run](https://github.com/Openconstraint/openconstraint-solvers/actions/runs/51432854382) the job took 1.3 min on Docker and 1.0 min on Podman. `package` took 3.4 and 2.0 min, and the whole run 11.9 minutes **[T]**.
+
 GitHub counts a skipped required check as passed, and skips a job when the job it needs has failed. So `package` always runs, and its first step fails if a build did. We tried it with a [commit that broke Chuffed's recipe](https://github.com/Openconstraint/openconstraint-solvers/actions/runs/51337710501): both `package` checks failed and the pull request was blocked. A cancelled run blocks it too **[T]**.
 
 ### Optimisation

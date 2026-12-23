@@ -174,7 +174,7 @@ Checked on 2026-12-23 in the pinned archives, and in the dependency files that t
 
 - **Not compiled:** FANN **[T]**. The recipe fails if a symbol of it is in the engine.
 - **`fzn_parser.pi`**, in the front end, has a licence of its own: the [Cisco-style MPL 1.1](https://eclipseclp.org/license/) **[V]**. Our `NOTICE` has its text, because the address in the file no longer leads to it.
-- **SB-Prolog:** [`token.c`](https://github.com/picat-lang/Picat/blob/01e79c2a60215ff7a72ca78b43e00b4ef7ce6f3a/emu/token.c) and parts of `loader.c` come from [SB-Prolog 3.1](https://www.cs.cmu.edu/afs/cs/project/ai-repository/ai/lang/prolog/impl/prolog/sbprolog/0.html) **[T]**. Its [licence](https://www.cs.cmu.edu/afs/cs/project/ai-repository/ai/lang/prolog/impl/prolog/sbprolog/copying.txt) allows changed versions only under the same terms **[V]**. Picat's authors publish both files under the MPL-2.0, and we found nothing that says whether they have permission **[O]**. We follow Picat's licence file.
+- **SB-Prolog:** [`token.c`](https://github.com/picat-lang/Picat/blob/01e79c2a60215ff7a72ca78b43e00b4ef7ce6f3a/emu/token.c) and parts of `loader.c` come from [SB-Prolog 3.1](https://www.cs.cmu.edu/afs/cs/project/ai-repository/ai/lang/prolog/impl/prolog/sbprolog/0.html) **[T]**. Its [licence](https://www.cs.cmu.edu/afs/cs/project/ai-repository/ai/lang/prolog/impl/prolog/sbprolog/copying.txt) allows changed versions only under the same terms **[V]**. Picat's authors publish both files under the MPL-2.0. Their guide calls `token.c`, "by Richard O'Keefe", a "public domain module", but it says the same of getline, Espresso and FANN, which have licences, and it does not mention SB-Prolog **[V]**. Whether they have permission is open **[O]**. We follow Picat's licence file.
 
 ## Deferred: JaCoP
 
@@ -241,7 +241,7 @@ On an idle machine all three stopped within 0.1 s of a 3 s time limit. CBC needs
 
 ### Our own builds, Phase 2
 
-Tested on 2026-12-23 in the same way, with MiniZinc 2.11.1, HiGHS 1.16.1, SCIP 10.1.0 and Picat 4.0#1 built from source by `ocs`, under Docker 29.10.2, under Podman 6.2.1 and from the unpacked archive **[T]**. For HiGHS and SCIP the same tests pass on [GitHub's runners](https://github.com/Openconstraint/openconstraint-solvers/actions/runs/51370347462) **[T]**.
+Tested on 2026-12-23 in the same way, with MiniZinc 2.11.1, HiGHS 1.16.1, SCIP 10.1.0 and Picat 4.0#1 built from source by `ocs`, under Docker 29.10.2, under Podman 6.2.1 and from the unpacked archive **[T]**. For HiGHS and SCIP the same tests pass on [GitHub's runners](https://github.com/Openconstraint/openconstraint-solvers/actions/runs/51370347462), and for Picat SAT in a [later run](https://github.com/Openconstraint/openconstraint-solvers/actions/runs/51432854382) **[T]**.
 
 | Solver | Satisfy | Optimum proved | UNSAT proved | `-a` (15 expected) | `-n 2` | Float variables | Set variables |
 |---|---|---|---|---|---|---|---|

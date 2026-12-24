@@ -189,6 +189,7 @@ Picat SAT and Picat CP give wrong answers for `div` and `mod` when the divisor c
 
 - **What happens:** solutions are lost. For `x` from 5 to 7, `x div -3` has three solutions, and both say `UNSATISFIABLE`. For `x` from 0 to 4 they find 3 of 5, and say that there are no others **[T]**.
 - **When:** of 49 combinations of domains, all 18 in which `x` could not be negative but `y` could were wrong. The other 31 were right, also with a negative divisor if `x` could be negative **[T]**.
+- **A wider domain for `x` does not help.** What counts is whether `x` can still be negative after the other constraints have narrowed it. For `x` from -5 to 7, `abs(x) div -3` has 13 solutions and both find 5. With `x >= 4` added, both call `x div -3` `UNSATISFIABLE`, although it has 4. If `x` only stops being negative during the search, the answers were right **[T]**.
 - **Cause:** the engine. Programs for the `picat` command lose the same solutions, with `cp` and with `sat` **[T]**. Its propagator [`b_IDIV_CON_ccc`](https://github.com/picat-lang/Picat/blob/01e79c2a60215ff7a72ca78b43e00b4ef7ce6f3a/emu/clpfd.c#L1566) has the precondition `Y>0` in its comment, but does not check it **[V]**. We have not reported this upstream.
 - **What we do:** nothing yet. `test_negative_division` expects the wrong answer to `division_neg_divisor.mzn`, and will fail when it is fixed. Until then, use another solver for such models.
 

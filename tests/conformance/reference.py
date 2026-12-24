@@ -132,6 +132,12 @@ def unit_factor(fixed_factor: int, high: int) -> Iterator[dict]:
             yield {"factor": fixed_factor, "x": x, "y": y, "a": a, "b": b}
 
 
+def free_days(days: int, free: list[set[int]]) -> Iterator[dict]:
+    for day in range(1, days + 1):
+        if all(day in person for person in free):
+            yield {"day": day}
+
+
 def concert_program(slots: int, acts: int, booked: int, window: int, most: int) -> Iterator[dict]:
     for slot in product(range(acts + 1), repeat=slots):
         program = [act for act in slot if act]

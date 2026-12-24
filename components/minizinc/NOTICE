@@ -1,5 +1,7 @@
-This build of MiniZinc is modified. The change is the file in components/minizinc/patches/ of
+This build of MiniZinc is modified. The changes are the files in components/minizinc/patches/ of
 https://github.com/Openconstraint/openconstraint-solvers, under the same licence as MiniZinc:
+
+intersection-that-never-ends.patch: array_intersect always ends. It could use up all memory.
 
 variable-without-occurrences.patch: the optimiser does not crash when it simplifies a linear
 condition twice.

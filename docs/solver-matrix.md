@@ -148,6 +148,19 @@ MiniZinc 2.11.1 crashes on some models with a linear condition, whichever solver
 
 Remove the patch when a release has a fix.
 
+### MiniZinc and intersections that never end
+
+MiniZinc 2.11.1 can use up all memory while it calculates the intersection of constant sets, whichever solver is chosen. Found on 2026-12-24, and patched in our build since the same day.
+
+- **What went wrong:** `array_intersect([{-1,1},{1},{1,2,3}])` never ends. MiniZinc calculates this itself, before the solver starts, and `--time-limit` does not stop it. One process reached 47 GiB before Linux stopped it **[T]**.
+- **When:** if the first set has a gap, and another set has an interval that starts after the first set's current interval and continues past the last value found. The order of the sets matters: with `{1,2,3}` first, the same intersection is right **[T]**.
+- **Models without `array_intersect`** can have it too. The library that replaces set variables by Booleans, [`nosets.mzn`](https://github.com/MiniZinc/libminizinc/blob/2.11.1/share/minizinc/std/nosets.mzn), uses it to choose a set by a variable index. We found it with such a model, which failed for Chuffed, CBC, HiGHS and SCIP, but not for Gecode **[T]**.
+- **Cause:** the loop in [`b_array_intersect`](https://github.com/MiniZinc/libminizinc/blob/2.11.1/lib/builtins.cpp#L3176) never moves on to the next interval of the first set, so it can go back and add the same interval again **[T]**. Versions 2.6.4 and 2.8.7 have the same loop, and on 2026-12-24 so did `develop` **[V]**. We have not reported this upstream yet.
+- **What we do:** [`intersection-that-never-ends.patch`](../components/minizinc/patches/intersection-that-never-ends.patch) skips the intervals of the first set that end before the next possible value.
+- **Correctness:** the `free_days` model. We also compared a copy of the loop with brute force, on all pairs of sets in 0..7 and all triples in 0..5. Of these 327,680 inputs, 7,620 never ended before, and all are right now **[T]**.
+
+Remove the patch when a release has a fix.
+
 ### CBC time limit
 
 CBC 2.10.13 can call a satisfiable model unsatisfiable when its time limit ends pre-processing. Checked on 2026-12-23.

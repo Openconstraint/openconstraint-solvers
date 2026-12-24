@@ -112,6 +112,8 @@ def test_run_command_is_restricted(name):
         ("--cap-drop", "ALL"),
         ("--security-opt", "no-new-privileges"),
         ("--pull", "never"),
+        ("--memory", "2g"),
+        ("--memory-swap", "2g"),
         ("-v", "/host/models:/models:ro"),
         ("-e", "A=b c"),
         ("--entrypoint", "sh"),

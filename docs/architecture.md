@@ -316,7 +316,7 @@ For [Phase 5](roadmap.md#phase-5-releases), test the same install tree in an ind
 - **User:** a fixed non-root numeric UID, which Kubernetes' `runAsNonRoot` check needs **[A]**.
 - **OCI only:** no `HEALTHCHECK`, since it is a Docker extension that the OCI image format does not carry **[A]**. No Docker-only build features. `Containerfile`s must build with both `docker build` and `podman build`.
 
-The official MiniZinc bundle ran correctly under both Docker 29.10 and Podman 6.2 with a read-only root filesystem, a non-root user, all capabilities dropped, no network, and a temporary `/tmp` **[T]**. That matches a restricted Kubernetes pod, so our tests use the same settings. Without a writable temporary directory it fails in both **[T]**.
+The official MiniZinc bundle ran correctly under both Docker 29.10 and Podman 6.2 with a read-only root filesystem, a non-root user, all capabilities dropped, no network, and a temporary `/tmp` **[T]**. That matches a restricted Kubernetes pod, so our tests use the same settings. They also limit each container to 2 GB of memory without swap, and each process of the unpacked archive to 4 GB of addresses, so that an [endless loop](solver-matrix.md#minizinc-and-intersections-that-never-end) cannot stop the test machine. Without a writable temporary directory it fails in both **[T]**.
 
 **Check which engine answers.** The `docker` command can be connected to Podman through `DOCKER_HOST`, and then a "Docker" test silently tests Podman. This happened during this research; the results above are from a repeat against the real Docker daemon **[T]**. `ocs` therefore asks the server what it is and stops if it does not match `--engine`.
 

@@ -106,3 +106,10 @@ def test_program_that_never_ends_is_stopped(fake, monkeypatch):
     monkeypatch.setattr("ocs.runner.DEADLINE", 0.5)
     result = fake("setsid sleep 30 & wait")
     assert (result.exit_code, result.leftover) == (137, 1)
+
+
+def test_program_that_takes_too_much_memory_is_stopped(fake, monkeypatch):
+    monkeypatch.setattr("ocs.runner.ADDRESS_SPACE_KB", 200_000)
+    # tail keeps the whole line, because it has no end.
+    result = fake("head -c 400000000 /dev/zero | tail -n 1 > /dev/null")
+    assert result.exit_code != 0

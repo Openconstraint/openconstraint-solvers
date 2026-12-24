@@ -14,11 +14,16 @@ from ocs.engine import Engine
 # Seconds until a run that ignores every limit is killed.
 DEADLINE = 90
 
+# Limit for each process of a run outside a container, where Engine.run_command sets no limit.
+# This counts reserved addresses too, so it is larger than the limit for containers.
+ADDRESS_SPACE_KB = 4_000_000
+
 # Runs minizinc and reports its exit code, how many of its processes are left a second after it
 # ended, and when it started and ended. The same script runs in containers and on the host, so
 # leftover processes are counted in the same way everywhere. They are recognised by a variable
 # they inherit, and killed: they would hold the output open, and use up the test machine.
 PROBE = r"""
+[ -n "$OCS_ADDRESS_SPACE_KB" ] && ulimit -v "$OCS_ADDRESS_SPACE_KB"
 start=$(date +%s.%N)
 env OCS_MARK="$OCS_ID" "${OCS_MINIZINC:-minizinc}" "$@" & p=$!
 ( trap 'kill "$s"; exit' TERM; sleep "$OCS_DEADLINE" & s=$!; wait "$s"; kill -KILL "$p" ) \
@@ -153,6 +158,7 @@ class TreeTarget:
         env = {key: value for key, value in os.environ.items() if key not in hidden}
         env |= _probe_environment(term_after)
         env["OCS_MINIZINC"] = str(self.minizinc)
+        env["OCS_ADDRESS_SPACE_KB"] = str(ADDRESS_SPACE_KB)
         files = [str(self.models / name) for name in (model, data) if name]
         with tempfile.TemporaryDirectory(prefix="ocs-home-") as home:
             env["HOME"] = home

@@ -14,6 +14,8 @@ COUNTS = {
     "concert_program/two_acts_in_five_slots.json": 18,
     "delivery_flow/three_units.json": 7,
     "domino_packing/two_on_4x2.json": 11,
+    "free_days/three_people.json": 1,
+    "free_days/two_people.json": 2,
     "fruit_basket/two_kinds.json": 5,
     "guest_numbers/tables.json": 15,  # partitions of four guests
     "island_bridges/no_circle.json": 17,  # 8 edgeless, 6 with one edge, 3 with two

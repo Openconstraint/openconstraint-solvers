@@ -1,0 +1,11 @@
+[
+{"built": [false, false, false], "has_phone": [false, false, true], "total": 0},
+{"built": [false, false, false], "has_phone": [false, true, false], "total": 0},
+{"built": [false, false, false], "has_phone": [true, false, false], "total": 0},
+{"built": [false, false, true], "has_phone": [true, false, true], "total": 1},
+{"built": [false, true, false], "has_phone": [false, true, true], "total": 2},
+{"built": [false, true, true], "has_phone": [true, true, true], "total": 3},
+{"built": [true, false, false], "has_phone": [true, true, false], "total": 3},
+{"built": [true, false, true], "has_phone": [true, true, true], "total": 4},
+{"built": [true, true, false], "has_phone": [true, true, true], "total": 5}
+]

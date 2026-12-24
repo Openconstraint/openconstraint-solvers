@@ -1,0 +1,8 @@
+[
+{"card": [0, 0], "door": [false, true], "matches": true},
+{"card": [0, 0], "door": [true, false], "matches": false},
+{"card": [0, 1], "door": [false, true], "matches": true},
+{"card": [0, 1], "door": [true, false], "matches": false},
+{"card": [1, 1], "door": [false, true], "matches": false},
+{"card": [1, 1], "door": [true, false], "matches": true}
+]

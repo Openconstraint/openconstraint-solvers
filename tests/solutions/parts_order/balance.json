@@ -1,0 +1,6 @@
+[
+{"bill": 0, "contract": false, "exact": true, "over": false, "units": [0, 0, 1]},
+{"bill": 0, "contract": false, "exact": true, "over": false, "units": [1, 0, -1]},
+{"bill": 1, "contract": false, "exact": true, "over": false, "units": [0, -1, 0]},
+{"bill": 1, "contract": false, "exact": true, "over": false, "units": [1, 1, 0]}
+]

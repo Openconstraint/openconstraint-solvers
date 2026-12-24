@@ -1,0 +1,7 @@
+[
+{"number": [0, 0], "right": true, "total_profit": 0, "total_weight": 0},
+{"number": [0, 1], "right": true, "total_profit": 3, "total_weight": 1},
+{"number": [1, 0], "right": true, "total_profit": 1, "total_weight": 2},
+{"number": [1, 1], "right": true, "total_profit": 4, "total_weight": 3},
+{"number": [2, 0], "right": true, "total_profit": 2, "total_weight": 4}
+]

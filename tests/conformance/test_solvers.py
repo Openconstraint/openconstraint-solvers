@@ -9,6 +9,7 @@ import subprocess
 import checkers
 import pytest
 import reference
+from known_failures import mark_known_failure
 
 from ocs.assemble import NAME
 
@@ -54,14 +55,41 @@ def test_optimisation(solve):
 
 
 @pytest.mark.parametrize("instance", reference.INSTANCES)
-def test_solution_set(component, solve, instance):
+def test_solution_set(component, solve, instance, request):
     complete = declares(component, "all_solutions")
     args = ("-a",) if complete else ()
     model = instance.partition("/")[0] + "/model.mzn"
     result = solve(model, "--time-limit", "10000", *args, data=instance)
-    assert (result.exit_code, result.errors) == (0, [])
+    if model in {"tariff/model.mzn", "bulk_order/model.mzn"} and not declares(
+        component, "float_vars"
+    ):
+        assert result.solutions == []
+        assert result.status in ("ERROR", "UNKNOWN")
+        return
+
+    # These forms are unsupported in the pinned libraries. Require a clear diagnostic.
+    if instance == "last_shift/pattern.json":
+        diagnostic = "without built-in Gecode, cannot parse regular expression"
+    elif instance == "signal_order/longer.json" and component.name in {"cbc", "highs", "scip"}:
+        diagnostic = "arrays of different lengths"
+    elif component.name == "gecode" and instance in {
+        "crane_work/reified.json",
+        "optional_cranes/reified.json",
+    }:
+        diagnostic = "gecode_cumulatives_flex"
+    else:
+        diagnostic = None
+    if diagnostic:
+        assert result.exit_code == 1 and not result.solutions and result.status is None
+        assert len(result.errors) == 1 and diagnostic in result.errors[0]
+        return
+
+    assert result.errors == []
     expected = reference.stored(instance)
-    assert checkers.solution_set_problems(result, expected, complete) == []
+    problems = checkers.solution_set_problems(result, expected, complete)
+    mark_known_failure(request, component.name, instance, result, problems)
+    assert result.exit_code == 0
+    assert problems == []
 
 
 @pytest.mark.parametrize(
@@ -84,6 +112,15 @@ def test_classic_minimisation(solve, model, cost, optimum):
         assert type(solution["_objective"]) is int
         assert value == solution["_objective"], solution
     assert result.solutions[-1]["_objective"] == optimum
+
+
+@pytest.mark.parametrize("sign", [1, -1])
+def test_negative_optimum(solve, sign):
+    """Picat SAT lost solutions once the search for the optimum had fixed the sign of a variable."""
+    result = solve("negative_optimum/model.mzn", "--output-objective", "-D", f"sign = {sign};")
+    assert result.solutions
+    assert (result.solutions[-1]["x"], result.solutions[-1]["_objective"]) == (sign, 4)
+    assert (result.status, result.exit_code) == ("OPTIMAL_SOLUTION", 0)
 
 
 def test_infeasible(solve):

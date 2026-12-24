@@ -1,0 +1,22 @@
+[
+{"covers": true, "length_of": [0, 0], "only_one": true, "phase_length": 0, "phase_start": 0, "start": [0, null]},
+{"covers": true, "length_of": [0, 0], "only_one": true, "phase_length": 0, "phase_start": 0, "start": [null, 0]},
+{"covers": true, "length_of": [0, 0], "only_one": true, "phase_length": 0, "phase_start": 1, "start": [1, null]},
+{"covers": true, "length_of": [0, 0], "only_one": true, "phase_length": 0, "phase_start": 1, "start": [null, 1]},
+{"covers": true, "length_of": [0, 0], "only_one": true, "phase_length": 0, "phase_start": null, "start": [null, null]},
+{"covers": true, "length_of": [0, 1], "only_one": true, "phase_length": 0, "phase_start": 0, "start": [0, null]},
+{"covers": true, "length_of": [0, 1], "only_one": true, "phase_length": 0, "phase_start": 1, "start": [1, null]},
+{"covers": true, "length_of": [0, 1], "only_one": true, "phase_length": 0, "phase_start": null, "start": [null, null]},
+{"covers": true, "length_of": [0, 1], "only_one": true, "phase_length": 1, "phase_start": 0, "start": [null, 0]},
+{"covers": true, "length_of": [0, 1], "only_one": true, "phase_length": 1, "phase_start": 1, "start": [null, 1]},
+{"covers": true, "length_of": [1, 0], "only_one": true, "phase_length": 0, "phase_start": 0, "start": [null, 0]},
+{"covers": true, "length_of": [1, 0], "only_one": true, "phase_length": 0, "phase_start": 1, "start": [null, 1]},
+{"covers": true, "length_of": [1, 0], "only_one": true, "phase_length": 0, "phase_start": null, "start": [null, null]},
+{"covers": true, "length_of": [1, 0], "only_one": true, "phase_length": 1, "phase_start": 0, "start": [0, null]},
+{"covers": true, "length_of": [1, 0], "only_one": true, "phase_length": 1, "phase_start": 1, "start": [1, null]},
+{"covers": true, "length_of": [1, 1], "only_one": true, "phase_length": 0, "phase_start": null, "start": [null, null]},
+{"covers": true, "length_of": [1, 1], "only_one": true, "phase_length": 1, "phase_start": 0, "start": [0, null]},
+{"covers": true, "length_of": [1, 1], "only_one": true, "phase_length": 1, "phase_start": 0, "start": [null, 0]},
+{"covers": true, "length_of": [1, 1], "only_one": true, "phase_length": 1, "phase_start": 1, "start": [1, null]},
+{"covers": true, "length_of": [1, 1], "only_one": true, "phase_length": 1, "phase_start": 1, "start": [null, 1]}
+]

@@ -1,0 +1,11 @@
+[
+{"in_pairs": false, "seat": [0, 0]},
+{"in_pairs": false, "seat": [0, 1]},
+{"in_pairs": false, "seat": [0, 2]},
+{"in_pairs": false, "seat": [1, 0]},
+{"in_pairs": false, "seat": [1, 1]},
+{"in_pairs": false, "seat": [2, 0]},
+{"in_pairs": false, "seat": [2, 2]},
+{"in_pairs": true, "seat": [1, 2]},
+{"in_pairs": true, "seat": [2, 1]}
+]

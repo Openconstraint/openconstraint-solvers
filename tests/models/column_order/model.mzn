@@ -1,0 +1,26 @@
+% Compare the neighbouring columns of a grid like words.
+include "lex_chain_greater.mzn";
+include "lex_chain_greatereq.mzn";
+include "lex_chain_less.mzn";
+include "lex_chain_lesseq.mzn";
+int: rows;
+int: columns;
+int: low;
+int: high;
+array[1..rows, 1..columns] of var low..high: grid;
+array[1..rows, 1..columns] of var bool: positive;
+var bool: upward;
+var bool: not_down;
+var bool: downward;
+var bool: not_up;
+array[1..4] of var bool: positive_order;
+constraint forall(r in 1..rows, c in 1..columns)(positive[r, c] <-> grid[r, c] > 0);
+constraint upward <-> lex_chain_less(grid);
+constraint not_down <-> lex_chain_lesseq(grid);
+constraint downward <-> lex_chain_greater(grid);
+constraint not_up <-> lex_chain_greatereq(grid);
+constraint positive_order[1] <-> lex_chain_less(positive);
+constraint positive_order[2] <-> lex_chain_lesseq(positive);
+constraint positive_order[3] <-> lex_chain_greater(positive);
+constraint positive_order[4] <-> lex_chain_greatereq(positive);
+solve satisfy;

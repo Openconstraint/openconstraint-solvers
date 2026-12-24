@@ -1,0 +1,10 @@
+[
+{"blank": 0, "distinct": 1, "free": 0, "frequency": [3, 0], "ordered": [1, 1, 1], "ticket": [1, 1, 1], "twos": 0, "unique_issued": false, "unique_paid": false},
+{"blank": 0, "distinct": 1, "free": 3, "frequency": [0, 3], "ordered": [2, 2, 2], "ticket": [2, 2, 2], "twos": 3, "unique_issued": false, "unique_paid": true},
+{"blank": 0, "distinct": 2, "free": 1, "frequency": [2, 1], "ordered": [1, 1, 2], "ticket": [1, 1, 2], "twos": 1, "unique_issued": false, "unique_paid": false},
+{"blank": 0, "distinct": 2, "free": 1, "frequency": [2, 1], "ordered": [1, 1, 2], "ticket": [1, 2, 1], "twos": 1, "unique_issued": false, "unique_paid": false},
+{"blank": 0, "distinct": 2, "free": 1, "frequency": [2, 1], "ordered": [1, 1, 2], "ticket": [2, 1, 1], "twos": 1, "unique_issued": false, "unique_paid": false},
+{"blank": 0, "distinct": 2, "free": 2, "frequency": [1, 2], "ordered": [1, 2, 2], "ticket": [1, 2, 2], "twos": 2, "unique_issued": false, "unique_paid": true},
+{"blank": 0, "distinct": 2, "free": 2, "frequency": [1, 2], "ordered": [1, 2, 2], "ticket": [2, 1, 2], "twos": 2, "unique_issued": false, "unique_paid": true},
+{"blank": 0, "distinct": 2, "free": 2, "frequency": [1, 2], "ordered": [1, 2, 2], "ticket": [2, 2, 1], "twos": 2, "unique_issued": false, "unique_paid": true}
+]

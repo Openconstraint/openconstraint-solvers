@@ -1,0 +1,18 @@
+[
+{"agree": true, "readers": [{"set": [1, 2]}, {"set": [1, 2]}], "reads": [{"set": [1, 2]}, {"set": [1, 2]}]},
+{"agree": true, "readers": [{"set": [1, 2]}, {"set": [1]}], "reads": [{"set": [1, 2]}, {"set": [1]}]},
+{"agree": true, "readers": [{"set": [1, 2]}, {"set": [2]}], "reads": [{"set": [1]}, {"set": [1, 2]}]},
+{"agree": true, "readers": [{"set": [1, 2]}, {"set": []}], "reads": [{"set": [1]}, {"set": [1]}]},
+{"agree": true, "readers": [{"set": [1]}, {"set": [1, 2]}], "reads": [{"set": [1, 2]}, {"set": [2]}]},
+{"agree": true, "readers": [{"set": [1]}, {"set": [1]}], "reads": [{"set": [1, 2]}, {"set": []}]},
+{"agree": true, "readers": [{"set": [1]}, {"set": [2]}], "reads": [{"set": [1]}, {"set": [2]}]},
+{"agree": true, "readers": [{"set": [1]}, {"set": []}], "reads": [{"set": [1]}, {"set": []}]},
+{"agree": true, "readers": [{"set": [2]}, {"set": [1, 2]}], "reads": [{"set": [2]}, {"set": [1, 2]}]},
+{"agree": true, "readers": [{"set": [2]}, {"set": [1]}], "reads": [{"set": [2]}, {"set": [1]}]},
+{"agree": true, "readers": [{"set": [2]}, {"set": [2]}], "reads": [{"set": []}, {"set": [1, 2]}]},
+{"agree": true, "readers": [{"set": [2]}, {"set": []}], "reads": [{"set": []}, {"set": [1]}]},
+{"agree": true, "readers": [{"set": []}, {"set": [1, 2]}], "reads": [{"set": [2]}, {"set": [2]}]},
+{"agree": true, "readers": [{"set": []}, {"set": [1]}], "reads": [{"set": [2]}, {"set": []}]},
+{"agree": true, "readers": [{"set": []}, {"set": [2]}], "reads": [{"set": []}, {"set": [2]}]},
+{"agree": true, "readers": [{"set": []}, {"set": []}], "reads": [{"set": []}, {"set": []}]}
+]

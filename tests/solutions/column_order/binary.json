@@ -1,0 +1,12 @@
+[
+{"downward": false, "grid": [[0, 0], [0, 0]], "not_down": true, "not_up": true, "positive": [[false, false], [false, false]], "positive_order": [false, true, false, true], "upward": false},
+{"downward": false, "grid": [[0, 0], [1, 1]], "not_down": true, "not_up": true, "positive": [[false, false], [true, true]], "positive_order": [false, true, false, true], "upward": false},
+{"downward": false, "grid": [[1, 1], [0, 0]], "not_down": true, "not_up": true, "positive": [[true, true], [false, false]], "positive_order": [false, true, false, true], "upward": false},
+{"downward": false, "grid": [[1, 1], [1, 1]], "not_down": true, "not_up": true, "positive": [[true, true], [true, true]], "positive_order": [false, true, false, true], "upward": false},
+{"downward": true, "grid": [[0, 0], [1, 0]], "not_down": false, "not_up": true, "positive": [[false, false], [true, false]], "positive_order": [false, false, true, true], "upward": false},
+{"downward": true, "grid": [[1, 0], [0, 0]], "not_down": false, "not_up": true, "positive": [[true, false], [false, false]], "positive_order": [false, false, true, true], "upward": false},
+{"downward": true, "grid": [[1, 0], [0, 1]], "not_down": false, "not_up": true, "positive": [[true, false], [false, true]], "positive_order": [false, false, true, true], "upward": false},
+{"downward": true, "grid": [[1, 0], [1, 0]], "not_down": false, "not_up": true, "positive": [[true, false], [true, false]], "positive_order": [false, false, true, true], "upward": false},
+{"downward": true, "grid": [[1, 0], [1, 1]], "not_down": false, "not_up": true, "positive": [[true, false], [true, true]], "positive_order": [false, false, true, true], "upward": false},
+{"downward": true, "grid": [[1, 1], [1, 0]], "not_down": false, "not_up": true, "positive": [[true, true], [true, false]], "positive_order": [false, false, true, true], "upward": false}
+]

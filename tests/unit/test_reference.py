@@ -5,30 +5,48 @@ import reference
 
 # Numbers that we know from elsewhere, or confirmed separately when the models were added.
 COUNTS = {
+    "access_cards/doors.json": 6,  # two doors and three distinct pairs, despite overlapping rows
     "all_interval_series/six.json": 24,
     "balanced_grid/3x3.json": 8,
+    "bulk_order/alternatives.json": 3,
+    "club_quorum/majority.json": 4,
+    "code_pair/rejected.json": 1,
     "concert_program/two_acts_in_five_slots.json": 18,
     "delivery_flow/three_units.json": 7,
     "domino_packing/two_on_4x2.json": 11,
     "fruit_basket/two_kinds.json": 5,
+    "guest_numbers/tables.json": 15,  # partitions of four guests
+    "island_bridges/no_circle.json": 17,  # 8 edgeless, 6 with one edge, 3 with two
     "knight_moves/two_on_3x3.json": 16,
+    "logic_gates/enabled.json": 1,
     "machine_assignment/five_jobs.json": 5,
     "magic_square/order_3.json": 8,
+    "memberships/two.json": 16,
     "nonogram/diamond.json": 1,
     "nurse_rostering/five_days.json": 20,
+    "optional_switch/permission.json": 5,
+    "optional_trip/two_towns.json": 2,
     "parcel_loads/four_in_three_bins.json": 14,
+    "phone_lines/spanning.json": 3,
     "prize_tour/four_nodes.json": 13,
     "race_order/four_runners.json": 9,
     "repair_schedule/short_or_long.json": 16,
+    "round_trip/circuit.json": 6,  # fix one town, permute the other three
     "score_ranking/around_zero.json": 19,
     "send_more_money/base_10.json": 1,
     "shift_pattern/three_of_six_days.json": 14,
+    "signed_product/negative.json": 4,
     "stable_marriage/ten_matchings.json": 10,
     "stable_marriage/three_couples.json": 1,
     "sudoku/diagonal_clues.json": 2,
     "sudoku/first_row.json": 12,
+    "switches/truth_table.json": 13,  # eight disabled, five enabled
+    "tariff/gap.json": 4,
     "team_partition/five_in_three.json": 25,  # Stirling numbers of the second kind
     "team_partition/four_in_two.json": 7,
+    "ticket_numbers/closed.json": 8,
+    "van_loads/zero_based.json": 4,
+    "word_order/prefix.json": 1,
 }
 
 
@@ -53,3 +71,9 @@ def test_every_stored_file_has_an_instance():
 def test_equal_sets_have_one_text_but_true_is_not_1():
     assert reference.canonical({"b": {3, 1}, "a": 1}) == '{"a": 1, "b": {"set": [1, 3]}}'
     assert reference.canonical({"a": True}) != reference.canonical({"a": 1})
+
+
+def test_float_noise_on_quarter_units():
+    expected = reference.canonical({"loose": 1.75})
+    assert reference.canonical({"loose": 1.7500000000000002}) == expected
+    assert reference.canonical({"loose": 1.76}) != expected

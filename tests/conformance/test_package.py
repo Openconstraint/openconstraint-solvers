@@ -76,6 +76,19 @@ def test_every_component_has_licence_files(project, tree):
             assert (directory / "NOTICE").read_bytes() == notice.read_bytes()
 
 
+def test_every_global_library_has_an_instance(tree):
+    """Flag new entries in globals.mzn when upgrading MiniZinc."""
+    include = re.compile(r'^\s*include\s+"([^"]+)"', re.MULTILINE)
+    globals_file = tree / "share/minizinc/std/globals.mzn"
+    libraries = set(include.findall(globals_file.read_text()))
+    assert libraries
+    covered = set()
+    for model in MODELS.glob("*/model.mzn"):
+        if any(model.parent.glob("*.json")):
+            covered.update(include.findall(model.read_text()))
+    assert libraries - covered == set()
+
+
 def test_no_python_in_tree(tree):
     names = [path.name for path in tree.rglob("*")]
     assert "minizinc" in names

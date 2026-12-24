@@ -1,0 +1,10 @@
+[
+{"built": [false, false, false], "has_power": [false, false, true], "station": 3, "total": 0},
+{"built": [false, false, false], "has_power": [false, true, false], "station": 2, "total": 0},
+{"built": [false, false, false], "has_power": [true, false, false], "station": 1, "total": 0},
+{"built": [false, false, true], "has_power": [true, false, true], "station": 1, "total": 1},
+{"built": [false, true, false], "has_power": [false, true, true], "station": 2, "total": 2},
+{"built": [true, false, false], "has_power": [true, true, false], "station": 1, "total": 3},
+{"built": [true, false, true], "has_power": [true, true, true], "station": 1, "total": 4},
+{"built": [true, true, false], "has_power": [true, true, true], "station": 1, "total": 5}
+]

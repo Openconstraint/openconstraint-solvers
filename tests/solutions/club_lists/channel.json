@@ -1,0 +1,18 @@
+[
+{"all_members": true, "all_their_clubs": false, "club": [1, 1], "clubs": {"set": [1, 2]}, "people": {"set": [1, 2]}},
+{"all_members": true, "all_their_clubs": false, "club": [1, 1], "clubs": {"set": [2]}, "people": {"set": []}},
+{"all_members": true, "all_their_clubs": false, "club": [2, 2], "clubs": {"set": [1, 2]}, "people": {"set": [1, 2]}},
+{"all_members": true, "all_their_clubs": false, "club": [2, 2], "clubs": {"set": [1]}, "people": {"set": []}},
+{"all_members": true, "all_their_clubs": true, "club": [1, 1], "clubs": {"set": [1]}, "people": {"set": [1, 2]}},
+{"all_members": true, "all_their_clubs": true, "club": [1, 1], "clubs": {"set": []}, "people": {"set": []}},
+{"all_members": true, "all_their_clubs": true, "club": [1, 2], "clubs": {"set": [1, 2]}, "people": {"set": [1, 2]}},
+{"all_members": true, "all_their_clubs": true, "club": [1, 2], "clubs": {"set": [1]}, "people": {"set": [1]}},
+{"all_members": true, "all_their_clubs": true, "club": [1, 2], "clubs": {"set": [2]}, "people": {"set": [2]}},
+{"all_members": true, "all_their_clubs": true, "club": [1, 2], "clubs": {"set": []}, "people": {"set": []}},
+{"all_members": true, "all_their_clubs": true, "club": [2, 1], "clubs": {"set": [1, 2]}, "people": {"set": [1, 2]}},
+{"all_members": true, "all_their_clubs": true, "club": [2, 1], "clubs": {"set": [1]}, "people": {"set": [2]}},
+{"all_members": true, "all_their_clubs": true, "club": [2, 1], "clubs": {"set": [2]}, "people": {"set": [1]}},
+{"all_members": true, "all_their_clubs": true, "club": [2, 1], "clubs": {"set": []}, "people": {"set": []}},
+{"all_members": true, "all_their_clubs": true, "club": [2, 2], "clubs": {"set": [2]}, "people": {"set": [1, 2]}},
+{"all_members": true, "all_their_clubs": true, "club": [2, 2], "clubs": {"set": []}, "people": {"set": []}}
+]

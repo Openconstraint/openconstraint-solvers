@@ -1,0 +1,11 @@
+[
+{"crane": [1, 1], "duration": [1, 1], "limit": [1], "safe": false, "start": [1, 2]},
+{"crane": [1, 1], "duration": [1, 1], "limit": [1], "safe": false, "start": [1, null]},
+{"crane": [1, 1], "duration": [1, 1], "limit": [1], "safe": false, "start": [2, 1]},
+{"crane": [1, 1], "duration": [1, 1], "limit": [1], "safe": false, "start": [2, null]},
+{"crane": [1, 1], "duration": [1, 1], "limit": [1], "safe": true, "start": [1, 1]},
+{"crane": [1, 1], "duration": [1, 1], "limit": [1], "safe": true, "start": [2, 2]},
+{"crane": [1, 1], "duration": [1, 1], "limit": [1], "safe": true, "start": [null, 1]},
+{"crane": [1, 1], "duration": [1, 1], "limit": [1], "safe": true, "start": [null, 2]},
+{"crane": [1, 1], "duration": [1, 1], "limit": [1], "safe": true, "start": [null, null]}
+]

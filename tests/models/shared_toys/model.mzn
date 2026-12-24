@@ -1,0 +1,23 @@
+% Children choose toys. Say how their choices relate to each other.
+include "all_different.mzn";
+include "all_disjoint.mzn";
+include "all_equal.mzn";
+include "at_most1.mzn";
+include "disjoint.mzn";
+include "partition_set.mzn";
+int: children;
+int: toys;
+array[1..children] of var set of 1..toys: choice;
+var bool: no_toy_twice;
+var bool: first_two_differ;
+var bool: each_toy_once;
+var bool: one_in_common;
+var bool: all_unlike;
+var bool: all_alike;
+constraint no_toy_twice <-> all_disjoint(choice);
+constraint first_two_differ <-> disjoint(choice[1], choice[2]);
+constraint each_toy_once <-> partition_set(choice, 1..toys);
+constraint one_in_common <-> at_most1(choice);
+constraint all_unlike <-> all_different(choice);
+constraint all_alike <-> all_equal(choice);
+solve satisfy;

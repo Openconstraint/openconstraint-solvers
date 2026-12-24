@@ -1,0 +1,4 @@
+[
+{"built": [true, false, true], "has_power": [true, true, true], "station": 1, "total": 4},
+{"built": [true, true, false], "has_power": [true, true, true], "station": 1, "total": 5}
+]

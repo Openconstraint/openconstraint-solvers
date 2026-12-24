@@ -1,0 +1,5 @@
+[
+{"built": [false, true, true], "has_phone": [true, true, true], "total": 3},
+{"built": [true, false, true], "has_phone": [true, true, true], "total": 4},
+{"built": [true, true, false], "has_phone": [true, true, true], "total": 5}
+]

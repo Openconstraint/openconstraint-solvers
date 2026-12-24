@@ -1,0 +1,18 @@
+[
+{"both": {"set": [1, 2]}, "contained": true, "either": {"set": [1, 2]}, "exclusive": {"set": []}, "group": [{"set": [1, 2]}, {"set": [1, 2]}], "left": {"set": []}},
+{"both": {"set": [1]}, "contained": false, "either": {"set": [1, 2]}, "exclusive": {"set": [2]}, "group": [{"set": [1, 2]}, {"set": [1]}], "left": {"set": [2]}},
+{"both": {"set": [1]}, "contained": true, "either": {"set": [1, 2]}, "exclusive": {"set": [2]}, "group": [{"set": [1]}, {"set": [1, 2]}], "left": {"set": []}},
+{"both": {"set": [1]}, "contained": true, "either": {"set": [1]}, "exclusive": {"set": []}, "group": [{"set": [1]}, {"set": [1]}], "left": {"set": []}},
+{"both": {"set": [2]}, "contained": false, "either": {"set": [1, 2]}, "exclusive": {"set": [1]}, "group": [{"set": [1, 2]}, {"set": [2]}], "left": {"set": [1]}},
+{"both": {"set": [2]}, "contained": true, "either": {"set": [1, 2]}, "exclusive": {"set": [1]}, "group": [{"set": [2]}, {"set": [1, 2]}], "left": {"set": []}},
+{"both": {"set": [2]}, "contained": true, "either": {"set": [2]}, "exclusive": {"set": []}, "group": [{"set": [2]}, {"set": [2]}], "left": {"set": []}},
+{"both": {"set": []}, "contained": false, "either": {"set": [1, 2]}, "exclusive": {"set": [1, 2]}, "group": [{"set": [1, 2]}, {"set": []}], "left": {"set": [1, 2]}},
+{"both": {"set": []}, "contained": false, "either": {"set": [1, 2]}, "exclusive": {"set": [1, 2]}, "group": [{"set": [1]}, {"set": [2]}], "left": {"set": [1]}},
+{"both": {"set": []}, "contained": false, "either": {"set": [1, 2]}, "exclusive": {"set": [1, 2]}, "group": [{"set": [2]}, {"set": [1]}], "left": {"set": [2]}},
+{"both": {"set": []}, "contained": false, "either": {"set": [1]}, "exclusive": {"set": [1]}, "group": [{"set": [1]}, {"set": []}], "left": {"set": [1]}},
+{"both": {"set": []}, "contained": false, "either": {"set": [2]}, "exclusive": {"set": [2]}, "group": [{"set": [2]}, {"set": []}], "left": {"set": [2]}},
+{"both": {"set": []}, "contained": true, "either": {"set": [1, 2]}, "exclusive": {"set": [1, 2]}, "group": [{"set": []}, {"set": [1, 2]}], "left": {"set": []}},
+{"both": {"set": []}, "contained": true, "either": {"set": [1]}, "exclusive": {"set": [1]}, "group": [{"set": []}, {"set": [1]}], "left": {"set": []}},
+{"both": {"set": []}, "contained": true, "either": {"set": [2]}, "exclusive": {"set": [2]}, "group": [{"set": []}, {"set": [2]}], "left": {"set": []}},
+{"both": {"set": []}, "contained": true, "either": {"set": []}, "exclusive": {"set": []}, "group": [{"set": []}, {"set": []}], "left": {"set": []}}
+]

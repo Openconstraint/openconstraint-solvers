@@ -1,0 +1,11 @@
+[
+{"length_of": [2, 0], "possible": true, "start": [0, 0], "strict": true},
+{"length_of": [2, 0], "possible": true, "start": [0, 1], "strict": false},
+{"length_of": [2, 0], "possible": true, "start": [0, null], "strict": true},
+{"length_of": [2, 0], "possible": true, "start": [1, 0], "strict": true},
+{"length_of": [2, 0], "possible": true, "start": [1, 1], "strict": true},
+{"length_of": [2, 0], "possible": true, "start": [1, null], "strict": true},
+{"length_of": [2, 0], "possible": true, "start": [null, 0], "strict": true},
+{"length_of": [2, 0], "possible": true, "start": [null, 1], "strict": true},
+{"length_of": [2, 0], "possible": true, "start": [null, null], "strict": true}
+]

@@ -1,0 +1,8 @@
+[
+{"after": false, "before": true, "first": [false, false], "not_after": true, "not_before": false, "second": [false, true]},
+{"after": false, "before": true, "first": [false, false], "not_after": true, "not_before": false, "second": [true, false]},
+{"after": false, "before": true, "first": [false, false], "not_after": true, "not_before": false, "second": [true, true]},
+{"after": false, "before": true, "first": [false, true], "not_after": true, "not_before": false, "second": [true, false]},
+{"after": false, "before": true, "first": [false, true], "not_after": true, "not_before": false, "second": [true, true]},
+{"after": false, "before": true, "first": [true, false], "not_after": true, "not_before": false, "second": [true, true]}
+]

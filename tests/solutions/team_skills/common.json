@@ -1,0 +1,18 @@
+[
+{"all_known": false, "everybody": {"set": [1]}, "numbers": {"set": [1]}, "skill": [{"set": [1]}, {"set": [1]}], "somebody": {"set": [1]}},
+{"all_known": false, "everybody": {"set": [2]}, "numbers": {"set": [1]}, "skill": [{"set": [2]}, {"set": [2]}], "somebody": {"set": [2]}},
+{"all_known": false, "everybody": {"set": []}, "numbers": {"set": [0, 1]}, "skill": [{"set": [1]}, {"set": []}], "somebody": {"set": [1]}},
+{"all_known": false, "everybody": {"set": []}, "numbers": {"set": [0, 1]}, "skill": [{"set": [2]}, {"set": []}], "somebody": {"set": [2]}},
+{"all_known": false, "everybody": {"set": []}, "numbers": {"set": [0, 1]}, "skill": [{"set": []}, {"set": [1]}], "somebody": {"set": [1]}},
+{"all_known": false, "everybody": {"set": []}, "numbers": {"set": [0, 1]}, "skill": [{"set": []}, {"set": [2]}], "somebody": {"set": [2]}},
+{"all_known": false, "everybody": {"set": []}, "numbers": {"set": [0]}, "skill": [{"set": []}, {"set": []}], "somebody": {"set": []}},
+{"all_known": true, "everybody": {"set": [1, 2]}, "numbers": {"set": [2]}, "skill": [{"set": [1, 2]}, {"set": [1, 2]}], "somebody": {"set": [1, 2]}},
+{"all_known": true, "everybody": {"set": [1]}, "numbers": {"set": [1, 2]}, "skill": [{"set": [1, 2]}, {"set": [1]}], "somebody": {"set": [1, 2]}},
+{"all_known": true, "everybody": {"set": [1]}, "numbers": {"set": [1, 2]}, "skill": [{"set": [1]}, {"set": [1, 2]}], "somebody": {"set": [1, 2]}},
+{"all_known": true, "everybody": {"set": [2]}, "numbers": {"set": [1, 2]}, "skill": [{"set": [1, 2]}, {"set": [2]}], "somebody": {"set": [1, 2]}},
+{"all_known": true, "everybody": {"set": [2]}, "numbers": {"set": [1, 2]}, "skill": [{"set": [2]}, {"set": [1, 2]}], "somebody": {"set": [1, 2]}},
+{"all_known": true, "everybody": {"set": []}, "numbers": {"set": [0, 2]}, "skill": [{"set": [1, 2]}, {"set": []}], "somebody": {"set": [1, 2]}},
+{"all_known": true, "everybody": {"set": []}, "numbers": {"set": [0, 2]}, "skill": [{"set": []}, {"set": [1, 2]}], "somebody": {"set": [1, 2]}},
+{"all_known": true, "everybody": {"set": []}, "numbers": {"set": [1]}, "skill": [{"set": [1]}, {"set": [2]}], "somebody": {"set": [1, 2]}},
+{"all_known": true, "everybody": {"set": []}, "numbers": {"set": [1]}, "skill": [{"set": [2]}, {"set": [1]}], "somebody": {"set": [1, 2]}}
+]

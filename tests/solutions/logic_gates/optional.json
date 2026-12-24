@@ -1,0 +1,12 @@
+[
+{"bit": [false, false, false], "carry": false, "enable": false, "parity": false, "selected": false},
+{"bit": [false, false, true], "carry": false, "enable": false, "parity": true, "selected": true},
+{"bit": [false, true, false], "carry": false, "enable": false, "parity": true, "selected": false},
+{"bit": [false, true, false], "carry": false, "enable": true, "parity": true, "selected": false},
+{"bit": [false, true, true], "carry": true, "enable": false, "parity": false, "selected": true},
+{"bit": [true, false, false], "carry": false, "enable": false, "parity": true, "selected": false},
+{"bit": [true, false, false], "carry": false, "enable": true, "parity": true, "selected": false},
+{"bit": [true, false, true], "carry": true, "enable": false, "parity": false, "selected": false},
+{"bit": [true, true, false], "carry": true, "enable": false, "parity": false, "selected": true},
+{"bit": [true, true, true], "carry": true, "enable": false, "parity": true, "selected": true}
+]

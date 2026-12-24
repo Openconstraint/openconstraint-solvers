@@ -1,0 +1,7 @@
+[
+{"table_number": [1, 0]},
+{"table_number": [1, 1]},
+{"table_number": [1, null]},
+{"table_number": [null, 1]},
+{"table_number": [null, null]}
+]

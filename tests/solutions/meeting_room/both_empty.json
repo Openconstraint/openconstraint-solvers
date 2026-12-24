@@ -1,0 +1,6 @@
+[
+{"length_of": [0, 0], "possible": true, "start": [0, 0], "strict": true},
+{"length_of": [0, 0], "possible": true, "start": [0, 1], "strict": true},
+{"length_of": [0, 0], "possible": true, "start": [1, 0], "strict": true},
+{"length_of": [0, 0], "possible": true, "start": [1, 1], "strict": true}
+]

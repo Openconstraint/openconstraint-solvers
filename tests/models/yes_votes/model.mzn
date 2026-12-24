@@ -1,0 +1,23 @@
+% Count the votes for yes or no. Some voters may stay away.
+include "count_eq.mzn";
+include "count_geq.mzn";
+include "count_gt.mzn";
+include "count_leq.mzn";
+include "count_lt.mzn";
+include "count_neq.mzn";
+int: voters;
+int: guests;
+array[1..voters] of var bool: vote;
+array[1..guests] of var opt bool: guest_vote;
+var bool: answer;
+var 0..voters: number;
+var 0..guests: guest_number;
+array[1..5] of var bool: compared;
+constraint count_eq(vote, answer, number);
+constraint count_eq(guest_vote, answer, guest_number);
+constraint compared[1] <-> count_neq(vote, answer, guest_number);
+constraint compared[2] <-> count_lt(vote, answer, guest_number);
+constraint compared[3] <-> count_leq(vote, answer, guest_number);
+constraint compared[4] <-> count_gt(vote, answer, guest_number);
+constraint compared[5] <-> count_geq(vote, answer, guest_number);
+solve satisfy;

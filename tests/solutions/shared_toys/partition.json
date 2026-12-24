@@ -1,0 +1,8 @@
+[
+{"all_alike": false, "all_unlike": true, "choice": [{"set": [1]}, {"set": [2]}, {"set": []}], "each_toy_once": true, "first_two_differ": true, "no_toy_twice": true, "one_in_common": true},
+{"all_alike": false, "all_unlike": true, "choice": [{"set": [1]}, {"set": []}, {"set": [2]}], "each_toy_once": true, "first_two_differ": true, "no_toy_twice": true, "one_in_common": true},
+{"all_alike": false, "all_unlike": true, "choice": [{"set": [2]}, {"set": [1]}, {"set": []}], "each_toy_once": true, "first_two_differ": true, "no_toy_twice": true, "one_in_common": true},
+{"all_alike": false, "all_unlike": true, "choice": [{"set": [2]}, {"set": []}, {"set": [1]}], "each_toy_once": true, "first_two_differ": true, "no_toy_twice": true, "one_in_common": true},
+{"all_alike": false, "all_unlike": true, "choice": [{"set": []}, {"set": [1]}, {"set": [2]}], "each_toy_once": true, "first_two_differ": true, "no_toy_twice": true, "one_in_common": true},
+{"all_alike": false, "all_unlike": true, "choice": [{"set": []}, {"set": [2]}, {"set": [1]}], "each_toy_once": true, "first_two_differ": true, "no_toy_twice": true, "one_in_common": true}
+]

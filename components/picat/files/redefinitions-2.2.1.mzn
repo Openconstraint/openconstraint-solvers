@@ -14,8 +14,8 @@ predicate picat_sliding_sum(int: low, int: up, int: seq, array[int] of var int: 
     );
 
 % fzn_picat counts from 1, also if the indexes of the array start at another number. On a tie the
-% first element wins. Do not write x[i] = best: for an element such as 2 * a, the engine loses
-% solutions of that condition. As best is the maximum, >= means the same.
+% first element wins. As best is the maximum, x[i] >= best means x[i] = best, but it is right even
+% without our fix for equations in a condition, double-in-condition.sed.
 predicate picat_argmax(array[int] of var int: x, var int: z) =
     let { var int: best = max(x) } in
         z in index_set(x) /\

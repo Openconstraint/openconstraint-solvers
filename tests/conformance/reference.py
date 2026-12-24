@@ -10,7 +10,8 @@ these are still what the functions find. After adding an instance, store its sol
 """
 
 import json
-from collections.abc import Iterator
+from collections.abc import Callable, Iterable, Iterator, Sequence
+from inspect import signature
 from itertools import combinations, pairwise, permutations, product
 from pathlib import Path
 
@@ -23,14 +24,26 @@ INSTANCES = sorted(str(path.relative_to(MODELS)) for path in MODELS.glob("*/*.js
 
 def canonical(solution: dict) -> str:
     """The same text for equal solutions. Unlike Python's ==, it tells true from 1."""
+    # Scalar float outputs lie on a quarter-unit grid. CBC can print 1.7500000000000002.
+    solution = {
+        key: round(value, 8) if isinstance(value, float) else value
+        for key, value in solution.items()
+    }
     return json.dumps(solution, sort_keys=True, default=lambda members: {"set": sorted(members)})
 
 
 def find(instance: str) -> list[str]:
     """Find all solutions of an instance, such as "sudoku/first_row.json"."""
-    model, _, _ = instance.partition("/")
+    function = globals()[instance.partition("/")[0]]
     data = decode(json.loads((MODELS / instance).read_text()))
-    return sorted(map(canonical, globals()[model](**data)))
+    # A data file can fix decision variables too. For b <-> p(x), fixing b to true
+    # tests the posted constraint, while leaving it free tests both truth values.
+    fixed = {key: data.pop(key) for key in data.keys() - signature(function).parameters}
+    solutions = function(**data)
+    if fixed:
+        required = canonical(fixed)
+        solutions = (s for s in solutions if canonical({key: s[key] for key in fixed}) == required)
+    return sorted(map(canonical, solutions))
 
 
 def stored(instance: str) -> list[str]:
@@ -103,6 +116,19 @@ def weighted_scores(factor: list[int], low: int, high: int) -> Iterator[dict]:
     for score in product(range(low, high + 1), repeat=len(factor)):
         weighted = [f * s for f, s in zip(factor, score, strict=True)]
         yield {"score": score, "winner": weighted.index(max(weighted)) + 1}
+
+
+def exact_multiple(factor: int, low: int, high: int) -> Iterator[dict]:
+    for x, y in product(range(low, high + 1), repeat=2):
+        yield {"x": x, "y": y, "is_multiple": y == factor * x}
+
+
+def unit_factor(fixed_factor: int, high: int) -> Iterator[dict]:
+    values = product(range(1, high + 1), range(1, 3 * high + 1), (False, True))
+    for x, y, a in values:
+        if not a or y == fixed_factor * x:
+            b = y == (fixed_factor + 2) * x
+            yield {"factor": fixed_factor, "x": x, "y": y, "a": a, "b": b}
 
 
 def concert_program(slots: int, acts: int, booked: int, window: int, most: int) -> Iterator[dict]:
@@ -319,6 +345,1264 @@ def nurse_rostering(
             and all(1 in nurse and (3, 2) not in pairwise(nurse) for nurse in shift)
         ):
             yield {"shift": shift}
+
+
+def seat_swap(first: int, last: int, low: int, high: int) -> Iterator[dict]:
+    people = range(first, last + 1)
+    for seat in product(range(low, high + 1), repeat=len(people)):
+        seat_of = dict(zip(people, seat, strict=True))
+        in_pairs = all(seat_of.get(seat_of[person]) == person for person in people)
+        yield {"seat": seat, "in_pairs": in_pairs}
+
+
+def subsets(values: Iterable[int]) -> list[set[int]]:
+    values = list(values)
+    return [set(chosen) for size in range(len(values) + 1) for chosen in combinations(values, size)]
+
+
+def shared_toys(children: int, toys: int) -> Iterator[dict]:
+    for choice in product(subsets(range(1, toys + 1)), repeat=children):
+        taken = [toy for chosen in choice for toy in chosen]
+        pairs = list(combinations(choice, 2))
+        yield {
+            "choice": choice,
+            "no_toy_twice": len(set(taken)) == len(taken),
+            "first_two_differ": not choice[0] & choice[1],
+            "each_toy_once": sorted(taken) == list(range(1, toys + 1)),
+            "one_in_common": all(len(a & b) <= 1 for a, b in pairs),
+            "all_unlike": all(a != b for a, b in pairs),
+            "all_alike": all(a == b for a, b in pairs),
+        }
+
+
+def locker_choice(people: int, low: int, high: int) -> Iterator[dict]:
+    for locker in product((None, *range(low, high + 1)), repeat=people):
+        taken = [number for number in locker if number is not None]
+        used = len(set(taken))
+        yield {
+            "locker": locker,
+            "used": used,
+            "nobody_shares": used == len(taken),
+            "all_share": used <= 1,
+        }
+
+
+def weather_trend(first: int, last: int, low: int, high: int) -> Iterator[dict]:
+    def trend(values: Sequence[int]) -> list[bool]:
+        pairs = list(pairwise(values))
+        return [
+            all(a <= b for a, b in pairs),
+            all(a < b for a, b in pairs),
+            all(a >= b for a, b in pairs),
+            all(a > b for a, b in pairs),
+            len(set(values)) == 1,
+        ]
+
+    for temperature in product(range(low, high + 1), repeat=last - first + 1):
+        frost = [degrees < 0 for degrees in temperature]
+        yield {
+            "temperature": temperature,
+            "frost": frost,
+            "trend": [*trend(temperature), len(set(temperature)) == len(temperature)],
+            "frost_trend": trend(frost),
+        }
+
+
+def compare(count: int, number: int) -> dict[str, bool]:
+    """MiniZinc's count_lt(votes, value, number) tests number < count, and so on."""
+    return {
+        "=": number == count,
+        "!=": number != count,
+        "<": number < count,
+        "<=": number <= count,
+        ">": number > count,
+        ">=": number >= count,
+        "at least": count >= number,
+        "at most": count <= number,
+        "exactly": count == number,
+    }
+
+
+def vote_count(
+    voters: int, low: int, high: int, favourite: int, quorum: int, biggest: int
+) -> Iterator[dict]:
+    values = range(low, high + 1)
+    for vote in product(values, repeat=voters):
+        count = vote.count(favourite)
+        met = [count >= quorum, count <= quorum, count == quorum]
+        for candidate, number in product(values, range(biggest + 1)):
+            holds = compare(vote.count(candidate), number)
+            yield {
+                "vote": vote,
+                "candidate": candidate,
+                "number": number,
+                "equal": holds["="],
+                "different": holds["!="],
+                "more": holds["<"],
+                "enough": holds["<="],
+                "fewer": holds[">"],
+                "not_more": holds[">="],
+                "quorum_met": met,
+            }
+
+
+def club_quorum(
+    voters: int, low: int, high: int, favourite: int, number: int, rule: str
+) -> Iterator[dict]:
+    for vote in product(range(low, high + 1), repeat=voters):
+        if compare(vote.count(favourite), number)[rule]:
+            yield {"vote": vote}
+
+
+def yes_votes(voters: int, guests: int) -> Iterator[dict]:
+    yes_or_no = (False, True)
+    for vote, answer in product(product(yes_or_no, repeat=voters), yes_or_no):
+        for guest_vote in product((None, *yes_or_no), repeat=guests):
+            guest_number = guest_vote.count(answer)
+            tests = compare(vote.count(answer), guest_number)
+            yield {
+                "vote": vote,
+                "guest_vote": guest_vote,
+                "answer": answer,
+                "number": vote.count(answer),
+                "guest_number": guest_number,
+                "compared": [tests[op] for op in ("!=", "<", "<=", ">", ">=")],
+            }
+
+
+def approval_votes(
+    voters: int, candidates: int, slate: set[int], slate_number: int
+) -> Iterator[dict]:
+    for vote in product(subsets(range(1, candidates + 1)), repeat=voters):
+        slate_count = compare(vote.count(slate), slate_number)
+        for choice, number in product(subsets(slate), range(voters + 1)):
+            tests = compare(vote.count(choice), number)
+            yield {
+                "vote": vote,
+                "choice": choice,
+                "number": number,
+                "compared": [tests[op] for op in ("=", "!=", "<", "<=", ">", ">=")],
+                "slate_votes": [slate_count[op] for op in ("at least", "at most", "exactly")],
+            }
+
+
+def shirt_orders(
+    ordered: Iterable[Sequence], name: str, listed: list[int], least: list[int], most: list[int]
+) -> Iterator[dict]:
+    """The same checks for one size, one size or none, and any number of sizes per person."""
+    for sizes in ordered:
+        chosen = [s if isinstance(s, set) else {s} for s in sizes if s is not None]
+        orders = [sum(size in some for some in chosen) for size in listed]
+        all_listed = set().union(*chosen) <= set(listed)
+        within = all(a <= n <= b for a, n, b in zip(least, orders, most, strict=True))
+        yield {
+            name: sizes,
+            "orders": orders,
+            "all_listed": all_listed,
+            "within_limits": within,
+            "accepted": all_listed and within,
+        }
+
+
+def shirt_order(
+    people: int, low: int, high: int, listed: list[int], least: list[int], most: list[int]
+) -> Iterator[dict]:
+    ordered = product(range(low, high + 1), repeat=people)
+    return shirt_orders(ordered, "size", listed, least, most)
+
+
+def optional_shirt_order(
+    people: int, low: int, high: int, listed: list[int], least: list[int], most: list[int]
+) -> Iterator[dict]:
+    ordered = product((None, *range(low, high + 1)), repeat=people)
+    return shirt_orders(ordered, "size", listed, least, most)
+
+
+def team_shirts(
+    people: int, low: int, high: int, listed: list[int], least: list[int], most: list[int]
+) -> Iterator[dict]:
+    ordered = product(subsets(range(low, high + 1)), repeat=people)
+    return shirt_orders(ordered, "sizes", listed, least, most)
+
+
+def in_order(first: Sequence, second: Sequence) -> dict[str, bool]:
+    """Python compares sequences like a dictionary compares words."""
+    return {
+        "before": first < second,
+        "not_after": first <= second,
+        "after": first > second,
+        "not_before": first >= second,
+    }
+
+
+def word_order(low: int, high: int, first_length: int, second_length: int) -> Iterator[dict]:
+    letters = range(low, high + 1)
+    for first in product(letters, repeat=first_length):
+        for second in product(letters, repeat=second_length):
+            yield {"first": first, "second": second, **in_order(first, second)}
+
+
+def signal_order(first_length: int, second_length: int) -> Iterator[dict]:
+    for first in product((False, True), repeat=first_length):
+        for second in product((False, True), repeat=second_length):
+            yield {"first": first, "second": second, **in_order(first, second)}
+
+
+def set_order(low: int, high: int, first_length: int, second_length: int) -> Iterator[dict]:
+    choices = subsets(range(low, high + 1))
+    for first in product(choices, repeat=first_length):
+        for second in product(choices, repeat=second_length):
+            words = [list(map(sorted, sets)) for sets in (first, second)]
+            pairs = list(pairwise(words[0] + words[1]))
+            trend = [
+                all(a <= b for a, b in pairs),
+                all(a < b for a, b in pairs),
+                all(a >= b for a, b in pairs),
+                all(a > b for a, b in pairs),
+            ]
+            yield {"first": first, "second": second, **in_order(*words), "trend": trend}
+
+
+def column_order(rows: int, columns: int, low: int, high: int) -> Iterator[dict]:
+    def order(grid: Sequence[Sequence]) -> list[bool]:
+        found = [in_order(a, b) for a, b in pairwise(zip(*grid, strict=True))]
+        names = ("before", "not_after", "after", "not_before")
+        return [all(pair[name] for pair in found) for name in names]
+
+    for grid in product(product(range(low, high + 1), repeat=columns), repeat=rows):
+        positive = [[value > 0 for value in row] for row in grid]
+        upward, not_down, downward, not_up = order(grid)
+        yield {
+            "grid": grid,
+            "positive": positive,
+            "upward": upward,
+            "not_down": not_down,
+            "downward": downward,
+            "not_up": not_up,
+            "positive_order": order(positive),
+        }
+
+
+def marked_columns(rows: int, columns: int, rule: int) -> Iterator[dict]:
+    allowed = {0: range(columns + 1), 1: (1,), 2: (0, 1)}[rule]
+    for grid in product(product((0, 1), repeat=columns), repeat=rows):
+        turned = list(zip(*grid, strict=True))
+        marks = all(sum(row) in allowed for row in grid)
+        yield {
+            "grid": grid,
+            "upward": marks and turned == sorted(turned),
+            "downward": marks and turned == sorted(turned, reverse=True),
+        }
+
+
+def sorted_grid(rows: int, columns: int, low: int, high: int) -> Iterator[dict]:
+    for grid in product(product(range(low, high + 1), repeat=columns), repeat=rows):
+        turned = list(zip(*grid, strict=True))
+        is_sorted = list(grid) == sorted(grid) and turned == sorted(turned)
+        all_differ = is_sorted and len(set(grid)) == rows and len(set(turned)) == columns
+        yield {"grid": grid, "is_sorted": is_sorted, "all_differ": all_differ}
+
+
+def square_tiles(colours: int, turns: list[list[int]]) -> Iterator[dict]:
+    def least(tile: Sequence[int], moves: Iterable[Sequence[int]]) -> bool:
+        return all(tile <= tuple(tile[i] for i in move) for move in moves)
+
+    # The corners 0 1 / 2 3 after turning and flipping.
+    turned = [(0, 1, 2, 3), (1, 3, 0, 2), (3, 2, 1, 0), (2, 0, 3, 1)]
+    flipped = [(b, a, d, c) for a, b, c, d in turned]
+    listed = [[i - 1 for i in turn] for turn in turns]
+    tiles = list(product(range(1, colours + 1), repeat=4))
+    for tile in tiles:
+        if least(tile, turned + flipped):
+            for turning_tile in tiles:
+                if least(turning_tile, listed):
+                    yield {"tile": [tile[:2], tile[2:]], "turning_tile": turning_tile}
+
+
+def course_plan(semesters: int, courses: int, order: list[int], rule: str) -> Iterator[dict]:
+    def precede(plan: Sequence[set[int]], before: int, after: int) -> bool:
+        """The first semester with only one of the two courses does not have the later one."""
+        only = [before in taken for taken in plan if (before in taken) != (after in taken)]
+        return not only or only[0]
+
+    for plan in product(subsets(range(1, courses + 1)), repeat=semesters):
+        if rule == "sequence":
+            start = [
+                next((i for i, taken in enumerate(plan) if course in taken), semesters)
+                for course in range(1, courses + 1)
+            ]
+            right = all(a < b or a == b == semesters for a, b in pairwise(start))
+        else:
+            pairs = pairwise(order if rule == "chain" else order[:2])
+            right = all(precede(plan, a, b) for a, b in pairs)
+        if right:
+            yield {"plan": plan}
+
+
+def in_sequence(values: Iterable[int], order: Sequence[int]) -> bool:
+    """Each value of the order only appears after the one before it."""
+    new = [v for v in dict.fromkeys(values) if v in order]
+    return new == list(order[: len(new)])
+
+
+def guest_numbers(first: int, last: int, low: int, high: int) -> Iterator[dict]:
+    for numbers in product(range(low, high + 1), repeat=last - first + 1):
+        if in_sequence(numbers, range(1, high + 1)):
+            yield {"table_number": numbers}
+
+
+def optional_guests(
+    guests: int, low: int, high: int, order: list[int], whole_order: bool
+) -> Iterator[dict]:
+    for numbers in product((None, *range(low, high + 1)), repeat=guests):
+        if in_sequence(numbers, order if whole_order else order[:2]):
+            yield {"table_number": numbers}
+
+
+def exam_ranking(first: int, last: int, low: int, high: int) -> Iterator[dict]:
+    for result in product((None, *range(low, high + 1)), repeat=last - first + 1):
+        points = [low - 1 if r is None else r for r in result]
+        pairs = list(pairwise(r for r in result if r is not None))
+        yield {
+            "result": result,
+            "points": points,
+            "ordered": sorted(points),
+            "ranking": [i for _, i in sorted((p, i) for i, p in enumerate(points, start=first))],
+            "trend": [
+                all(a <= b for a, b in pairs),
+                all(a < b for a, b in pairs),
+                all(a >= b for a, b in pairs),
+                all(a > b for a, b in pairs),
+            ],
+        }
+
+
+def sorted_copy(first: int, last: int, low: int, high: int) -> Iterator[dict]:
+    values, places = range(low, high + 1), range(first, last + 1)
+    for x in product(values, repeat=len(places)):
+        ranking = tuple(i for _, i in sorted((v, i) for i, v in enumerate(x, start=first)))
+        for y in product(values, repeat=len(places)):
+            for place in product(places, repeat=len(places)):
+                is_sorted, is_ranking = list(y) == sorted(x), place == ranking
+                if is_sorted or is_ranking:
+                    yield {
+                        "x": x,
+                        "y": y,
+                        "place": place,
+                        "is_sorted": is_sorted,
+                        "is_ranking": is_ranking,
+                    }
+
+
+def key_owners(
+    first_person: int, last_person: int, first_key: int, last_key: int, high: int
+) -> Iterator[dict]:
+    people = range(first_person, last_person + 1)
+    keys = range(first_key, last_key + 1)
+    for key_of in product((None, *range(first_key, high + 1)), repeat=len(people)):
+        by_person = {(p, k) for p, k in zip(people, key_of, strict=True) if k is not None}
+        for owner_of in product((None, *people), repeat=len(keys)):
+            by_key = {(p, k) for p, k in zip(owner_of, keys, strict=True) if p is not None}
+            yield {"key_of": key_of, "owner_of": owner_of, "agree": by_person == by_key}
+
+
+def gift_exchange(first_giver: int, first_getter: int, people: int) -> Iterator[dict]:
+    for getters in permutations(range(people)):
+        givers = [first_giver + getters.index(getter) for getter in range(people)]
+        yield {
+            "gives_to": [first_getter + getter for getter in getters],
+            "gets_from": givers,
+            "wanted": givers[0] < givers[1],
+        }
+
+
+def pen_pals(first_a: int, last_a: int, first_b: int, last_b: int, margin: int) -> Iterator[dict]:
+    club_a, club_b = range(first_a, last_a + 1), range(first_b, last_b + 1)
+    to_b = range(first_b - margin, last_b + margin + 1)
+    to_a = range(first_a - margin, last_a + margin + 1)
+    for writes_to in product(to_b, repeat=len(club_a)):
+        letters = {(a, b) for a, b in zip(club_a, writes_to, strict=True) if b in club_b}
+        for answers in product(to_a, repeat=len(club_b)):
+            replies = {(a, b) for a, b in zip(answers, club_b, strict=True) if a in club_a}
+            yield {"writes_to": writes_to, "answers": answers, "polite": letters == replies}
+
+
+def book_club(
+    first_reader: int, last_reader: int, first_book: int, last_book: int, high: int
+) -> Iterator[dict]:
+    people, books = range(first_reader, last_reader + 1), range(first_book, last_book + 1)
+    for reads in product(subsets(range(first_book, high + 1)), repeat=len(people)):
+        by_reader = {(p, b) for p, chosen in zip(people, reads, strict=True) for b in chosen}
+        for readers in product(subsets(people), repeat=len(books)):
+            by_book = {(p, b) for b, chosen in zip(books, readers, strict=True) for p in chosen}
+            yield {"reads": reads, "readers": readers, "agree": by_reader == by_book}
+
+
+def hidden_card(
+    first: int, last: int, low: int, high: int, margin: int, price: list[int]
+) -> Iterator[dict]:
+    places, values = range(first, last + 1), range(low, high + 1)
+    for card in product(values, repeat=len(places)):
+        for marked in product((False, True), repeat=len(places)):
+            for place, guess in product(range(first - margin, last + margin + 1), values):
+                there = place in places
+                yield {
+                    "card": card,
+                    "marked": marked,
+                    "place": place,
+                    "guess": guess,
+                    "right": there and card[place - first] == guess,
+                    "finds_mark": there and marked[place - first],
+                    "cheap": there and price[place - first] <= guess,
+                }
+
+
+def table_seats(
+    rows: int, seats: int, price: list[list], window: list[list], languages: list[set[int]]
+) -> Iterator[dict]:
+    for drinks in product(subsets((1, 2)), repeat=seats):
+        for row, seat in product(range(rows), range(seats)):
+            yield {
+                "drinks": drinks,
+                "row": row + 1,
+                "seat": seat + 1,
+                "total": price[row][seat],
+                "view": window[row][seat],
+                "spoken": languages[seat],
+                "no_drink": not drinks[seat],
+            }
+
+
+def lowest_offer(rows: int, columns: int, low: int, high: int) -> Iterator[dict]:
+    for offer in product(product(range(low, high + 1), repeat=columns), repeat=rows):
+        offers = [value for row in offer for value in row]
+        yield {"offer": offer, "lowest": min(offers), "highest": max(offers)}
+
+
+def place_of(values: Sequence, wanted: object, first: int = 1) -> int | None:
+    return first + values.index(wanted) if wanted in values else None
+
+
+def first_match(first: int, last: int, low: int, high: int, must_be_there: bool) -> Iterator[dict]:
+    values = range(low, high + 1)
+    for number in product(values, repeat=last - first + 1):
+        answer = [n > 0 for n in number]
+        for wanted in values:
+            places = {
+                "place": place_of(number, wanted, first),
+                "first_yes": place_of(answer, True, first),
+                "first_no": place_of(answer, False, first),
+            }
+            if not (must_be_there and None in places.values()):
+                yield {"number": number, "answer": answer, "wanted": wanted, **places}
+
+
+def optional_match(people: int, low: int, high: int, must_be_there: bool) -> Iterator[dict]:
+    values = (None, *range(low, high + 1))
+    for number in product(values, repeat=people):
+        answer = [None if n is None else n > 0 for n in number]
+        for wanted, wanted_answer in product(values, (None, False, True)):
+            place, answer_place = place_of(number, wanted), place_of(answer, wanted_answer)
+            if must_be_there and None in (place, answer_place):
+                continue
+            yield {
+                "number": number,
+                "answer": answer,
+                "wanted": wanted,
+                "wanted_answer": wanted_answer,
+                "place": place,
+                "answer_place": answer_place,
+            }
+
+
+def long_jump(first: int, last: int, low: int, high: int, somebody_jumps: bool) -> Iterator[dict]:
+    def first_place(values: Sequence, choose: Callable) -> int | None:
+        there = [value for value in values if value is not None]
+        return first + values.index(choose(there)) if there else None
+
+    for jump in product((None, *range(low, high + 1)), repeat=last - first + 1):
+        jumped = [length is not None for length in jump]
+        good = [None if length is None else length > 0 for length in jump]
+        if any(jumped) or not somebody_jumps:
+            yield {
+                "jump": jump,
+                "jumped": jumped,
+                "good": good,
+                "best": first_place(jump, max),
+                "worst": first_place(jump, min),
+                "first_good": first_place(good, max),
+                "first_other": first_place(good, min),
+                "first_jumper": first_place(jumped, max),
+                "first_absent": first_place(jumped, min),
+            }
+
+
+def lost_property(rows: int, columns: int, low: int, high: int) -> Iterator[dict]:
+    values = range(low, high + 1)
+    for found in product(product(values, repeat=columns), repeat=rows):
+        heavy = [[value > 0 for value in row] for row in found]
+        for lost, lost_heavy in product(values, (False, True)):
+            yield {
+                "found": found,
+                "heavy": heavy,
+                "lost": lost,
+                "lost_heavy": lost_heavy,
+                "is_found": any(lost in row for row in found),
+                "weight_fits": any(lost_heavy in row for row in heavy),
+            }
+
+
+def toy_boxes(boxes: int, low: int, high: int) -> Iterator[dict]:
+    choices = subsets(range(low, high + 1))
+    for box in product(choices, repeat=boxes):
+        for wanted, toy in product(choices, range(low - 1, high + 1)):
+            yield {
+                "box": box,
+                "wanted": wanted,
+                "toy": toy,
+                "has_box": wanted in box,
+                "has_toy": toy in wanted,
+            }
+
+
+def boards(first: int, last: int, changes: int, low: int, high: int) -> Iterator[tuple]:
+    """All numbers on the board and changes, with the three boards after them, or none."""
+
+    def after(before: Sequence[int], new: Iterable[tuple[int, int]]) -> tuple[int, ...]:
+        board = dict(enumerate(before, first))
+        board.update(new)
+        return tuple(board.values())
+
+    values = range(low, high + 1)
+    for before in product(values, repeat=last - first + 1):
+        for place in product(range(first, last + 1), repeat=changes):
+            for number in product(values, repeat=changes):
+                new = list(zip(place, number, strict=True))
+                agree = len(set(new)) == len(set(place))
+                final = after(before, new)
+                states = after(before, new[:1]), final if agree else None, final
+                yield {"before": before, "place": place, "number": number}, states
+
+
+def whiteboard(first: int, last: int, changes: int, low: int, high: int) -> Iterator[dict]:
+    for data, boards_after in boards(first, last, changes, low, high):
+        for after in product(range(low, high + 1), repeat=last - first + 1):
+            first_only, all_at_once, one_by_one = (after == board for board in boards_after)
+            yield {
+                **data,
+                "after": after,
+                "first_only": first_only,
+                "all_at_once": all_at_once,
+                "one_by_one": one_by_one,
+            }
+
+
+def whiteboard_photos(first: int, last: int, changes: int, low: int, high: int) -> Iterator[dict]:
+    for data, (first_only, all_at_once, one_by_one) in boards(first, last, changes, low, high):
+        if all_at_once:
+            yield {
+                **data,
+                "first_only": first_only,
+                "all_at_once": all_at_once,
+                "one_by_one": one_by_one,
+            }
+
+
+def mailing_list(first: int, last: int, low: int, high: int, last_club: int) -> Iterator[dict]:
+    everybody = range(first, last + 1)
+    for club in product(range(low, high + 1), repeat=len(everybody)):
+        for people in subsets(everybody):
+            for clubs in subsets(range(low, last_club + 1)):
+                yield {
+                    "club": club,
+                    "people": people,
+                    "clubs": clubs,
+                    "their_clubs": {club[person - first] for person in people},
+                    "members": {person for person in everybody if club[person - first] in clubs},
+                }
+
+
+def club_lists(first: int, last: int, low: int, high: int) -> Iterator[dict]:
+    everybody = range(first, last + 1)
+    for club in product(range(low, high + 1), repeat=len(everybody)):
+        for people, clubs in product(subsets(everybody), subsets(range(low, high + 1))):
+            yield {
+                "club": club,
+                "people": people,
+                "clubs": clubs,
+                "all_their_clubs": clubs == {club[person - first] for person in people},
+                "all_members": people == {p for p in everybody if club[p - first] in clubs},
+            }
+
+
+def package_deal(
+    item: list[int], price: list[int], package: list[set[int]], low: int, high: int
+) -> Iterator[dict]:
+    totals = [sum(price[place - 1] for place in places) for places in package]
+    for choice, chosen in product(range(len(package) + 2), subsets(set(item))):
+        sum_chosen = sum(p for i, p in zip(item, price, strict=True) if i in chosen)
+        for package_price, total in product(range(low, high + 1), repeat=2):
+            yield {
+                "choice": choice,
+                "chosen": chosen,
+                "package_price": package_price,
+                "total": total,
+                "right_price": 1 <= choice <= len(package) and totals[choice - 1] == package_price,
+                "right_total": sum_chosen == total,
+            }
+
+
+def team_skills(people: int, skills: int) -> Iterator[dict]:
+    for skill in product(subsets(range(1, skills + 1)), repeat=people):
+        yield {
+            "skill": skill,
+            "somebody": set.union(*skill),
+            "everybody": set.intersection(*skill),
+            "numbers": {len(known) for known in skill},
+            "all_known": len(set.union(*skill)) == skills,
+        }
+
+
+def colour_count(
+    cars: int, low: int, high: int, wanted: set[int], listed: list[int]
+) -> Iterator[dict]:
+    for colour in product(range(low, high + 1), repeat=cars):
+        for number in range(cars + 2):
+            yield {
+                "colour": colour,
+                "number": number,
+                "is_number": sum(c in wanted for c in colour) == number,
+                "times": [colour.count(c) for c in listed],
+            }
+
+
+def van_loads(
+    first_van: int, last_van: int, capacity: int, high: int, limit: list[int], weight: list[int]
+) -> Iterator[dict]:
+    vans = range(first_van, last_van + 1)
+    for van in product(vans, repeat=len(weight)):
+        loads = [sum(w for w, v in zip(weight, van, strict=True) if v == n) for n in vans]
+        for load in product(range(high + 1), repeat=len(vans)):
+            yield {
+                "van": van,
+                "load": load,
+                "same_vans": max(loads) <= capacity,
+                "own_limits": all(a <= b for a, b in zip(loads, limit, strict=True)),
+                "right_loads": list(load) == loads,
+            }
+
+
+def left_parcels(
+    first_van: int, last_van: int, capacity: int, limit: list[int], weight: list[int]
+) -> Iterator[dict]:
+    vans = range(first_van, last_van + 1)
+    for van in product((None, *vans), repeat=len(weight)):
+        load = [sum(w for w, v in zip(weight, van, strict=True) if v == n) for n in vans]
+        yield {
+            "van": van,
+            "load": load,
+            "same_vans": max(load) <= capacity,
+            "own_limits": all(a <= b for a, b in zip(load, limit, strict=True)),
+        }
+
+
+def overlap(a: Iterable[tuple[int, int]], b: Iterable[tuple[int, int]]) -> bool:
+    """Two boxes with a position and a size in each dimension. All sizes count, also 0."""
+    return all(x < y + dy and y < x + dx for (x, dx), (y, dy) in zip(a, b, strict=True))
+
+
+def packed(boxes: Iterable[Sequence[tuple[int, int]]]) -> dict[str, bool]:
+    boxes = list(boxes)
+    solid = [box for box in boxes if all(size for _, size in box)]
+    return {
+        "strict": not any(overlap(a, b) for a, b in combinations(boxes, 2)),
+        "not_strict": not any(overlap(a, b) for a, b in combinations(solid, 2)),
+    }
+
+
+def picture_wall(pictures: int, wall: int, low_size: int, high_size: int) -> Iterator[dict]:
+    places = list(product(range(wall + 1), repeat=pictures))
+    sizes = list(product(range(low_size, high_size + 1), repeat=pictures))
+    for x, y, width, height in product(places, places, sizes, sizes):
+        boxes = zip(zip(x, width, strict=True), zip(y, height, strict=True), strict=True)
+        yield {"x": x, "y": y, "width": width, "height": height, **packed(boxes)}
+
+
+def crate_stack(
+    crates: int, dimensions: int, space: int, low_size: int, high_size: int
+) -> Iterator[dict]:
+    places = product(range(space + 1), repeat=dimensions)
+    sizes = list(product(range(low_size, high_size + 1), repeat=dimensions))
+    for position in product(places, repeat=crates):
+        for size in product(sizes, repeat=crates):
+            boxes = [list(zip(p, s, strict=True)) for p, s in zip(position, size, strict=True)]
+            yield {"position": position, "size": size, **packed(boxes)}
+
+
+def falling_blocks(
+    blocks: int,
+    dimensions: int,
+    space: int,
+    size: list[list[int]],
+    offset: list[list[int]],
+    shape: list[set[int]],
+) -> Iterator[dict]:
+    axes = range(dimensions)
+    points = list(product(range(space + 1), repeat=dimensions))
+    corners = list(product(range(space + 2), repeat=dimensions))
+    for position in product(points, repeat=blocks):
+        for kind in product(range(1, len(shape) + 1), repeat=blocks):
+            placed = [
+                [[(p[a] + offset[i - 1][a], size[i - 1][a]) for a in axes] for i in shape[k - 1]]
+                for p, k in zip(position, kind, strict=True)
+            ]
+            no_overlap = not any(
+                overlap(r, s) for a, b in combinations(placed, 2) for r, s in product(a, b)
+            )
+            rectangles = [rectangle for block in placed for rectangle in block]
+            least = [min(rectangle[a][0] for rectangle in rectangles) for a in axes]
+            most = [max(sum(rectangle[a]) for rectangle in rectangles) for a in axes]
+            for low, high in product(corners, repeat=2):
+                inside = all(low[a] <= least[a] and most[a] <= high[a] for a in axes)
+                if no_overlap:
+                    yield {
+                        "position": position,
+                        "kind": kind,
+                        "low": low,
+                        "high": high,
+                        "no_overlap": True,
+                        "inside": inside,
+                        "tight": list(low) == least and list(high) == most,
+                    }
+
+
+def shopping_bag(
+    weight: list[int], profit: list[int], low: int, high: int, high_total: int
+) -> Iterator[dict]:
+    totals = range(low, high_total + 1)
+    for number in product(range(low, high + 1), repeat=len(weight)):
+        weighs, gains = (
+            sum(n * v for n, v in zip(number, values, strict=True)) for values in (weight, profit)
+        )
+        for total_weight, total_profit in product(totals, repeat=2):
+            yield {
+                "number": number,
+                "total_weight": total_weight,
+                "total_profit": total_profit,
+                "right": min(number) >= 0 and (weighs, gains) == (total_weight, total_profit),
+            }
+
+
+def kitchen(starts: Iterable[Sequence], machines: int, ranges: Sequence[range]) -> Iterator[dict]:
+    """The power changes only when a machine starts or stops."""
+    durations, powers, capacities = ranges
+    needs = list(product(durations, powers))
+    for start in starts:
+        for need in product(needs, repeat=machines):
+            used = [(s, s + d, p) for s, (d, p) in zip(start, need, strict=True) if s is not None]
+            peak = max((sum(p for a, b, p in used if a <= s < b) for s, _, _ in used), default=0)
+            for capacity in capacities:
+                yield {
+                    "start": start,
+                    "duration": [d for d, _ in need],
+                    "power": [p for _, p in need],
+                    "capacity": capacity,
+                    "enough": peak <= capacity,
+                }
+
+
+def kitchen_power(
+    machines: int,
+    times: set[int],
+    low_duration: int,
+    high_duration: int,
+    low_power: int,
+    high_power: int,
+    low_capacity: int,
+    high_capacity: int,
+) -> Iterator[dict]:
+    ranges = (
+        range(low_duration, high_duration + 1),
+        range(low_power, high_power + 1),
+        range(low_capacity, high_capacity + 1),
+    )
+    return kitchen(product(times, repeat=machines), machines, ranges)
+
+
+def optional_power(
+    machines: int,
+    times: set[int],
+    low_duration: int,
+    high_duration: int,
+    low_power: int,
+    high_power: int,
+    low_capacity: int,
+    high_capacity: int,
+) -> Iterator[dict]:
+    ranges = (
+        range(low_duration, high_duration + 1),
+        range(low_power, high_power + 1),
+        range(low_capacity, high_capacity + 1),
+    )
+    return kitchen(product((None, *times), repeat=machines), machines, ranges)
+
+
+def cranes(
+    starts: Iterable[Sequence],
+    first_crane: int,
+    last_crane: int,
+    durations: range,
+    limits: range,
+    weight: list[int],
+    is_upper: bool,
+) -> Iterator[dict]:
+    numbers = range(first_crane, last_crane + 1)
+    for start, duration in product(starts, product(durations, repeat=len(weight))):
+        for crane in product(numbers, repeat=len(weight)):
+            tasks = list(zip(start, duration, weight, crane, strict=True))
+            busy = {}
+            for time, length, load, machine in tasks:
+                if time is not None:
+                    for hour in range(time, time + length):
+                        key = (machine, hour)
+                        busy[key] = busy.get(key, 0) + load
+            for limit in product(limits, repeat=len(numbers)):
+                limit_of = dict(zip(numbers, limit, strict=True))
+                yield {
+                    "start": start,
+                    "duration": duration,
+                    "crane": crane,
+                    "limit": limit,
+                    "safe": all(
+                        total <= limit_of[c] if is_upper else total >= limit_of[c]
+                        for (c, _), total in busy.items()
+                    ),
+                }
+
+
+def crane_work(
+    loads: int,
+    first_crane: int,
+    last_crane: int,
+    times: int,
+    high_duration: int,
+    low_limit: int,
+    high_limit: int,
+    weight: list[int],
+    is_upper: bool,
+) -> Iterator[dict]:
+    starts = list(product(range(1, times + 1), repeat=loads))
+    durations, limits = range(high_duration + 1), range(low_limit, high_limit + 1)
+    return cranes(starts, first_crane, last_crane, durations, limits, weight, is_upper)
+
+
+def optional_cranes(
+    loads: int,
+    first_crane: int,
+    last_crane: int,
+    times: int,
+    high_duration: int,
+    low_limit: int,
+    high_limit: int,
+    weight: list[int],
+    is_upper: bool,
+) -> Iterator[dict]:
+    starts = list(product((None, *range(1, times + 1)), repeat=loads))
+    durations, limits = range(high_duration + 1), range(low_limit, high_limit + 1)
+    return cranes(starts, first_crane, last_crane, durations, limits, weight, is_upper)
+
+
+def meetings_in(starts: Iterable[Sequence], meetings: int, lengths: range) -> Iterator[dict]:
+    for start, length_of in product(starts, product(lengths, repeat=meetings)):
+        held = [[(s, d)] for s, d in zip(start, length_of, strict=True) if s is not None]
+        fits = packed(held)
+        yield {
+            "start": start,
+            "length_of": length_of,
+            "possible": fits["not_strict"],
+            "strict": fits["strict"],
+        }
+
+
+def meeting_room(
+    meetings: int, first_hour: int, last_hour: int, low_length: int, high_length: int
+) -> Iterator[dict]:
+    starts = product(range(first_hour, last_hour + 1), repeat=meetings)
+    return meetings_in(starts, meetings, range(low_length, high_length + 1))
+
+
+def optional_meetings(
+    meetings: int, first_hour: int, last_hour: int, low_length: int, high_length: int
+) -> Iterator[dict]:
+    starts = product((None, *range(first_hour, last_hour + 1)), repeat=meetings)
+    return meetings_in(starts, meetings, range(low_length, high_length + 1))
+
+
+def project_phase(tasks: int, first_day: int, last_day: int, high_length: int) -> Iterator[dict]:
+    days = (None, *range(first_day, last_day + 1))
+    lengths = range(high_length + 1)
+    for start in product(days, repeat=tasks):
+        for length_of in product(lengths, repeat=tasks):
+            done = [(s, s + n) for s, n in zip(start, length_of, strict=True) if s is not None]
+            first = min((s for s, _ in done), default=None)
+            length = max(e for _, e in done) - first if done else 0
+            for phase_start in days:
+                for phase_length in range(last_day - first_day + high_length + 1):
+                    covers = (phase_start, phase_length) == (first, length)
+                    yield {
+                        "start": start,
+                        "length_of": length_of,
+                        "phase_start": phase_start,
+                        "phase_length": phase_length,
+                        "covers": covers,
+                        "only_one": covers and len(done) <= 1,
+                    }
+
+
+def round_trips(first: int, last: int) -> Iterator[dict[int, int]]:
+    """The next town of each town in a round trip through at least two of them, or through none."""
+    towns = range(first, last + 1)
+    yield {}
+    for size in range(2, len(towns) + 1):
+        for start, *others in combinations(towns, size):
+            for order in permutations(others):
+                yield dict(pairwise((start, *order, start)))
+
+
+def round_trip(first: int, last: int, low: int, high: int, all_towns: bool) -> Iterator[dict]:
+    towns = range(first, last + 1)
+    for trip in round_trips(first, last):
+        next_town = [trip.get(town, town) for town in towns]
+        if (len(trip) == len(towns) or not all_towns) and low <= min(next_town):
+            if max(next_town) <= high:
+                yield {"next_town": next_town}
+
+
+def optional_trip(first: int, last: int, high: int) -> Iterator[dict]:
+    for trip in round_trips(first, last):
+        if all(town <= high for town in trip):
+            yield {"next_town": [trip.get(town) for town in range(first, last + 1)]}
+
+
+def road_trip(
+    first: int,
+    last: int,
+    from_town: list[int],
+    to_town: list[int],
+    distance: list[int],
+    one_way: bool,
+    measured: bool,
+    with_sizes: bool,
+) -> Iterator[dict]:
+    def drive(visited: list[int], used: set[int]) -> Iterator[tuple[list[int], set[int]]]:
+        yield visited, used
+        for road, (a, b) in enumerate(zip(from_town, to_town, strict=True)):
+            for here, there in [(a, b)] if one_way else [(a, b), (b, a)]:
+                if here == visited[-1] and there not in visited:
+                    yield from drive([*visited, there], used | {road})
+
+    for start in range(first, last + 1):
+        for visited, used in drive([start], set()):
+            yield {
+                "start": start,
+                "finish": visited[-1],
+                "visited": [town in visited for town in range(first, last + 1)],
+                "used": [road in used for road in range(len(distance))],
+                "total": sum(distance[road] for road in used),
+            }
+
+
+Edge = tuple[int, int]
+
+
+def subgraphs(nodes: Iterable[int], edges: Sequence[Edge]) -> Iterator[tuple[set[int], set[int]]]:
+    """All ways to choose nodes and edges, so that the ends of every edge are chosen too."""
+    for chosen in subsets(nodes):
+        inside = [i for i, edge in enumerate(edges) if chosen.issuperset(edge)]
+        for used in subsets(inside):
+            yield chosen, used
+
+
+def reached(root: int, edges: Iterable[Edge]) -> set[int]:
+    """All nodes on a way from the root."""
+    edges, found, new = list(edges), {root}, {root}
+    while new:
+        new = {b for a, b in edges if a in found} - found
+        found |= new
+    return found
+
+
+def both_ways(edges: Sequence[Edge]) -> list[Edge]:
+    return [*edges, *((b, a) for a, b in edges)]
+
+
+def water_supply(
+    first: int,
+    last: int,
+    from_house: list[int],
+    to_house: list[int],
+    one_way: bool,
+    no_extra_pipe: bool,
+    with_sizes: bool,
+) -> Iterator[dict]:
+    houses = range(first, last + 1)
+    pipes = list(zip(from_house, to_house, strict=True))
+    for on_net, used in subgraphs(houses, pipes):
+        ways = [pipes[i] for i in used]
+        for source in on_net:
+            if reached(source, ways if one_way else both_ways(ways)) != on_net:
+                continue
+            if not no_extra_pipe or len(used) == len(on_net) - 1:
+                yield {
+                    "source": source,
+                    "on_net": [house in on_net for house in houses],
+                    "open": [i in used for i in range(len(pipes))],
+                }
+
+
+def island_bridges(
+    first: int, last: int, from_island: list[int], to_island: list[int], rule: str
+) -> Iterator[dict]:
+    islands = range(first, last + 1)
+    bridges = list(zip(from_island, to_island, strict=True))
+    for chosen, used in subgraphs(islands, bridges):
+        ways = [bridges[i] for i in used]
+        if rule == "connected":
+            right = any(reached(i, both_ways(ways)) == chosen for i in chosen)
+        elif rule == "one way":
+            right = any(reached(i, ways) == chosen for i in chosen)
+        else:
+            right = rule != "no circle" or not any(a in reached(b, ways) for a, b in ways)
+        if right:
+            yield {
+                "island": [island in chosen for island in islands],
+                "bridge": [i in used for i in range(len(bridges))],
+            }
+
+
+def spanning(
+    villages: int, lines: Sequence[Edge], one_way: bool, all_villages: bool
+) -> Iterator[tuple[set[int], set[int], set[int]]]:
+    """Villages and lines that make a tree, and the villages where it can start."""
+    for chosen, used in subgraphs(range(1, villages + 1), lines):
+        if len(used) == len(chosen) - 1 and (len(chosen) == villages or not all_villages):
+            ways = [lines[i] for i in used]
+            ways = ways if one_way else both_ways(ways)
+            starts = {village for village in chosen if reached(village, ways) == chosen}
+            if starts:
+                yield chosen, used, starts
+
+
+def power_lines(
+    villages: int,
+    from_village: list[int],
+    to_village: list[int],
+    cable: list[int],
+    all_villages: bool,
+    with_sizes: bool,
+) -> Iterator[dict]:
+    lines = list(zip(from_village, to_village, strict=True))
+    for chosen, used, stations in spanning(villages, lines, True, all_villages):
+        for station in stations:
+            yield {
+                "station": station,
+                "has_power": [village in chosen for village in range(1, villages + 1)],
+                "built": [i in used for i in range(len(lines))],
+                "total": sum(cable[i] for i in used),
+            }
+
+
+def phone_lines(
+    villages: int,
+    from_village: list[int],
+    to_village: list[int],
+    cable: list[int],
+    all_villages: bool,
+    with_sizes: bool,
+) -> Iterator[dict]:
+    lines = list(zip(from_village, to_village, strict=True))
+    for chosen, used, _ in spanning(villages, lines, False, all_villages):
+        yield {
+            "has_phone": [village in chosen for village in range(1, villages + 1)],
+            "built": [i in used for i in range(len(lines))],
+            "total": sum(cable[i] for i in used),
+        }
+
+
+def freight_flow(
+    route: list[list[int]],
+    balance: list[int],
+    price: list[int],
+    low: int,
+    high: int,
+    high_cost: int,
+) -> Iterator[dict]:
+    for flow in product(range(low, high + 1), repeat=len(route)):
+        sent = [0] * len(balance)
+        for (a, b), amount in zip(route, flow, strict=True):
+            sent[a - 1] += amount
+            sent[b - 1] -= amount
+        costs = sum(p * amount for p, amount in zip(price, flow, strict=True))
+        for cost in range(high_cost + 1):
+            yield {
+                "flow": flow,
+                "cost": cost,
+                "balanced": sent == balance,
+                "right_cost": sent == balance and cost == costs,
+            }
+
+
+def ticket_numbers(people: int, exempt: set[int], closed: bool) -> Iterator[dict]:
+    for ticket in product(range(int(closed), 3), repeat=people):
+        repeated = {v for v in ticket if ticket.count(v) > 1}
+        yield {
+            "ticket": ticket,
+            "ordered": sorted(ticket),
+            "frequency": [ticket.count(1), ticket.count(2)],
+            "blank": ticket.count(0),
+            "twos": ticket.count(2),
+            "free": sum(v in exempt for v in ticket),
+            "distinct": len(set(ticket)),
+            "unique_paid": repeated <= exempt,
+            "unique_issued": repeated <= {0},
+        }
+
+
+def code_pair(key: str) -> Iterator[dict]:
+    for a, b in product((1, 2), repeat=2):
+        opens = a == b or (key == "spare" and a < b)
+        if key == "toll" and not opens:
+            continue
+        cost = {1: -1, 2: 4}[a] if key == "toll" else 0
+        yield {"digit": [a, b], "opens": opens, "cost": cost}
+
+
+def last_shift(days: int, rule: str) -> Iterator[dict]:
+    for shift in product((1, 2), repeat=days):
+        accepted = shift[-1] == 2
+        if accepted or rule == "check":
+            pay = days + shift.count(2) if rule == "paid" else days
+            yield {"shift": shift, "pay": pay, "accepted": accepted}
+
+
+def access_cards(doors: int) -> Iterator[dict]:
+    for door in product((False, True), repeat=doors):
+        if sum(door) == 1:
+            for card in [(0, 0), (0, 1), (1, 1)]:
+                yield {"door": door, "card": card, "matches": card[0] == int(door[0])}
+
+
+def switches(active: int) -> Iterator[dict]:
+    for a, b, c, enabled in product((False, True), repeat=4):
+        allowed = (a, b, c) != (False, True, False)
+        if sum([a, b, c]) > active or (enabled and (not allowed or (a and c))):
+            continue
+        yield {
+            "on": [a, b, c],
+            "enabled": enabled,
+            "odd": sum([a, b, c]) % 2 == 1,
+            "allowed": allowed,
+            "same": a == b,
+        }
+
+
+def parts_order(target: int) -> Iterator[dict]:
+    for units in product(range(-1, 2), repeat=3):
+        a, b, c = units
+        balance = 2 * a - b + c
+        for contract in (False, True):
+            if contract and (len(set(units)) < 3 or balance < target):
+                continue
+            yield {
+                "units": units,
+                "contract": contract,
+                "exact": balance == target,
+                "over": balance > target,
+                "bill": 3 * a - c if contract else abs(b),
+            }
+
+
+def signed_product(bound: int) -> Iterator[dict]:
+    for x, y in product(range(-bound, bound + 1), repeat=2):
+        smaller, larger = sorted((x, y))
+        yield {
+            "x": x,
+            "y": y,
+            "area": x * y,
+            "square": x * x,
+            "gap": larger - smaller,
+            "smaller": smaller,
+            "larger": larger,
+            "comparison": [x == y, x != y, x < y, x <= y],
+        }
+
+
+def memberships(people: int) -> Iterator[dict]:
+    for a, b in product(subsets(range(1, people + 1)), repeat=2):
+        yield {
+            "group": [a, b],
+            "either": a | b,
+            "both": a & b,
+            "left": a - b,
+            "exclusive": a ^ b,
+            "contained": a <= b,
+        }
+
+
+def tariff(rule: str) -> Iterator[dict]:
+    prices = {
+        "continuous": [0, 2, 4, 5, 6],
+        "gap": [0, 1, None, 4, 6],
+        "relu": [0, 0, 2, 4, 6],
+    }
+    for units, cents in enumerate(prices[rule]):
+        if cents is not None:
+            yield {"units": units, "cents": cents}
+
+
+def optional_switch(count_on: int) -> Iterator[dict]:
+    for permission, lit in product((None, False, True), (False, True)):
+        if int(lit) <= count_on and not (permission and lit):
+            yield {"permission": permission, "lit": lit}
+
+
+def price_lookup(prices: list[int], low: int, high: int) -> Iterator[dict]:
+    for item, price in enumerate(prices, 1):
+        if low <= price <= high:
+            yield {"item": item, "price": price}
+
+
+def excluded_price(fixed: int) -> Iterator[dict]:
+    if fixed in (1, 2) and fixed + 1 not in (1, 3):
+        yield {"item": fixed}
+
+
+def bulk_order(quarters: int, budget: int) -> Iterator[dict]:
+    # Work in quarter kilograms and half units of money throughout the checks.
+    for bags in range(4):
+        remainder = quarters - 6 * bags
+        if not 0 <= remainder <= 8 or 5 * bags + remainder > 2 * budget:
+            continue
+        small = remainder <= 2
+        for express in (False, True):
+            if not express or small:
+                yield {"bags": bags, "loose": remainder / 4, "express": express, "small": small}
+
+
+def logic_gates(required: int) -> Iterator[dict]:
+    for bit in product((False, True), repeat=3):
+        a, b, c = bit
+        count = sum(bit)
+        for enable in (False, True):
+            if enable and (a == b or count != required or bit == (False, True, True)):
+                continue
+            yield {
+                "bit": bit,
+                "enable": enable,
+                "parity": count % 2 == 1,
+                "carry": count >= 2,
+                "selected": (a and b) or (not a and c),
+            }
 
 
 if __name__ == "__main__":

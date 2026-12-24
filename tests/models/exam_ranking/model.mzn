@@ -1,0 +1,25 @@
+% Sort exam results, also with students who were absent.
+include "arg_sort.mzn";
+include "decreasing.mzn";
+include "increasing.mzn";
+include "sort.mzn";
+include "strictly_decreasing.mzn";
+include "strictly_increasing.mzn";
+int: first;
+int: last;
+int: low;
+int: high;
+set of int: Student = first..last;
+array[Student] of var opt low..high: result;
+array[Student] of var low - 1..high: points;
+array[Student] of var low - 1..high: ordered;
+array[1..last - first + 1] of var Student: ranking;
+array[1..4] of var bool: trend;
+constraint forall(s in Student)(points[s] = result[s] default (low - 1));
+constraint ordered = sort(points);
+constraint ranking = arg_sort(points);
+constraint trend[1] <-> increasing(result);
+constraint trend[2] <-> strictly_increasing(result);
+constraint trend[3] <-> decreasing(result);
+constraint trend[4] <-> strictly_decreasing(result);
+solve satisfy;

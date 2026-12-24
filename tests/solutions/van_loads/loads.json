@@ -1,0 +1,6 @@
+[
+{"load": [0, 3], "own_limits": true, "right_loads": true, "same_vans": false, "van": [2, 2]},
+{"load": [1, 2], "own_limits": true, "right_loads": true, "same_vans": true, "van": [1, 2]},
+{"load": [2, 1], "own_limits": false, "right_loads": true, "same_vans": true, "van": [2, 1]},
+{"load": [3, 0], "own_limits": false, "right_loads": true, "same_vans": false, "van": [1, 1]}
+]

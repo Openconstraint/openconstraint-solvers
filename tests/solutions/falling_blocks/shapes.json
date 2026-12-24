@@ -1,0 +1,12 @@
+[
+{"high": [2], "inside": true, "kind": [1, 1], "low": [0], "no_overlap": true, "position": [[0], [1]], "tight": true},
+{"high": [2], "inside": true, "kind": [1, 1], "low": [0], "no_overlap": true, "position": [[1], [0]], "tight": true},
+{"high": [3], "inside": true, "kind": [1, 1], "low": [0], "no_overlap": true, "position": [[0], [2]], "tight": true},
+{"high": [3], "inside": true, "kind": [1, 1], "low": [0], "no_overlap": true, "position": [[2], [0]], "tight": true},
+{"high": [3], "inside": true, "kind": [1, 1], "low": [1], "no_overlap": true, "position": [[1], [2]], "tight": true},
+{"high": [3], "inside": true, "kind": [1, 1], "low": [1], "no_overlap": true, "position": [[2], [1]], "tight": true},
+{"high": [3], "inside": true, "kind": [1, 2], "low": [0], "no_overlap": true, "position": [[0], [1]], "tight": true},
+{"high": [3], "inside": true, "kind": [1, 2], "low": [0], "no_overlap": true, "position": [[2], [0]], "tight": true},
+{"high": [3], "inside": true, "kind": [2, 1], "low": [0], "no_overlap": true, "position": [[0], [2]], "tight": true},
+{"high": [3], "inside": true, "kind": [2, 1], "low": [0], "no_overlap": true, "position": [[1], [0]], "tight": true}
+]

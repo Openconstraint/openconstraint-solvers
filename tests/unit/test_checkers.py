@@ -131,8 +131,8 @@ def test_division():
     assert checkers.trunc_div_mod(5, -3) == (-1, 2)
     assert checkers.trunc_div_mod(-5, -3) == (1, -2)
     assert checkers.trunc_div_mod(0, -3) == (0, 0)
-    assert checkers.DIVISION_CASES["division.mzn"] == checkers.DIVISION
-    assert len(checkers.DIVISION_CASES["division_mixed.mzn"]) == 28
+    assert checkers.DIVISION_CASES["division"] == checkers.DIVISION
+    assert len(checkers.DIVISION_CASES["division_mixed"]) == 28
 
 
 def stopped(**changes) -> Result:

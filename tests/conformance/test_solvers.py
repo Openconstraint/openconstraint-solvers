@@ -39,7 +39,7 @@ def test_version_matches_pin(component, engine, tree, version):
 
 
 def test_satisfaction(solve):
-    result = solve("queens.mzn")
+    result = solve("queens/model.mzn")
     assert len(result.solutions) == 1
     assert checkers.queens(result.solutions[0])
     # MiniZinc gives no status when it stops at the first solution.
@@ -47,7 +47,7 @@ def test_satisfaction(solve):
 
 
 def test_optimisation(solve):
-    result = solve("knapsack.mzn")
+    result = solve("knapsack/model.mzn")
     assert checkers.knapsack(result.solutions[-1])
     assert checkers.knapsack_value(result.solutions[-1]) == checkers.KNAPSACK_OPTIMUM
     assert (result.status, result.exit_code) == ("OPTIMAL_SOLUTION", 0)
@@ -57,7 +57,7 @@ def test_optimisation(solve):
 def test_solution_set(component, solve, instance):
     complete = declares(component, "all_solutions")
     args = ("-a",) if complete else ()
-    model = instance.partition("/")[0] + ".mzn"
+    model = instance.partition("/")[0] + "/model.mzn"
     result = solve(model, "--time-limit", "10000", *args, data=instance)
     assert (result.exit_code, result.errors) == (0, [])
     expected = reference.stored(instance)
@@ -67,15 +67,15 @@ def test_solution_set(component, solve, instance):
 @pytest.mark.parametrize(
     "model, cost, optimum",
     [
-        ("tsp.mzn", checkers.tsp, 15),
-        ("warehouse_location.mzn", checkers.warehouse_location, 18),
-        ("job_shop.mzn", checkers.job_shop, 7),
-        ("bin_packing_opt.mzn", checkers.bin_packing, 3),
-        ("graph_coloring.mzn", checkers.graph_coloring, 3),
+        ("tsp", checkers.tsp, 15),
+        ("warehouse_location", checkers.warehouse_location, 18),
+        ("job_shop", checkers.job_shop, 7),
+        ("bin_packing_opt", checkers.bin_packing, 3),
+        ("graph_coloring", checkers.graph_coloring, 3),
     ],
 )
 def test_classic_minimisation(solve, model, cost, optimum):
-    result = solve(model, "--time-limit", "10000", "--output-objective")
+    result = solve(f"{model}/model.mzn", "--time-limit", "10000", "--output-objective")
     assert (result.exit_code, result.errors, result.status) == (0, [], "OPTIMAL_SOLUTION")
     assert result.solutions
     for solution in result.solutions:
@@ -87,14 +87,14 @@ def test_classic_minimisation(solve, model, cost, optimum):
 
 
 def test_infeasible(solve):
-    result = solve("pigeonhole.mzn")
+    result = solve("pigeonhole/model.mzn")
     assert result.solutions == []
     assert (result.status, result.exit_code) == ("UNSATISFIABLE", 0)
 
 
 @fixed_or_free_search
 def test_all_solutions(component, solve, args):
-    result = solve("enumerate.mzn", "-a", *args)
+    result = solve("enumerate/model.mzn", "-a", *args)
     distinct = {tuple(solution["x"]) for solution in result.solutions}
     assert all(map(checkers.enumerate_, result.solutions))
     assert len(distinct) == len(result.solutions)
@@ -109,7 +109,7 @@ def test_all_solutions(component, solve, args):
 
 @fixed_or_free_search
 def test_num_solutions(component, solve, args):
-    result = solve("enumerate.mzn", "-n", "2", *args)
+    result = solve("enumerate/model.mzn", "-n", "2", *args)
     if declares(component, "num_solutions"):
         assert len({tuple(solution["x"]) for solution in result.solutions}) == 2
         assert len(result.solutions) == 2
@@ -121,7 +121,7 @@ def test_num_solutions(component, solve, args):
 
 
 def test_intermediate_solutions(component, solve):
-    result = solve("knapsack.mzn", "-i")
+    result = solve("knapsack/model.mzn", "-i")
     assert all(map(checkers.knapsack, result.solutions))
     values = [checkers.knapsack_value(solution) for solution in result.solutions]
     assert values == sorted(values)
@@ -131,7 +131,7 @@ def test_intermediate_solutions(component, solve):
 
 
 def test_sets(component, solve):
-    result = solve("sets.mzn", "--time-limit", "10000")
+    result = solve("sets/model.mzn", "--time-limit", "10000")
     if declares(component, "set_vars"):
         assert len(result.solutions) == 1
         assert checkers.sets(result.solutions[0])
@@ -144,7 +144,7 @@ def test_introduced_output_variables(component, solve):
     """MiniZinc introduces the variables that a set is made of. Picat CP did not try all values."""
     if not declares(component, "all_solutions"):
         pytest.skip("it cannot look for all solutions")
-    result = solve("pairs.mzn", "-a")
+    result = solve("pairs/model.mzn", "-a")
     assert sorted(sorted(solution["s"]) for solution in result.solutions) == [
         [1, 2],
         [1, 3],
@@ -158,7 +158,7 @@ def test_search_annotation(component, solve, args):
     """Picat's engine loses solutions if a program labels its variables in more than one step."""
     if not declares(component, "all_solutions"):
         pytest.skip("it cannot look for all solutions")
-    result = solve("annotation.mzn", "-a", *args)
+    result = solve("annotation/model.mzn", "-a", *args)
     assert sorted(solution["x"] for solution in result.solutions) == [
         [0, 1, 1],
         [1, 0, 1],
@@ -170,7 +170,7 @@ def test_search_annotation(component, solve, args):
 def test_negative_indexes(component, solve):
     """Chuffed ignored inverse here, and Picat SAT found no solution. Gecode refuses them."""
     args = ("-a",) if declares(component, "all_solutions") else ()
-    result = solve("first_index.mzn", *args, "-D", "first = -4; size = 3;")
+    result = solve("first_index/model.mzn", *args, "-D", "first = -4; size = 3;")
     if component.name == "gecode":
         assert (result.solutions, result.status) == ([], "ERROR")
         return
@@ -180,7 +180,7 @@ def test_negative_indexes(component, solve):
 
 def test_split_annotation(solve):
     """Picat's engine never stops if it splits a domain that has negative numbers."""
-    result = solve("split.mzn", "--time-limit", "10000")
+    result = solve("split/model.mzn", "--time-limit", "10000")
     assert len(result.solutions) == 1
     x, y = result.solutions[0]["x"], result.solutions[0]["y"]
     assert {x, y} < {-3, -2, -1} and x != y
@@ -197,7 +197,7 @@ def test_negative_division(component, solve, model, args):
         if len(expected[0]) == 4
         else ("x", "quotient", "remainder")
     )
-    result = solve(model, "-a", *args)
+    result = solve(f"{model}/model.mzn", "-a", *args)
     found = sorted(tuple(s[field] for field in fields) for s in result.solutions)
     if declares(component, "all_solutions"):
         assert found == expected
@@ -209,7 +209,7 @@ def test_negative_division(component, solve, model, args):
 
 def test_floats(component, solve):
     # Gecode finds good solutions but never finishes, so it needs the limit.
-    result = solve("floats.mzn", "--time-limit", "4000")
+    result = solve("floats/model.mzn", "--time-limit", "4000")
     if declares(component, "float_vars"):
         assert result.solutions
         assert all(map(checkers.floats, result.solutions))
@@ -223,7 +223,7 @@ def test_floats(component, solve):
 
 
 def test_cumulative(solve):
-    result = solve("cumulative01.mzn")
+    result = solve("cumulative01/model.mzn")
     assert len(result.solutions) == 1
     assert checkers.cumulative(result.solutions[0])
     assert (result.status, result.exit_code) == (None, 0)
@@ -233,7 +233,7 @@ def test_cumulative(solve):
 def test_picat_linear01(make_target, project, pytestconfig):
     if pytestconfig.getoption("--solver") not in (None, "picat"):
         pytest.skip("another solver was chosen")
-    result = make_target().solve(project.components["picat"].solver.id, "linear01.mzn")
+    result = make_target().solve(project.components["picat"].solver.id, "linear01/model.mzn")
     assert len(result.solutions) == 1
     assert checkers.linear01(result.solutions[0])
     assert (result.status, result.errors, result.exit_code) == (None, [], 0)
@@ -242,7 +242,7 @@ def test_picat_linear01(make_target, project, pytestconfig):
 @timing
 @one_or_two_threads
 def test_time_limit(component, solve, args):
-    result = solve("golomb.mzn", "--time-limit", "3000", *args)
+    result = solve("golomb/model.mzn", "--time-limit", "3000", *args)
     assert checkers.stopped_problems(result) == []
     assert result.exit_code == 0
     assert result.seconds <= 3 + component.solver.time_limit_grace
@@ -257,7 +257,7 @@ def test_cbc_stopped_in_preprocessing(make_target, project, pytestconfig, second
     if pytestconfig.getoption("--solver") not in (None, "cbc"):
         pytest.skip("another solver was chosen")
     solver = project.components["cbc"].solver.id
-    result = make_target().solve(solver, "golomb.mzn", "--cbcArgs", f"-sec {seconds}")
+    result = make_target().solve(solver, "golomb/model.mzn", "--cbcArgs", f"-sec {seconds}")
     assert all(map(checkers.golomb, result.solutions))
     assert result.status == (None if result.solutions else "UNKNOWN")
     assert (result.errors, result.exit_code) == ([], 0)
@@ -266,7 +266,7 @@ def test_cbc_stopped_in_preprocessing(make_target, project, pytestconfig, second
 @timing
 @one_or_two_threads
 def test_terminate(component, solve, args):
-    result = solve("golomb.mzn", *args, term_after=2)
+    result = solve("golomb/model.mzn", *args, term_after=2)
     assert all(map(checkers.golomb, result.solutions))
     assert result.status in (None, "UNKNOWN")
     assert result.exit_code == 143

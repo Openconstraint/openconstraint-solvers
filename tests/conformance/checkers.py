@@ -9,7 +9,7 @@ from typing import TypeGuard
 
 from reference import canonical
 
-LINEAR01 = Path(__file__).parents[1] / "models" / "linear01.mzn"
+LINEAR01 = Path(__file__).parents[1] / "models" / "linear01" / "model.mzn"
 
 WEIGHTS = (5, 8, 3, 11, 7, 9, 4, 6)
 VALUES = (12, 17, 6, 25, 14, 19, 9, 13)
@@ -29,19 +29,15 @@ def trunc_div_mod(x: int, y: int) -> tuple[int, int]:
 DIVISION = [(-7, -2, -1), (-6, -2, 0), (-5, -1, -2)]  # x, quotient, remainder
 
 DIVISION_CASES = {
-    "division.mzn": [(x, *trunc_div_mod(x, 3)) for x in range(-7, -4)],
-    "division_neg_divisor.mzn": [(x, *trunc_div_mod(x, -3)) for x in range(5, 8)],
-    "division_neg_var_divisor.mzn": [
+    "division": [(x, *trunc_div_mod(x, 3)) for x in range(-7, -4)],
+    "division_neg_divisor": [(x, *trunc_div_mod(x, -3)) for x in range(5, 8)],
+    "division_neg_var_divisor": [
         (x, y, *trunc_div_mod(x, y)) for x in range(5, 8) for y in range(-3, 0)
     ],
-    "division_var_divisor.mzn": [
-        (x, y, *trunc_div_mod(x, y)) for x in range(-7, -4) for y in (2, 3)
-    ],
-    "division_zero.mzn": [(x, *trunc_div_mod(x, 3)) for x in range(-4, 1)],
-    "division_zero_quotient.mzn": [(x, *trunc_div_mod(x, 3)) for x in range(-2, 1)],
-    "division_mixed.mzn": [
-        (x, y, *trunc_div_mod(x, y)) for x in range(-3, 4) for y in (-2, -1, 1, 2)
-    ],
+    "division_var_divisor": [(x, y, *trunc_div_mod(x, y)) for x in range(-7, -4) for y in (2, 3)],
+    "division_zero": [(x, *trunc_div_mod(x, 3)) for x in range(-4, 1)],
+    "division_zero_quotient": [(x, *trunc_div_mod(x, 3)) for x in range(-2, 1)],
+    "division_mixed": [(x, y, *trunc_div_mod(x, y)) for x in range(-3, 4) for y in (-2, -1, 1, 2)],
 }
 
 FLOATS_OPTIMUM = 34.0

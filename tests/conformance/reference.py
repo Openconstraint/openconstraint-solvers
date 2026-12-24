@@ -1,7 +1,7 @@
 """Finds all solutions of small models by brute force, in plain Python.
 
-Each function has the name of a model, tests/models/<name>.mzn, and takes the data of one of its
-instances, tests/models/<name>/*.json. MiniZinc reads the same files. Only the data is shared: a
+Each function has the name of a model, tests/models/<name>/model.mzn, and takes the data of one of
+its instances, the JSON files next to it. MiniZinc reads the same files. Only the data is shared: a
 function tries all values of the decision variables, and says in its own way which ones are right.
 
 The conformance tests use the solutions stored in tests/solutions, and the unit tests check that

@@ -78,7 +78,7 @@ toolchains.toml          build images, Rust and JDK, pinned by digest or checksu
 dist/Containerfile       assembles runtime and dist images
 src/ocs/                 Python CLI, developer and CI use only
 tests/
-  models/                MiniZinc models; <model>/*.json are data files, one for each instance
+  models/                one directory for each model: model.mzn, and a JSON file for each instance
   solutions/             all solutions of each instance
   conformance/           conformance cases and solution checkers
   unit/                  fast tests of ocs itself

@@ -195,6 +195,8 @@ SCIP has its own group too. In its [first run](https://github.com/Openconstraint
 
 Picat has its own group as well, and is the quickest to build. In its [first run](https://github.com/Openconstraint/openconstraint-solvers/actions/runs/51432854382) the job took 1.3 min on Docker and 1.0 min on Podman. `package` took 3.4 and 2.0 min, and the whole run 11.9 minutes **[T]**.
 
+Picat CP is in Picat's group, because it needs Picat's engine to compile its modules. In its [first run](https://github.com/Openconstraint/openconstraint-solvers/actions/runs/51448855391) the group took 1.4 min on Docker and 1.1 min on Podman. With its tests, and more tests for all solvers, `package` took 4.1 and 2.2 min, and the whole run 11.8 minutes **[T]**.
+
 GitHub counts a skipped required check as passed, and skips a job when the job it needs has failed. So `package` always runs, and its first step fails if a build did. We tried it with a [commit that broke Chuffed's recipe](https://github.com/Openconstraint/openconstraint-solvers/actions/runs/51337710501): both `package` checks failed and the pull request was blocked. A cancelled run blocks it too **[T]**.
 
 ### Optimisation

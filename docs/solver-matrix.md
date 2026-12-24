@@ -275,7 +275,7 @@ On an idle machine all three stopped within 0.1 s of a 3 s time limit. CBC needs
 
 ### Our own builds, Phase 2
 
-Tested on 2026-12-23 in the same way, with MiniZinc 2.11.1, HiGHS 1.16.1, SCIP 10.1.0, Picat 4.0#1 and the front end from Picat 3.7 built from source by `ocs`, under Docker 29.10.2, under Podman 6.2.1 and from the unpacked archive **[T]**. For HiGHS and SCIP the same tests pass on [GitHub's runners](https://github.com/Openconstraint/openconstraint-solvers/actions/runs/51370347462), and for Picat SAT in a [later run](https://github.com/Openconstraint/openconstraint-solvers/actions/runs/51432854382) **[T]**.
+Tested on 2026-12-23 in the same way, with MiniZinc 2.11.1, HiGHS 1.16.1, SCIP 10.1.0, Picat 4.0#1 and the front end from Picat 3.7 built from source by `ocs`, under Docker 29.10.2, under Podman 6.2.1 and from the unpacked archive **[T]**. For HiGHS and SCIP the same tests pass on [GitHub's runners](https://github.com/Openconstraint/openconstraint-solvers/actions/runs/51370347462), for Picat SAT in a [later run](https://github.com/Openconstraint/openconstraint-solvers/actions/runs/51432854382), and for Picat CP in [another](https://github.com/Openconstraint/openconstraint-solvers/actions/runs/51448855391) **[T]**.
 
 | Solver | Satisfy | Optimum proved | UNSAT proved | `-a` (15 expected) | `-n 2` | Float variables | Set variables |
 |---|---|---|---|---|---|---|---|

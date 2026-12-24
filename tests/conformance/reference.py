@@ -99,6 +99,12 @@ def score_ranking(scores: int, low: int, high: int, largest_sum: int) -> Iterato
             }
 
 
+def weighted_scores(factor: list[int], low: int, high: int) -> Iterator[dict]:
+    for score in product(range(low, high + 1), repeat=len(factor)):
+        weighted = [f * s for f, s in zip(factor, score, strict=True)]
+        yield {"score": score, "winner": weighted.index(max(weighted)) + 1}
+
+
 def concert_program(slots: int, acts: int, booked: int, window: int, most: int) -> Iterator[dict]:
     for slot in product(range(acts + 1), repeat=slots):
         program = [act for act in slot if act]

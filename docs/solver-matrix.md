@@ -225,7 +225,8 @@ Remove the script when a release has a fix.
 - **`sliding_sum`**, and `sliding_among`, which MiniZinc turns into it: the loop over the windows ends at the number of windows instead of at the last element, so the last windows are not checked. Picat SAT gave 16 solutions instead of 14 for `shift_pattern`, and 2 for a model without any **[T]**. If the window was longer than the array, it lost solutions **[T]**.
 - **`arg_max`** counts from 1, whatever the first index of the array is. For indexes from -2 to 0 it said `UNSATISFIABLE` **[T]**.
 - **What we do:** the front end's files stay as they are. We define both constraints in [`redefinitions-2.2.1.mzn`](../components/picat/files/redefinitions-2.2.1.mzn). We have not reported them upstream yet.
-- **Correctness:** the `shift_pattern`, `concert_program` and `first_index` models. On 3,232 small random models with these constraints it gave the answers that we calculated by brute force. In an earlier run the build without the definitions got 518 of 852 wrong **[T]**.
+- **Our `arg_max` avoids an equation.** It says `x[i] >= best`, not `x[i] = best`, although both mean the same there. With the equation, an element such as `2 * a` caused [the next error](#picat-sat-and-conditions-with-a-factor-of-2): on 1,500 small random models with factors it got 470 wrong **[T]**.
+- **Correctness:** the `shift_pattern`, `concert_program`, `first_index` and `weighted_scores` models. On 3,232 small random models with these constraints it gave the answers that we calculated by brute force, but none of them showed the error with the equation. After that change, so did 4,500 with `arg_max` and factors from -2 to 4. In an earlier run the build without the definitions got 518 of 852 wrong **[T]**.
 
 ### Picat SAT and conditions with a factor of 2
 

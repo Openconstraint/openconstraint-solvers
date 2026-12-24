@@ -1,0 +1,21 @@
+name     = "picat-cp"
+version  = "3.7"
+licenses = ["MPL-2.0", "LicenseRef-CMPL-1.1"]
+needs    = ["picat"]
+
+# Picat 3.7 is the last release with this front end. The repository has no tags, and held only a README
+# when this archive came out. The commit is a later one, whose three files that we use are the same as
+# in the archive, byte for byte.
+[[source]]
+name   = "picat37"
+repo   = "https://github.com/picat-lang/Picat"
+ref    = "3.7"
+commit = "6f1c17bc658936c8a44c7586f81a66419e18cd77"
+url    = "https://picat-lang.org/download/picat37_src.tar.gz"
+sha256 = "65b28cede94442d9b38cd8a9c5faf3d96c7dd81110398cb2825d3a5a7394ef41"
+[source.license_files]
+"LICENSE" = "6ef21f752f9dc0fcc1bce5b4683cd319ed4f7f73d5ebe5d28efd056e8b45488d"
+
+[solver]
+id = "org.picat-lang.picat-cp"
+capabilities = ["all_solutions", "num_solutions", "intermediate_solutions", "set_vars"]

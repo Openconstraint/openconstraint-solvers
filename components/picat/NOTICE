@@ -3,10 +3,11 @@ has no licence. We asked for one on 2026-12-23 in https://github.com/picat-lang/
 have no answer yet. We ship its files unmodified:
 
     lib/minizinc/picat/fzn_*.pi
-    share/minizinc/picat/
+    share/minizinc/picat/, except redefinitions-2.2.1.mzn, which is ours and corrects a remainder
 
-One of them, fzn_parser.pi, has a licence of its own, the Cisco-style Mozilla Public License 1.1.
-Its text is at the end of this file.
+Two of them, fzn_parser.pi and fzn_tokenizer.pi, are ports of the FlatZinc parser of ECLiPSe,
+https://eclipseclp.org, which has a licence of its own, the Cisco-style Mozilla Public License 1.1.
+Its text is at the end of this file. Only fzn_parser.pi says so.
 
 Picat can be used without the front end. To remove it, delete the files above, bin/fzn-picat and
 share/minizinc/solvers/picat.msc.

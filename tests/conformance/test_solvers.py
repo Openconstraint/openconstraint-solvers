@@ -17,6 +17,9 @@ timing = pytest.mark.xdist_group("timing")
 # Stopping a solver must also stop the threads or processes it started for `-p`.
 one_or_two_threads = pytest.mark.parametrize("args", [(), ("-p", "2")], ids=["p1", "p2"])
 
+# Free search may change the order of the solutions, but not their number.
+fixed_or_free_search = pytest.mark.parametrize("args", [(), ("-f",)], ids=["fixed", "free"])
+
 
 def declares(component, capability: str) -> bool:
     return capability in component.solver.capabilities
@@ -55,8 +58,9 @@ def test_infeasible(solve):
     assert (result.status, result.exit_code) == ("UNSATISFIABLE", 0)
 
 
-def test_all_solutions(component, solve):
-    result = solve("enumerate.mzn", "-a")
+@fixed_or_free_search
+def test_all_solutions(component, solve, args):
+    result = solve("enumerate.mzn", "-a", *args)
     distinct = {tuple(solution["x"]) for solution in result.solutions}
     assert all(map(checkers.enumerate_, result.solutions))
     assert len(distinct) == len(result.solutions)
@@ -69,8 +73,9 @@ def test_all_solutions(component, solve):
         assert (result.status, result.exit_code) == (None, 0)
 
 
-def test_num_solutions(component, solve):
-    result = solve("enumerate.mzn", "-n", "2")
+@fixed_or_free_search
+def test_num_solutions(component, solve, args):
+    result = solve("enumerate.mzn", "-n", "2", *args)
     if declares(component, "num_solutions"):
         assert len({tuple(solution["x"]) for solution in result.solutions}) == 2
         assert len(result.solutions) == 2
@@ -99,6 +104,57 @@ def test_sets(component, solve):
     else:
         assert result.solutions == []
         assert result.status != "UNSATISFIABLE"
+
+
+def test_introduced_output_variables(component, solve):
+    """MiniZinc introduces the variables that a set is made of. Picat CP did not try all values."""
+    if not declares(component, "all_solutions"):
+        pytest.skip("it cannot look for all solutions")
+    result = solve("pairs.mzn", "-a")
+    assert sorted(sorted(solution["s"]) for solution in result.solutions) == [
+        [1, 2],
+        [1, 3],
+        [2, 3],
+    ]
+    assert (result.status, result.exit_code) == ("ALL_SOLUTIONS", 0)
+
+
+@fixed_or_free_search
+def test_search_annotation(component, solve, args):
+    """Picat's engine loses solutions if a program labels its variables in more than one step."""
+    if not declares(component, "all_solutions"):
+        pytest.skip("it cannot look for all solutions")
+    result = solve("annotation.mzn", "-a", *args)
+    assert sorted(solution["x"] for solution in result.solutions) == [
+        [0, 1, 1],
+        [1, 0, 1],
+        [1, 1, 0],
+    ]
+    assert (result.status, result.exit_code) == ("ALL_SOLUTIONS", 0)
+
+
+def test_split_annotation(solve):
+    """Picat's engine never stops if it splits a domain that has negative numbers."""
+    result = solve("split.mzn", "--time-limit", "10000")
+    assert len(result.solutions) == 1
+    x, y = result.solutions[0]["x"], result.solutions[0]["y"]
+    assert {x, y} < {-3, -2, -1} and x != y
+    assert (result.status, result.exit_code) == (None, 0)
+
+
+def test_negative_division(component, solve, request):
+    """Both of Picat's front ends rounded the remainder down instead of towards zero."""
+    if component.name == "chuffed":
+        reason = "it says that -5 div 3 is -2, see docs/solver-matrix.md"
+        request.applymarker(pytest.mark.xfail(strict=True, reason=reason))
+    result = solve("division.mzn", "-a")
+    found = sorted((s["x"], s["quotient"], s["remainder"]) for s in result.solutions)
+    if declares(component, "all_solutions"):
+        assert found == checkers.DIVISION
+        assert result.status == "ALL_SOLUTIONS"
+    else:
+        assert len(found) == 1
+        assert found[0] in checkers.DIVISION
 
 
 def test_floats(component, solve):

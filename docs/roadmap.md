@@ -45,15 +45,16 @@ Prove the whole pipeline with the fewest parts: MiniZinc, CBC, Gecode and Chuffe
 
 ## Phase 2: Remaining native solvers
 
-Add CP-SAT, HiGHS, SCIP, Pumpkin, Huub and Picat SAT.
+Add CP-SAT, HiGHS, SCIP, Pumpkin, Huub, Picat SAT and Picat CP.
 
 **Accepted when:**
 
-- [ ] All nine native solvers pass their declared conformance cases
+- [ ] All ten native solvers pass their declared conformance cases
 - [x] HiGHS and SCIP load together and each reports its pinned version
 - [x] SCIP works without `--scip-dll` or `LD_LIBRARY_PATH`
 - [x] Picat SAT uses the current front end, with a recorded [licence exception](solver-matrix.md#picat-sat)
 - [x] Picat SAT passes both upstream "wrong UNSAT" models, and never gives a wrong answer on set models
+- [x] Picat CP finds all solutions of set models. In Phase 0 it [lost some](solver-matrix.md#picat-cp)
 - [ ] Rust crate notices are generated from the lock files
 - [ ] Time-limit overrun is measured per solver and recorded in `solvers.json`
 - [ ] Every solver is at least as fast as the upstream binary, within 5%, on the benchmark set, or the difference is explained
@@ -121,7 +122,6 @@ GitHub offers [free ARM64 Linux runners for public repositories](https://docs.gi
 
 ## Later, if there is demand
 
-- Picat CP, once its set-model results are understood
 - Glasgow Constraint Solver and Sabori CSP, once they have versioned releases
 - JaCoP, if an AGPL component becomes acceptable
 - findMUS and other MiniZinc tools

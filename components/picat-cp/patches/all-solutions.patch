@@ -1,0 +1,22 @@
+With "-a" or "-n", solutions were lost, and the output still said that there are no others.
+
+In Picat 3.7 and 4.0#1, a call of solve that follows an earlier one can find only one solution. The
+front end calls solve for every search annotation, and then twice more. Free search ("-f") also used
+time_out, which runs its goal only once. So call solve once, for all variables that tell solutions
+apart, with the options of the first annotation. The others only need to have some value.
+
+--- a/lib2/fzn_picat_cp.pi
++++ b/lib2/fzn_picat_cp.pi
+@@ -397,6 +397,12 @@
+     GMap.put(current_best_bound,ObjVar),
+     GMap.put(current_best_sol,[PVars|SVars]).
+ 
++label_vars(LabelCalls,PVars,SVars),
++    get_heap_map().has_key(fzn_all_solution)
++=>
++    (LabelCalls = [(FirstOptions,_)|_] -> Options = FirstOptions; Options = []),
++    solve(Options,[Var : (_,Vars) in LabelCalls, Var in Vars] ++ PVars),
++    not not solve(SVars).
+ label_vars(LabelCalls,PVars,SVars),
+     get_heap_map().has_key(fzn_free_order)
+ =>

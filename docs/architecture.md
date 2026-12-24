@@ -125,7 +125,7 @@ A component often needs several sources. CBC needs five. MiniZinc's own build do
 ### Toolchain
 
 - Build in `quay.io/pypa/manylinux_2_28_x86_64`, pinned by digest. It has [GCC 14 and a glibc 2.28 floor](https://github.com/pypa/manylinux) **[V]**, so binaries run on Debian 10+, Ubuntu 20.04+ and RHEL 8+ **[A]**. MiniZinc uses the same base **[V]**.
-- **Builds have no network.** `ocs` downloads and checks the sources first, then builds with `--network none`. All seven components so far build this way **[T]**.
+- **Builds have no network.** `ocs` downloads and checks the sources first, then builds with `--network none`. All eight components so far build this way **[T]**.
 - Link libstdc++ and libgcc statically, and use `-Wl,--as-needed`. A finished binary may depend only on glibc and files in our own tree. CI checks every binary. A test build of `minizinc` without `--as-needed` asked for `libatomic` and `libz`. It ran on a desktop and failed in Debian slim **[T]**. With both flags, `minizinc`, `fzn-gecode`, `fzn-chuffed`, `libhighs.so`, `libscip.so`, `scip` and `picat` need only glibc libraries, and nothing newer than glibc 2.26 **[T]**.
 - Never pull from Docker Hub. Anonymous pulls hit its rate limit during this research **[T]**. Use quay.io, gcr.io or the AWS public mirror.
 
@@ -194,6 +194,8 @@ HiGHS has its own group. In its [first run](https://github.com/Openconstraint/op
 SCIP has its own group too. In its [first run](https://github.com/Openconstraint/openconstraint-solvers/actions/runs/51370347462) the job took 7.3 min on Docker and 8.5 min on Podman. `package` took 2.9 and 1.8 min, and the whole run 11.6 minutes **[T]**.
 
 Picat has its own group as well, and is the quickest to build. In its [first run](https://github.com/Openconstraint/openconstraint-solvers/actions/runs/51432854382) the job took 1.3 min on Docker and 1.0 min on Podman. `package` took 3.4 and 2.0 min, and the whole run 11.9 minutes **[T]**.
+
+Picat CP is in Picat's group, because it needs Picat's engine to compile its modules. In its [first run](https://github.com/Openconstraint/openconstraint-solvers/actions/runs/51448855391) the group took 1.4 min on Docker and 1.1 min on Podman. With its tests, and more tests for all solvers, `package` took 4.1 and 2.2 min, and the whole run 11.8 minutes **[T]**.
 
 GitHub counts a skipped required check as passed, and skips a job when the job it needs has failed. So `package` always runs, and its first step fails if a build did. We tried it with a [commit that broke Chuffed's recipe](https://github.com/Openconstraint/openconstraint-solvers/actions/runs/51337710501): both `package` checks failed and the pull request was blocked. A cancelled run blocks it too **[T]**.
 
@@ -380,7 +382,7 @@ Each release contains the images, the archive, `SHA256SUMS`, an SPDX SBOM, [buil
 | Same components | **Guaranteed.** A release records the digest of each component image, and unchanged components are reused byte for byte |
 | Bit-for-bit rebuild | **Goal, not a promise.** We measure it, and publish which components achieve it |
 
-First measurement, on 2026-12-23: Docker and Podman built the same recipes on the same day. Every file in the two trees was identical except `bin/minizinc`. CBC's static libraries, which are linked into it, already differed. We have not looked for the cause **[T]**. HiGHS, SCIP and Picat, added later that day, came out identical **[T]**. But SCIP stores the kernel version of the machine that builds it **[T]**, so its files will differ on a machine with another kernel **[A]**. MiniZinc and CBC also store the build date. We do not set `SOURCE_DATE_EPOCH`, because `minizinc` then prints "1970" in its copyright line **[T]**. Phase 6 continues from here.
+First measurement, on 2026-12-23: Docker and Podman built the same recipes on the same day. Every file in the two trees was identical except `bin/minizinc`. CBC's static libraries, which are linked into it, already differed. We have not looked for the cause **[T]**. HiGHS, SCIP and Picat, added later that day, came out identical **[T]**. Picat CP's two compiled modules differ in every build: the order of the names in them depends on memory addresses, which Linux randomises **[T]**. But SCIP stores the kernel version of the machine that builds it **[T]**, so its files will differ on a machine with another kernel **[A]**. MiniZinc and CBC also store the build date. We do not set `SOURCE_DATE_EPOCH`, because `minizinc` then prints "1970" in its copyright line **[T]**. Phase 6 continues from here.
 
 ## Developer commands
 

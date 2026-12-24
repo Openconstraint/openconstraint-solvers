@@ -181,17 +181,28 @@ The neural network module `nn` is left out, because it needs FANN, which is unde
 
 **Correctness.** Two "wrong UNSAT" reports are still open ([#4](https://github.com/nfzhou/fzn_picat/issues/4), [#6](https://github.com/nfzhou/fzn_picat/issues/6)). Our build gives correct answers to both models, which are now regression tests. On 115 small random models with integer, Boolean and set variables it found exactly the same solutions as Gecode, 67 times none **[T]**. Five more models hit the time limit and were not compared.
 
-**Remainders of negative numbers** were wrong until 2026-12-23. `fzn_picat` uses Picat's `mod`, which rounds down, for MiniZinc's, which rounds towards zero. A model with three solutions was "unsatisfiable" **[T]**. No upstream report mentions it **[V]**. We leave the front end as it is, and define `int_mod` in a library file of our own, [`redefinitions-2.2.1.mzn`](../components/picat/files/redefinitions-2.2.1.mzn). MiniZinc looks for that name in every solver's library, and `fzn_picat` does not have it. Since then 60 random models with negative numbers gave the same optimum as Gecode **[T]**. None of them had a negative divisor, see below.
+**Remainders of negative numbers** were wrong until 2026-12-23. `fzn_picat` uses Picat's `mod`, which rounds down, for MiniZinc's, which rounds towards zero. A model with three solutions was "unsatisfiable" **[T]**. No upstream report mentions it **[V]**. We leave the front end as it is, and define `int_mod` in a library file of our own, [`redefinitions-2.2.1.mzn`](../components/picat/files/redefinitions-2.2.1.mzn). MiniZinc looks for that name in every solver's library, and `fzn_picat` does not have it. Since then 60 random models with negative numbers gave the same optimum as Gecode **[T]**. None of them had a negative divisor, which was [another problem](#picat-and-negative-divisors).
 
 ### Picat and negative divisors
 
-Picat SAT and Picat CP give wrong answers for `div` and `mod` when the divisor can be negative and the dividend cannot. Found on 2026-12-24, and **not fixed**.
+Picat 4.0#1 loses solutions of `div` and `mod` when the dividend cannot be negative and the divisor can. Found on 2026-12-24, and patched in our build since the same day.
 
-- **What happens:** solutions are lost. For `x` from 5 to 7, `x div -3` has three solutions, and both say `UNSATISFIABLE`. For `x` from 0 to 4 they find 3 of 5, and say that there are no others **[T]**.
-- **When:** of 49 combinations of domains, all 18 in which `x` could not be negative but `y` could were wrong. The other 31 were right, also with a negative divisor if `x` could be negative **[T]**.
-- **A wider domain for `x` does not help.** What counts is whether `x` can still be negative after the other constraints have narrowed it. For `x` from -5 to 7, `abs(x) div -3` has 13 solutions and both find 5. With `x >= 4` added, both call `x div -3` `UNSATISFIABLE`, although it has 4. If `x` only stops being negative during the search, the answers were right **[T]**.
-- **Cause:** two errors in the engine, in the predicate `lp_canonical_form_idiv_rem`, which replaces `x // y` by a quotient and a remainder. It takes the smallest value of `x` as the lower bound of the quotient, although the quotient can be negative. It also compares the remainder with `y` instead of `abs(y)` **[T]**. Only the bytecode of this predicate is published, in `emu/picat_bc.h` **[V]**. Programs for the `picat` command lose the same solutions, with `cp` and with `sat`, and also if 0 is the smallest value of the divisor. MiniZinc removes that 0 first **[T]**. We reported this upstream on 2026-12-24 ([#10](https://github.com/picat-lang/Picat/issues/10)).
-- **What we do:** nothing yet. `test_negative_division` expects the wrong answer to `division_neg_divisor.mzn`, and will fail when it is fixed. Until then, use another solver for such models.
+- **What went wrong:** for `x` from 5 to 7, `x div -3` has three solutions, and Picat SAT and Picat CP both said `UNSATISFIABLE`. For `x` from 0 to 4 they found 3 of 5, and said that there are no others. A wider domain for `x` did not help if other constraints stopped it from being negative: `abs(x) div -3` lost solutions too **[T]**.
+- **Programs for the `picat` command** lost the same solutions with `//`, with `cp` and with `sat`. They also did if 0 was the smallest value of the divisor. MiniZinc removes that 0 first **[T]**.
+- **Cause:** two errors in the engine, in the predicate `lp_canonical_form_idiv_rem`. It replaces `X // Y` by a quotient `Q` and a remainder `R`. If `X` cannot be negative and `Y` can be negative or 0, it took the smallest value of `X` as the lower bound of `Q`, although `Q` can be negative. It also posted `abs(R) $< Y` instead of `abs(R) $< abs(Y)` **[T]**. The archive has only the bytecode of this predicate, in `emu/picat_bc.h` **[V]**. We reported this upstream on 2026-12-24 ([#10](https://github.com/picat-lang/Picat/issues/10)).
+- **What we do:** [`truncated-division.sed`](../components/picat/patches/truncated-division.sed) corrects both in the bytecode. The recipe checks the result by its SHA-256, so it fails if a new version of Picat changes this code.
+- **Correctness:** `test_negative_division` covers a fixed and a variable negative divisor. On 4,000 small random models with `div` and `mod`, Picat CP gave the answers that we calculated by brute force. So did Picat SAT on the 1,993 of them without an objective. Of the 2,007 others it got 17 wrong, because of [another error](#picat-sat-and-wrong-optima) **[T]**.
+
+Remove the script when a release has a fix.
+
+### Picat SAT and wrong optima
+
+Picat SAT can report a wrong optimum when a variable can be negative. Found on 2026-12-24, and **not fixed**.
+
+- **What happens:** the search stops too early and says `==========`. For `x` from -1 to 1, `q = 2 * x` and `r = x - q`, the largest value of `2 * r - q` is 4, and Picat SAT says 0. No division is needed **[T]**.
+- **When:** in 18 of 600 small random models, most of them with negative numbers, and in none of 200 without **[T]**. Picat CP gave the right optimum for all models we tried. So did Picat SAT without an objective.
+- **Cause:** not known. A program for the `picat` command gives the same wrong answer with `sat`, and the right one with `cp`, so it is not the front end **[T]**. We have not reported this upstream.
+- **What we do:** nothing yet. Until then, use another solver to optimise such models.
 
 ## Picat CP
 
@@ -203,7 +214,7 @@ In Phase 0 it reported all solutions found after 1 of 3 on a set model, so we le
 |---|---|
 | `all-solutions` | With `-a` or `-n`, solutions were lost, and the output still said that there are no others. This happened with search annotations and with `-f` |
 | `output-variables` | The same for set variables, whose elements MiniZinc introduces itself |
-| `remainder` | Remainders of negative numbers were rounded down, as in Picat SAT. [Negative divisors](#picat-and-negative-divisors) are still a problem |
+| `remainder` | Remainders of negative numbers were rounded down, as in Picat SAT. [Negative divisors](#picat-and-negative-divisors) needed a change in the engine |
 | `split` | With `indomain_split` or `indomain_reverse_split`, the search never ended if a variable could be negative. This happened in 23 of 200 random optimisation models |
 | `print-text` | MiniZinc could not read the output. The later front end has [this fix](https://github.com/nfzhou/fzn_picat/issues/3) |
 

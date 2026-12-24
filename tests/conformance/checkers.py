@@ -12,7 +12,27 @@ KNAPSACK_OPTIMUM = 59
 
 ENUMERATE_COUNT = 15
 
+def trunc_div_mod(x: int, y: int) -> tuple[int, int]:
+    """Integer division and remainder rounded towards zero, matching MiniZinc."""
+    sign = -1 if (x < 0) ^ (y < 0) else 1
+    quotient = sign * (abs(x) // abs(y))
+    return quotient, x - y * quotient
+
+
 DIVISION = [(-7, -2, -1), (-6, -2, 0), (-5, -1, -2)]  # x, quotient, remainder
+
+DIVISION_CASES = {
+    "division.mzn": [(x, *trunc_div_mod(x, 3)) for x in range(-7, -4)],
+    "division_neg_divisor.mzn": [(x, *trunc_div_mod(x, -3)) for x in range(5, 8)],
+    "division_var_divisor.mzn": [
+        (x, y, *trunc_div_mod(x, y)) for x in range(-7, -4) for y in (2, 3)
+    ],
+    "division_zero.mzn": [(x, *trunc_div_mod(x, 3)) for x in range(-4, 1)],
+    "division_zero_quotient.mzn": [(x, *trunc_div_mod(x, 3)) for x in range(-2, 1)],
+    "division_mixed.mzn": [
+        (x, y, *trunc_div_mod(x, y)) for x in range(-3, 4) for y in (-2, -1, 1, 2)
+    ],
+}
 
 FLOATS_OPTIMUM = 34.0
 TOLERANCE = 1e-4

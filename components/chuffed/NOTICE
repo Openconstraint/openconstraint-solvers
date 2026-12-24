@@ -1,3 +1,11 @@
+This build of Chuffed is modified. The changes are the files in components/chuffed/patches/ of
+https://github.com/Openconstraint/openconstraint-solvers, under the same licence as Chuffed:
+
+01-round-division-towards-zero.patch: int_div rounds negative quotients towards zero like
+MiniZinc instead of down, and accepts z = 0 without "Cannot handle this case".
+02-non-sign-fixed-division.patch: int_div handles variables whose domains contain both
+positive and negative values instead of failing with "Cannot handle non-sign-fixed vars".
+
 Chuffed contains code from other projects. Their notices are only in the source files, so they
 are repeated here.
 

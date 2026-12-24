@@ -27,11 +27,11 @@ openconstraint-solvers builds one tested, redistributable package of MiniZinc pl
 ## Overview
 
 ```
-components/<name>/          one directory per solver: pin, recipe, launcher
+components/<name>/          one directory per component: pin, recipe, launcher
         |
         |  build (manylinux_2_28 container)
         v
-component images            FROM scratch, holding only that solver's files
+component images            FROM scratch, holding only that component's files
 ghcr.io/.../components/<name>:<version>-<platform>-<key>
         |
         |  ocs exports and merges them, and fails if two provide the same file
@@ -279,7 +279,9 @@ Under a 512 MB container limit the JVM chose a 128 MB heap, a quarter of the lim
 
 ## Runtime contract for consumers
 
-This is what an application calling the package can rely on, and what it must handle itself.
+The behaviours below apply to ordinary solvers. [Phase 2](roadmap.md#findmus) calls for packaging findMUS and its MiniZinc configuration in the same install tree. Treat findMUS as an auxiliary tool with separate tests and exclude it from the solver count.
+
+**[O]** Which findMUS release works with MiniZinc 2.11.1, and how does it report conflicts, errors and timeouts? Record its observed behaviour here after testing, including what happens to child processes on termination.
 
 **Interface.** Call `minizinc --solver <id> --json-stream ...` and read [JSON messages](https://docs.minizinc.dev/en/stable/json-stream.html) from stdout.
 
@@ -305,6 +307,8 @@ This is what an application calling the package can rely on, and what it must ha
 |---|---|
 | `ghcr.io/openconstraint/minizinc-solvers:<version>` | Debian slim plus the tree |
 | `...:<version>-dist` | `FROM scratch`, only the tree, for `COPY --from` |
+
+For [Phase 5](roadmap.md#phase-5-releases), test the same install tree in an independent minimal image. Pin the `-dist` image by digest and copy `/opt/minizinc` directly from it. **[O]** Which system libraries must the base image supply for the full release, including findMUS? Document the verified requirements in the runtime contract.
 
 - **Base:** Debian 13 slim, pinned by digest, from a mirror other than Docker Hub. Distroless is smaller, but our launchers need `sh`.
 - **Entrypoint:** `minizinc`.

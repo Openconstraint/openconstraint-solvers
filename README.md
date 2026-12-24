@@ -7,6 +7,7 @@ A reproducible MiniZinc distribution with as many free solvers as we can legally
 ## What it will provide
 
 - MiniZinc and twelve solvers in one package, tested together
+- [findMUS](docs/roadmap.md#findmus), a tool for identifying conflicting constraints in a model, planned for Phase 2
 - OCI images for Docker, Podman and Kubernetes, and a standalone Linux archive
 - Exact versions, commits and checksums for every input
 - Licence texts, sources for copyleft components, and an SBOM with every release
@@ -87,10 +88,10 @@ podman run --rm --read-only --tmpfs /tmp -v "$PWD:/work:ro,Z" \
   ghcr.io/openconstraint/minizinc-solvers:latest --solver cp-sat /work/model.mzn
 ```
 
-In your own image:
+In your own image, replace `<dist-digest>` with the published digest of the `-dist` image, including the `sha256:` prefix. The [Phase 5 release checks](docs/roadmap.md#phase-5-releases) will verify which system libraries your base image must provide.
 
 ```dockerfile
-COPY --from=ghcr.io/openconstraint/minizinc-solvers:2026.12.0-dist /opt/minizinc /opt/minizinc
+COPY --from=ghcr.io/openconstraint/minizinc-solvers@<dist-digest> /opt/minizinc /opt/minizinc
 ```
 
 If you call MiniZinc from an application, read the [runtime contract](docs/architecture.md#runtime-contract-for-consumers) first. Time limits are not strict, and solvers differ in which options they support.
@@ -104,7 +105,7 @@ If you call MiniZinc from an application, read the [runtime contract](docs/archi
 
 ## Scope
 
-This project packages solvers. It has no API server, job queue, billing or solver selection, and it does not depend on any private repository.
+This project packages MiniZinc, solvers and supporting tools. It has no API server, job queue, billing or solver selection, and it does not depend on any private repository.
 
 ## Licence
 

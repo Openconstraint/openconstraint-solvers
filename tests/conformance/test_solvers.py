@@ -142,19 +142,27 @@ def test_split_annotation(solve):
     assert (result.status, result.exit_code) == (None, 0)
 
 
-def test_negative_division(component, solve, request):
-    """Both of Picat's front ends rounded the remainder down instead of towards zero."""
-    if component.name == "chuffed":
-        reason = "it says that -5 div 3 is -2, see docs/solver-matrix.md"
+@fixed_or_free_search
+@pytest.mark.parametrize("model", checkers.DIVISION_CASES)
+def test_negative_division(component, solve, request, model, args):
+    """MiniZinc rounds division and remainder towards zero."""
+    if model == "division_neg_divisor.mzn" and component.name in ("picat", "picat-cp"):
+        reason = "Picat's engine fails on positive dividend with negative divisor"
         request.applymarker(pytest.mark.xfail(strict=True, reason=reason))
-    result = solve("division.mzn", "-a")
-    found = sorted((s["x"], s["quotient"], s["remainder"]) for s in result.solutions)
+    expected = checkers.DIVISION_CASES[model]
+    fields = (
+        ("x", "y", "quotient", "remainder")
+        if len(expected[0]) == 4
+        else ("x", "quotient", "remainder")
+    )
+    result = solve(model, "-a", *args)
+    found = sorted(tuple(s[field] for field in fields) for s in result.solutions)
     if declares(component, "all_solutions"):
-        assert found == checkers.DIVISION
+        assert found == expected
         assert result.status == "ALL_SOLUTIONS"
     else:
         assert len(found) == 1
-        assert found[0] in checkers.DIVISION
+        assert found[0] in expected
 
 
 def test_floats(component, solve):

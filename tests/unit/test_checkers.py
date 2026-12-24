@@ -88,6 +88,16 @@ def test_linear01():
     assert not checkers.linear01({f"x{i}": 0 for i in range(1, 41)})
 
 
+def test_division():
+    assert checkers.trunc_div_mod(-7, 3) == (-2, -1)
+    assert checkers.trunc_div_mod(-5, 3) == (-1, -2)
+    assert checkers.trunc_div_mod(5, -3) == (-1, 2)
+    assert checkers.trunc_div_mod(-5, -3) == (1, -2)
+    assert checkers.trunc_div_mod(0, -3) == (0, 0)
+    assert checkers.DIVISION_CASES["division.mzn"] == checkers.DIVISION
+    assert len(checkers.DIVISION_CASES["division_mixed.mzn"]) == 28
+
+
 def stopped(**changes) -> Result:
     """What a good solver returns when it is stopped during the Golomb model."""
     good = {"exit_code": 0, "solutions": [], "status": "UNKNOWN", "errors": [], "bad_lines": []}

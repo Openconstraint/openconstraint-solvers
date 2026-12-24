@@ -1,0 +1,197 @@
+Support non-sign-fixed variables in Chuffed's int_div.
+
+Previously int_div aborted with "Cannot handle non-sign-fixed vars" (chuffed/chuffed#125) whenever
+x, y, or z could take both positive and negative values. Add DivideAll to handle mixed signs with
+bounds propagation and lazy clause explanations when any argument is not sign-fixed.
+
+--- a/chuffed/primitives/arithmetic.cpp
++++ b/chuffed/primitives/arithmetic.cpp
+@@ -661,11 +661,187 @@
+ 	}
+ };
+ 
++// z = trunc(x / y) without sign assumptions
++
++class DivideAll : public Propagator, public Checker {
++public:
++	IntView<0> x;
++	IntView<0> y;
++	IntView<0> z;
++
++	DivideAll(IntView<0> _x, IntView<0> _y, IntView<0> _z) : x(_x), y(_y), z(_z) {
++		priority = 1;
++		x.attach(this, 0, EVENT_LU);
++		y.attach(this, 1, EVENT_LU);
++		z.attach(this, 2, EVENT_LU);
++	}
++
++	static int64_t abs64(const int64_t v) { return v < 0 ? -v : v; }
++
++	static int64_t xMinFor(const int64_t abs_y, const int64_t signed_z) {
++		if (signed_z > 0) {
++			return abs_y * signed_z;
++		}
++		if (signed_z == 0) {
++			return 1 - abs_y;
++		}
++		return abs_y * (signed_z - 1) + 1;
++	}
++
++	static int64_t xMaxFor(const int64_t abs_y, const int64_t signed_z) {
++		if (signed_z > 0) {
++			return abs_y * (signed_z + 1) - 1;
++		}
++		if (signed_z == 0) {
++			return abs_y - 1;
++		}
++		return abs_y * signed_z;
++	}
++
++	static Clause* boundsReason4(IntView<0>& a, IntView<0>& b) {
++		Clause* r = Reason_new(5);
++		(*r)[1] = a.getMinLit();
++		(*r)[2] = a.getMaxLit();
++		(*r)[3] = b.getMinLit();
++		(*r)[4] = b.getMaxLit();
++		return r;
++	}
++
++	bool propagate() override {
++		bool changed = false;
++		do {
++			int64_t x_min = x.getMin();
++			int64_t x_max = x.getMax();
++			int64_t y_min = y.getMin();
++			int64_t y_max = y.getMax();
++			int64_t z_min = z.getMin();
++			int64_t z_max = z.getMax();
++			const int64_t start_x_min = x_min;
++			const int64_t start_x_max = x_max;
++			const int64_t start_y_min = y_min;
++			const int64_t start_y_max = y_max;
++			const int64_t start_z_min = z_min;
++			const int64_t start_z_max = z_max;
++
++			// Divisor cannot be 0.
++			if (y_min == 0) {
++				setDom(y, setMin, 1, y.getMinLit());
++				y_min = y.getMin();
++			}
++			if (y_max == 0) {
++				setDom(y, setMax, -1, y.getMaxLit());
++				y_max = y.getMax();
++			}
++
++			if (y_min < 0 && y_max > 0) {
++				// y still crosses 0, so |y| >= 1 gives |z| <= max(|x_min|, |x_max|).
++				const int64_t m = std::max(abs64(x_min), abs64(x_max));
++				setDom(z, setMin, std::min(-m, z.getMax() + 1), x.getMinLit(), x.getMaxLit());
++				setDom(z, setMax, std::max(m, z.getMin() - 1), x.getMinLit(), x.getMaxLit());
++				z_min = z.getMin();
++				z_max = z.getMax();
++
++				const int64_t abs_y_max = std::max(abs64(y_min), abs64(y_max));
++				const int64_t abs_z_max = std::max(abs64(z_min), abs64(z_max));
++				const int64_t x_bound = abs_y_max * (abs_z_max + 1) - 1;
++				if (x_bound < IntVar::max_limit) {
++					setDom(x, setMin, std::min(-x_bound, x.getMax() + 1), boundsReason4(y, z));
++					setDom(x, setMax, std::max(x_bound, x.getMin() - 1), boundsReason4(y, z));
++					x_min = x.getMin();
++					x_max = x.getMax();
++				}
++			} else {
++				// y is sign-fixed and non-zero.
++				// 1. Propagate z from the four corners of [x_min, x_max] x [y_min, y_max].
++				const int64_t q1 = x_min / y_min;
++				const int64_t q2 = x_min / y_max;
++				const int64_t q3 = x_max / y_min;
++				const int64_t q4 = x_max / y_max;
++				const int64_t z_min_new = std::min({q1, q2, q3, q4});
++				const int64_t z_max_new = std::max({q1, q2, q3, q4});
++				setDom(z, setMin, std::min(z_min_new, z.getMax() + 1), boundsReason4(x, y));
++				setDom(z, setMax, std::max(z_max_new, z.getMin() - 1), boundsReason4(x, y));
++				z_min = z.getMin();
++				z_max = z.getMax();
++
++				// 2. Propagate x from y and z.
++				const int64_t ay_min = (y_min >= 1) ? y_min : -y_max;
++				const int64_t ay_max = (y_min >= 1) ? y_max : -y_min;
++				const int64_t sz_min = (y_min >= 1) ? z_min : -z_max;
++				const int64_t sz_max = (y_min >= 1) ? z_max : -z_min;
++				const int64_t x_min_new = std::min(xMinFor(ay_min, sz_min), xMinFor(ay_max, sz_min));
++				const int64_t x_max_new = std::max(xMaxFor(ay_min, sz_max), xMaxFor(ay_max, sz_max));
++				setDom(x, setMin, std::min(x_min_new, x.getMax() + 1), boundsReason4(y, z));
++				setDom(x, setMax, std::max(x_max_new, x.getMin() - 1), boundsReason4(y, z));
++				x_min = x.getMin();
++				x_max = x.getMax();
++
++				// 3. Propagate y when x and z have compatible fixed signs.
++				const int64_t cur_sz_min = (y_min >= 1) ? z_min : -z_max;
++				const int64_t cur_sz_max = (y_min >= 1) ? z_max : -z_min;
++				auto y_reason = [&]() {
++					Clause* r = Reason_new(6);
++					(*r)[1] = x.getMinLit();
++					(*r)[2] = x.getMaxLit();
++					(*r)[3] = z.getMinLit();
++					(*r)[4] = z.getMaxLit();
++					(*r)[5] = (y_min >= 1) ? y.getMinLit() : y.getMaxLit();
++					return r;
++				};
++				int64_t ay_min_new = 1;
++				int64_t ay_max_new = ay_max;
++				bool tighten_y = false;
++				if (x_min >= 0 && cur_sz_min >= 0) {
++					ay_min_new = (x_min + 1 + cur_sz_max) / (cur_sz_max + 1);
++					if (cur_sz_min >= 1) {
++						ay_max_new = x_max / cur_sz_min;
++					}
++					tighten_y = true;
++				} else if (x_max <= 0 && cur_sz_max <= 0) {
++					const int64_t ax_min = -x_max;
++					const int64_t ax_max = -x_min;
++					const int64_t az_min = -cur_sz_max;
++					const int64_t az_max = -cur_sz_min;
++					ay_min_new = (ax_min + 1 + az_max) / (az_max + 1);
++					if (az_min >= 1) {
++						ay_max_new = ax_max / az_min;
++					}
++					tighten_y = true;
++				}
++				if (tighten_y) {
++					if (y_min >= 1) {
++						setDom(y, setMin, std::min(ay_min_new, y.getMax() + 1), y_reason());
++						setDom(y, setMax, std::max(ay_max_new, y.getMin() - 1), y_reason());
++					} else {
++						setDom(y, setMax, std::max(-ay_min_new, y.getMin() - 1), y_reason());
++						setDom(y, setMin, std::min(-ay_max_new, y.getMax() + 1), y_reason());
++					}
++					y_min = y.getMin();
++					y_max = y.getMax();
++				}
++			}
++
++			changed = (x_min != start_x_min || x_max != start_x_max ||
++			           y_min != start_y_min || y_max != start_y_max ||
++			           z_min != start_z_min || z_max != start_z_max);
++		} while (changed);
++
++		return true;
++	}
++
++	bool check() override {
++		const int64_t yv = y.getShadowVal();
++		return yv != 0 && (x.getShadowVal() / yv) == z.getShadowVal();
++	}
++};
++
+ // z = trunc(x / y)
+ 
+ void int_div(IntVar* x, IntVar* y, IntVar* z) {
+ 	if ((get_sign(x) == 0) || (get_sign(y) == 0) || (get_sign(z) == 0)) {
+-		CHUFFED_ERROR("Cannot handle non-sign-fixed vars\n");
++		int_rel(y, IRT_NE, 0);
++		new DivideAll(IntView<>(x), IntView<>(y), IntView<>(z));
++		return;
+ 	}
+ 	if (y->getMin() == 0) {
+ 		int_rel(y, IRT_GE, 1);

@@ -14,11 +14,16 @@ from ocs.engine import Engine
 # Seconds until a run that ignores every limit is killed.
 DEADLINE = 90
 
+# Limit for each process of a run outside a container, where Engine.run_command sets no limit.
+# This counts reserved addresses too, so it is larger than the limit for containers.
+ADDRESS_SPACE_KB = 4_000_000
+
 # Runs minizinc and reports its exit code, how many of its processes are left a second after it
 # ended, and when it started and ended. The same script runs in containers and on the host, so
 # leftover processes are counted in the same way everywhere. They are recognised by a variable
 # they inherit, and killed: they would hold the output open, and use up the test machine.
 PROBE = r"""
+[ -n "$OCS_ADDRESS_SPACE_KB" ] && ulimit -v "$OCS_ADDRESS_SPACE_KB"
 start=$(date +%s.%N)
 env OCS_MARK="$OCS_ID" "${OCS_MINIZINC:-minizinc}" "$@" & p=$!
 ( trap 'kill "$s"; exit' TERM; sleep "$OCS_DEADLINE" & s=$!; wait "$s"; kill -KILL "$p" ) \
@@ -88,9 +93,9 @@ def _probe_environment(term_after: float | None) -> dict[str, str]:
     }
 
 
-def _arguments(solver: str, args: tuple[str, ...], model: str) -> list[str]:
+def _arguments(solver: str, args: tuple[str, ...], *files: str) -> list[str]:
     options = ["--solver", solver, "--json-stream", "--output-mode", "json"]
-    return ["-c", PROBE, "sh", *options, *args, model]
+    return ["-c", PROBE, "sh", *options, *args, *files]
 
 
 def _run(command: list[str], env: Mapping[str, str] | None = None) -> Result:
@@ -115,7 +120,14 @@ class ContainerTarget:
         self.models = models
         self.user = user
 
-    def solve(self, solver: str, model: str, *args: str, term_after: float | None = None) -> Result:
+    def solve(
+        self,
+        solver: str,
+        model: str,
+        *args: str,
+        data: str | None = None,
+        term_after: float | None = None,
+    ) -> Result:
         command = self.engine.run_command(
             self.image,
             mounts={self.models: "/models"},
@@ -123,7 +135,8 @@ class ContainerTarget:
             entrypoint="sh",
             user=self.user,
         )
-        return _run([*command, *_arguments(solver, args, f"/models/{model}")])
+        files = [f"/models/{name}" for name in (model, data) if name]
+        return _run([*command, *_arguments(solver, args, *files)])
 
 
 class TreeTarget:
@@ -133,11 +146,20 @@ class TreeTarget:
         self.minizinc = minizinc
         self.models = models
 
-    def solve(self, solver: str, model: str, *args: str, term_after: float | None = None) -> Result:
+    def solve(
+        self,
+        solver: str,
+        model: str,
+        *args: str,
+        data: str | None = None,
+        term_after: float | None = None,
+    ) -> Result:
         hidden = ("MZN_SOLVER_PATH", "LD_LIBRARY_PATH")
         env = {key: value for key, value in os.environ.items() if key not in hidden}
         env |= _probe_environment(term_after)
         env["OCS_MINIZINC"] = str(self.minizinc)
+        env["OCS_ADDRESS_SPACE_KB"] = str(ADDRESS_SPACE_KB)
+        files = [str(self.models / name) for name in (model, data) if name]
         with tempfile.TemporaryDirectory(prefix="ocs-home-") as home:
             env["HOME"] = home
-            return _run(["sh", *_arguments(solver, args, str(self.models / model))], env)
+            return _run(["sh", *_arguments(solver, args, *files)], env)

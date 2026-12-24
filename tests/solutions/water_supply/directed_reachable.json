@@ -1,0 +1,8 @@
+[
+{"on_net": [true, false, false], "open": [false, false, false], "source": 1},
+{"on_net": [true, false, true], "open": [false, false, true], "source": 1},
+{"on_net": [true, true, false], "open": [true, false, false], "source": 1},
+{"on_net": [true, true, true], "open": [true, false, true], "source": 1},
+{"on_net": [true, true, true], "open": [true, true, false], "source": 1},
+{"on_net": [true, true, true], "open": [true, true, true], "source": 1}
+]

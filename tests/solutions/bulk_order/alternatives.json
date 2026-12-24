@@ -1,0 +1,5 @@
+[
+{"bags": 0, "express": false, "loose": 1.75, "small": false},
+{"bags": 1, "express": false, "loose": 0.25, "small": true},
+{"bags": 1, "express": true, "loose": 0.25, "small": true}
+]

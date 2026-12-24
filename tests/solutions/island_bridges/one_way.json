@@ -1,0 +1,12 @@
+[
+{"bridge": [false, false, false], "island": [false, false, true]},
+{"bridge": [false, false, false], "island": [false, true, false]},
+{"bridge": [false, false, false], "island": [true, false, false]},
+{"bridge": [false, false, true], "island": [true, false, true]},
+{"bridge": [false, true, false], "island": [false, true, true]},
+{"bridge": [false, true, true], "island": [true, true, true]},
+{"bridge": [true, false, false], "island": [true, true, false]},
+{"bridge": [true, false, true], "island": [true, true, true]},
+{"bridge": [true, true, false], "island": [true, true, true]},
+{"bridge": [true, true, true], "island": [true, true, true]}
+]

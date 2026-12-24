@@ -1,0 +1,18 @@
+[
+{"after": false, "before": false, "first": [{"set": [1, 2]}], "not_after": true, "not_before": true, "second": [{"set": [1, 2]}], "trend": [true, false, true, false]},
+{"after": false, "before": false, "first": [{"set": [1]}], "not_after": true, "not_before": true, "second": [{"set": [1]}], "trend": [true, false, true, false]},
+{"after": false, "before": false, "first": [{"set": [2]}], "not_after": true, "not_before": true, "second": [{"set": [2]}], "trend": [true, false, true, false]},
+{"after": false, "before": false, "first": [{"set": []}], "not_after": true, "not_before": true, "second": [{"set": []}], "trend": [true, false, true, false]},
+{"after": false, "before": true, "first": [{"set": [1, 2]}], "not_after": true, "not_before": false, "second": [{"set": [2]}], "trend": [true, true, false, false]},
+{"after": false, "before": true, "first": [{"set": [1]}], "not_after": true, "not_before": false, "second": [{"set": [1, 2]}], "trend": [true, true, false, false]},
+{"after": false, "before": true, "first": [{"set": [1]}], "not_after": true, "not_before": false, "second": [{"set": [2]}], "trend": [true, true, false, false]},
+{"after": false, "before": true, "first": [{"set": []}], "not_after": true, "not_before": false, "second": [{"set": [1, 2]}], "trend": [true, true, false, false]},
+{"after": false, "before": true, "first": [{"set": []}], "not_after": true, "not_before": false, "second": [{"set": [1]}], "trend": [true, true, false, false]},
+{"after": false, "before": true, "first": [{"set": []}], "not_after": true, "not_before": false, "second": [{"set": [2]}], "trend": [true, true, false, false]},
+{"after": true, "before": false, "first": [{"set": [1, 2]}], "not_after": false, "not_before": true, "second": [{"set": [1]}], "trend": [false, false, true, true]},
+{"after": true, "before": false, "first": [{"set": [1, 2]}], "not_after": false, "not_before": true, "second": [{"set": []}], "trend": [false, false, true, true]},
+{"after": true, "before": false, "first": [{"set": [1]}], "not_after": false, "not_before": true, "second": [{"set": []}], "trend": [false, false, true, true]},
+{"after": true, "before": false, "first": [{"set": [2]}], "not_after": false, "not_before": true, "second": [{"set": [1, 2]}], "trend": [false, false, true, true]},
+{"after": true, "before": false, "first": [{"set": [2]}], "not_after": false, "not_before": true, "second": [{"set": [1]}], "trend": [false, false, true, true]},
+{"after": true, "before": false, "first": [{"set": [2]}], "not_after": false, "not_before": true, "second": [{"set": []}], "trend": [false, false, true, true]}
+]

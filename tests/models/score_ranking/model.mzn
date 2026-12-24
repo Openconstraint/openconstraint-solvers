@@ -1,0 +1,20 @@
+% Rank scores from low to high. Break ties by the original index.
+include "sort.mzn";
+include "arg_sort.mzn";
+include "arg_min.mzn";
+include "arg_max.mzn";
+int: scores;
+int: low;
+int: high;
+int: largest_sum;
+array[1..scores] of var low..high: score;
+array[1..scores] of var low..high: ordered;
+array[1..scores] of var 1..scores: ranking;
+var 1..scores: lowest;
+var 1..scores: highest;
+constraint abs(sum(score)) <= largest_sum;
+constraint sort(score, ordered);
+constraint arg_sort(score, ranking);
+constraint lowest = arg_min(score);
+constraint highest = arg_max(score);
+solve satisfy;

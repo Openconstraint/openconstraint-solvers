@@ -14,6 +14,9 @@ ABSENT = ("manifest unknown", "name unknown", "not found", "denied", "unauthoriz
 
 TAIL_LINES = 40
 
+# Limit for a container that runs the image. The tests run four at a time.
+MEMORY = "2g"
+
 
 class EngineError(RuntimeError):
     """The container tool failed, or is not the one that was asked for."""
@@ -121,6 +124,9 @@ class Engine:
         command = [self.name, "run", "--rm", "--network", "none", "--read-only"]
         command += ["--tmpfs", "/tmp", "--cap-drop", "ALL"]
         command += ["--security-opt", "no-new-privileges"]
+        # An endless loop in MiniZinc once used up all memory of the test machine. The second limit
+        # is for memory and swap together, so there is no swap.
+        command += ["--memory", MEMORY, "--memory-swap", MEMORY]
         # Never look for a missing local image on Docker Hub.
         command += ["--pull", "never"]
         for source, destination in (mounts or {}).items():

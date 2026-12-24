@@ -1,0 +1,6 @@
+[
+{"answer": [false, true], "first_no": -2, "first_yes": -1, "number": [0, 1], "place": -1, "wanted": 1},
+{"answer": [false, true], "first_no": -2, "first_yes": -1, "number": [0, 1], "place": -2, "wanted": 0},
+{"answer": [true, false], "first_no": -1, "first_yes": -2, "number": [1, 0], "place": -1, "wanted": 0},
+{"answer": [true, false], "first_no": -1, "first_yes": -2, "number": [1, 0], "place": -2, "wanted": 1}
+]

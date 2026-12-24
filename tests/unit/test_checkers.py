@@ -4,6 +4,7 @@ from itertools import combinations, permutations, product
 
 import checkers
 import pytest
+from reference import canonical
 
 from ocs.runner import Result
 
@@ -13,51 +14,6 @@ def test_queens():
     assert not checkers.queens({"q": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]})  # one diagonal
     assert not checkers.queens({"q": [1, 1, 6, 8, 10, 5, 9, 2, 4, 7]})  # same row
     assert not checkers.queens({"q": [1, 3, 5, 2, 4]})  # wrong size
-
-
-def test_sudoku():
-    rows = list(permutations(range(1, 5)))
-    choices = [[row for row in rows if row[i] == clue] for i, clue in enumerate([1, 4, 4, 1])]
-    assert sum(checkers.sudoku({"grid": grid}) for grid in product(*choices)) == 2
-    latin = [[1, 2, 3, 4], [2, 4, 1, 3], [3, 1, 4, 2], [4, 3, 2, 1]]
-    assert not checkers.sudoku({"grid": latin})  # valid rows and columns, invalid blocks
-
-
-def test_magic_square():
-    a, b, c = [8, 1, 6], [3, 5, 7], [4, 9, 2]
-    assert checkers.magic_square({"square": [a, b, c]})
-    assert not checkers.magic_square({"square": [b, a, c]})  # diagonals
-    assert not checkers.magic_square({"square": [[5] * 3] * 3})
-
-
-def test_all_interval_series():
-    assert sum(checkers.all_interval_series({"series": s}) for s in permutations(range(6))) == 24
-    assert not checkers.all_interval_series({"series": [0, 1, 2, 3, 4, 5]})
-
-
-def test_send_more_money():
-    digits = {"S": 9, "E": 5, "N": 6, "D": 7, "M": 1, "O": 0, "R": 8, "Y": 2}
-    assert checkers.send_more_money(digits)  # 9567 + 1085 = 10652
-    assert not checkers.send_more_money(digits | {"Y": 3})
-
-
-def test_stable_marriage():
-    matches = product(permutations((1, 2, 3)), repeat=2)
-    stable = [(w, h) for w, h in matches if checkers.stable_marriage({"wife": w, "husband": h})]
-    assert stable == [((2, 1, 3), (2, 1, 3))]
-
-
-def test_nonogram():
-    a, b, c = [1, 1, 2, 1, 1], [1, 2, 2, 2, 1], [2] * 5
-    assert checkers.nonogram({"grid": [a, b, c, b, a]})
-    assert not checkers.nonogram({"grid": [a, b, c, [2, 1, 2, 1, 2], a]})
-
-
-def test_nurse_rostering():
-    first, last = (1, 2, 2, 3), (1, 2, 3, 2)
-    middle_days = product(set(permutations(first)), repeat=3)
-    rosters = (list(zip(first, *middle, last, strict=True)) for middle in middle_days)
-    assert sum(checkers.nurse_rostering({"shift": roster}) for roster in rosters) == 20
 
 
 def test_tsp():
@@ -175,8 +131,8 @@ def test_division():
     assert checkers.trunc_div_mod(5, -3) == (-1, 2)
     assert checkers.trunc_div_mod(-5, -3) == (1, -2)
     assert checkers.trunc_div_mod(0, -3) == (0, 0)
-    assert checkers.DIVISION_CASES["division.mzn"] == checkers.DIVISION
-    assert len(checkers.DIVISION_CASES["division_mixed.mzn"]) == 28
+    assert checkers.DIVISION_CASES["division"] == checkers.DIVISION
+    assert len(checkers.DIVISION_CASES["division_mixed"]) == 28
 
 
 def stopped(**changes) -> Result:
@@ -205,3 +161,45 @@ def test_stopped_solver_may_have_found_something_or_nothing():
 )
 def test_stopped_solver_must_not_claim_or_crash(wrong):
     assert checkers.stopped_problems(stopped(**wrong)) != []
+
+
+SOLUTIONS = [{"x": [1, 2]}, {"x": [2, 1]}]
+EXPECTED = [canonical(solution) for solution in SOLUTIONS]
+
+
+def answer(solutions, status) -> Result:
+    return stopped(solutions=solutions, status=status)
+
+
+def test_solution_set():
+    problems = checkers.solution_set_problems
+    assert problems(answer(SOLUTIONS[::-1], "ALL_SOLUTIONS"), EXPECTED, True) == []
+    assert problems(answer(SOLUTIONS[1:], None), EXPECTED, False) == []
+    for complete in (True, False):
+        assert problems(answer([], "UNSATISFIABLE"), [], complete) == []
+
+
+@pytest.mark.parametrize(
+    "solutions, status, expected, complete, problem",
+    [
+        (SOLUTIONS[:1], "ALL_SOLUTIONS", EXPECTED, True, 'missing: {"x": [2, 1]}'),
+        ([*SOLUTIONS, {"x": [1, 1]}], "ALL_SOLUTIONS", EXPECTED, True, 'invalid: {"x": [1, 1]}'),
+        (
+            [*SOLUTIONS, SOLUTIONS[0]],
+            "ALL_SOLUTIONS",
+            EXPECTED,
+            True,
+            'found 2 times: {"x": [1, 2]}',
+        ),
+        ([{"x": [True, 2]}], None, EXPECTED, False, 'invalid: {"x": [true, 2]}'),
+        (SOLUTIONS, None, EXPECTED, True, "status None instead of ALL_SOLUTIONS"),
+        (SOLUTIONS, None, EXPECTED, False, "2 solutions instead of one"),
+        ([], None, EXPECTED, False, "0 solutions instead of one"),
+        ([], "UNSATISFIABLE", EXPECTED, False, "status UNSATISFIABLE instead of None"),
+        ([], "UNKNOWN", [], False, "status UNKNOWN instead of UNSATISFIABLE"),
+        (SOLUTIONS[:1], "ALL_SOLUTIONS", [], True, 'invalid: {"x": [1, 2]}'),
+    ],
+)
+def test_wrong_solution_set(solutions, status, expected, complete, problem):
+    result = answer(solutions, status)
+    assert problem in checkers.solution_set_problems(result, expected, complete)

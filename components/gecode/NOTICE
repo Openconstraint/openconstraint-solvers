@@ -1,0 +1,5 @@
+This build of Gecode is modified. The changes are the files in components/gecode/patches/ of
+https://github.com/Openconstraint/openconstraint-solvers, under the same licence as Gecode:
+
+01-channel-set-to-booleans.patch: link_set_to_booleans takes the elements into account that are
+known from the start, instead of accepting wrong solutions.

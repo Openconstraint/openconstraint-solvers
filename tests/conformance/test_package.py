@@ -53,7 +53,7 @@ def contents(tree) -> dict[str, tuple[str, bool]]:
 
 
 def assert_solves_knapsack(target):
-    result = target.solve(GECODE, "knapsack.mzn")
+    result = target.solve(GECODE, "knapsack/model.mzn")
     assert result.errors == []
     assert checkers.knapsack_value(result.solutions[-1]) == checkers.KNAPSACK_OPTIMUM
     assert result.leftover == 0
@@ -74,6 +74,19 @@ def test_every_component_has_licence_files(project, tree):
         notice = component.dir / "NOTICE"
         if notice.exists():
             assert (directory / "NOTICE").read_bytes() == notice.read_bytes()
+
+
+def test_every_global_library_has_an_instance(tree):
+    """Flag new entries in globals.mzn when upgrading MiniZinc."""
+    include = re.compile(r'^\s*include\s+"([^"]+)"', re.MULTILINE)
+    globals_file = tree / "share/minizinc/std/globals.mzn"
+    libraries = set(include.findall(globals_file.read_text()))
+    assert libraries
+    covered = set()
+    for model in MODELS.glob("*/model.mzn"):
+        if any(model.parent.glob("*.json")):
+            covered.update(include.findall(model.read_text()))
+    assert libraries - covered == set()
 
 
 def test_no_python_in_tree(tree):
@@ -149,7 +162,7 @@ def test_solvers_work_from_a_read_only_tree(engine, unpacked, project, tmp_path)
     subprocess.run(["chmod", "-R", "a-w", copy], check=True)
     try:
         solvers = [c.solver.id for c in project.components.values() if c.solver]
-        results = {solver: target.solve(solver, "queens.mzn") for solver in solvers}
+        results = {solver: target.solve(solver, "queens/model.mzn") for solver in solvers}
     finally:
         subprocess.run(["chmod", "-R", "u+w", copy], check=True)
     failed = {
@@ -167,7 +180,9 @@ def test_first_starts_at_the_same_time(engine, unpacked, component, tmp_path):
         pytest.skip("the containers are always read-only")
     target = copy_without_times(unpacked, tmp_path / "copy")
     with ThreadPoolExecutor(20) as pool:
-        runs = [pool.submit(target.solve, component.solver.id, "queens.mzn") for _ in range(20)]
+        runs = [
+            pool.submit(target.solve, component.solver.id, "queens/model.mzn") for _ in range(20)
+        ]
     results = [run.result() for run in runs]
     assert [any(map(checkers.queens, result.solutions)) for result in results] == [True] * 20
 

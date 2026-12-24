@@ -1,0 +1,1 @@
+{"arcs": [[1, 2], [2, 1], [2, 3]], "balance": [1, 1, -2], "unit_cost": [1, 1, 2], "capacity": 3, "budget": 8}

@@ -1,0 +1,28 @@
+% Temperatures on consecutive days, and the days with frost. Say how both develop.
+include "all_different.mzn";
+include "all_equal.mzn";
+include "decreasing.mzn";
+include "increasing.mzn";
+include "strictly_decreasing.mzn";
+include "strictly_increasing.mzn";
+int: first;
+int: last;
+int: low;
+int: high;
+array[first..last] of var low..high: temperature;
+array[first..last] of var bool: frost;
+array[1..6] of var bool: trend;
+array[1..5] of var bool: frost_trend;
+constraint forall(day in first..last)(frost[day] <-> temperature[day] < 0);
+constraint trend[1] <-> increasing(temperature);
+constraint trend[2] <-> strictly_increasing(temperature);
+constraint trend[3] <-> decreasing(temperature);
+constraint trend[4] <-> strictly_decreasing(temperature);
+constraint trend[5] <-> all_equal(temperature);
+constraint trend[6] <-> all_different(temperature);
+constraint frost_trend[1] <-> increasing(frost);
+constraint frost_trend[2] <-> strictly_increasing(frost);
+constraint frost_trend[3] <-> decreasing(frost);
+constraint frost_trend[4] <-> strictly_decreasing(frost);
+constraint frost_trend[5] <-> all_equal(frost);
+solve satisfy;

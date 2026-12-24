@@ -3,7 +3,11 @@ ARG BUILD_IMAGE
 FROM ${BUILD_IMAGE} AS build
 ARG JOBS=4
 COPY sources/ /sources/
+COPY patches/ /patches/
 RUN mkdir /src && tar -xzf /sources/gecode.tar.gz -C /src --strip-components=1 \
+ && for patch in /patches/*.patch; do \
+      patch -d /src -p1 --fuzz=0 < "${patch}" || exit 1; \
+    done \
  && cmake -S /src -B /build -DCMAKE_BUILD_TYPE=Release \
       -DCMAKE_INSTALL_PREFIX=/install -DCMAKE_INSTALL_LIBDIR=lib \
       -DCMAKE_EXE_LINKER_FLAGS="-static-libstdc++ -static-libgcc -Wl,--as-needed" \

@@ -1,0 +1,6 @@
+[
+{"accepted": true, "pay": 4, "shift": [1, 1, 2]},
+{"accepted": true, "pay": 5, "shift": [1, 2, 2]},
+{"accepted": true, "pay": 5, "shift": [2, 1, 2]},
+{"accepted": true, "pay": 6, "shift": [2, 2, 2]}
+]

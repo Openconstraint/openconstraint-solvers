@@ -1,0 +1,20 @@
+% Numbers on a board are replaced by new ones: only the first one, all at once, or one by one.
+include "write.mzn";
+include "writes.mzn";
+include "writes_seq.mzn";
+int: first;
+int: last;
+int: changes;
+int: low;
+int: high;
+array[first..last] of var low..high: before;
+array[1..changes] of var first..last: place;
+array[1..changes] of var low..high: number;
+array[first..last] of var low..high: after;
+var bool: first_only;
+var bool: all_at_once;
+var bool: one_by_one;
+constraint first_only <-> write(before, place[1], number[1], after);
+constraint all_at_once <-> writes(before, place, number, after);
+constraint one_by_one <-> writes_seq(before, place, number, after);
+solve satisfy;

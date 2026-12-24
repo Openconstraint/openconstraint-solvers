@@ -1,0 +1,6 @@
+[
+{"area": -2, "comparison": [false, true, false, false], "gap": 3, "larger": 1, "smaller": -2, "square": 1, "x": 1, "y": -2},
+{"area": -2, "comparison": [false, true, false, false], "gap": 3, "larger": 2, "smaller": -1, "square": 4, "x": 2, "y": -1},
+{"area": -2, "comparison": [false, true, true, true], "gap": 3, "larger": 1, "smaller": -2, "square": 4, "x": -2, "y": 1},
+{"area": -2, "comparison": [false, true, true, true], "gap": 3, "larger": 2, "smaller": -1, "square": 1, "x": -1, "y": 2}
+]

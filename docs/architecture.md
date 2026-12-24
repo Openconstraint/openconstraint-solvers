@@ -78,7 +78,8 @@ toolchains.toml          build images, Rust and JDK, pinned by digest or checksu
 dist/Containerfile       assembles runtime and dist images
 src/ocs/                 Python CLI, developer and CI use only
 tests/
-  models/                MiniZinc models with expected results
+  models/                one directory for each model: model.mzn, and a JSON file for each instance
+  solutions/             all solutions of each instance
   conformance/           conformance cases and solution checkers
   unit/                  fast tests of ocs itself
 docs/
@@ -315,7 +316,7 @@ For [Phase 5](roadmap.md#phase-5-releases), test the same install tree in an ind
 - **User:** a fixed non-root numeric UID, which Kubernetes' `runAsNonRoot` check needs **[A]**.
 - **OCI only:** no `HEALTHCHECK`, since it is a Docker extension that the OCI image format does not carry **[A]**. No Docker-only build features. `Containerfile`s must build with both `docker build` and `podman build`.
 
-The official MiniZinc bundle ran correctly under both Docker 29.10 and Podman 6.2 with a read-only root filesystem, a non-root user, all capabilities dropped, no network, and a temporary `/tmp` **[T]**. That matches a restricted Kubernetes pod, so our tests use the same settings. Without a writable temporary directory it fails in both **[T]**.
+The official MiniZinc bundle ran correctly under both Docker 29.10 and Podman 6.2 with a read-only root filesystem, a non-root user, all capabilities dropped, no network, and a temporary `/tmp` **[T]**. That matches a restricted Kubernetes pod, so our tests use the same settings. They also limit each container to 2 GB of memory without swap, and each process of the unpacked archive to 4 GB of addresses, so that an [endless loop](solver-matrix.md#minizinc-and-intersections-that-never-end) cannot stop the test machine. Without a writable temporary directory it fails in both **[T]**.
 
 **Check which engine answers.** The `docker` command can be connected to Podman through `DOCKER_HOST`, and then a "Docker" test silently tests Podman. This happened during this research; the results above are from a repeat against the real Docker daemon **[T]**. `ocs` therefore asks the server what it is and stops if it does not match `--engine`.
 
@@ -343,12 +344,14 @@ Conformance cases for each solver, filtered by its declared capabilities:
 1. Satisfaction, with the solution checked against the model
 2. Optimisation, with a known optimum
 3. Infeasibility
-4. All solutions, with a known count, and `-n`
+4. All solutions, compared one by one with a stored list, and `-n`
 5. Time limit on a hard model: returns within limit plus a tolerance, leaves no process behind
 6. Intermediate solutions
 7. JSON output: every line parses, and values have the right types
 8. Integer, float and set variables where supported
 9. Regression models from upstream bug reports
+
+**Stored solutions.** Small models have several instances, with their data in `tests/models/<model>/<instance>.json`. MiniZinc and Python read the same file, so no data is written twice. `tests/conformance/reference.py` finds all solutions by trying all values, without MiniZinc or a solver, and stores them in `tests/solutions/`. The unit tests check that the files still hold what it finds, and the conformance tests compare every solver with them. An instance whose name ends in `_unsat` has no solution.
 
 An undeclared capability is tested too: the solver must fail clearly or return `UNKNOWN`, never a wrong answer. Solutions are checked independently, because two solvers agreeing is not proof.
 

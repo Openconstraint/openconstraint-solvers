@@ -1,0 +1,10 @@
+[
+{"club": [1], "clubs": {"set": [1]}, "members": {"set": [1]}, "people": {"set": [1]}, "their_clubs": {"set": [1]}},
+{"club": [1], "clubs": {"set": [1]}, "members": {"set": [1]}, "people": {"set": []}, "their_clubs": {"set": []}},
+{"club": [1], "clubs": {"set": []}, "members": {"set": []}, "people": {"set": [1]}, "their_clubs": {"set": [1]}},
+{"club": [1], "clubs": {"set": []}, "members": {"set": []}, "people": {"set": []}, "their_clubs": {"set": []}},
+{"club": [2], "clubs": {"set": [1]}, "members": {"set": []}, "people": {"set": [1]}, "their_clubs": {"set": [2]}},
+{"club": [2], "clubs": {"set": [1]}, "members": {"set": []}, "people": {"set": []}, "their_clubs": {"set": []}},
+{"club": [2], "clubs": {"set": []}, "members": {"set": []}, "people": {"set": [1]}, "their_clubs": {"set": [2]}},
+{"club": [2], "clubs": {"set": []}, "members": {"set": []}, "people": {"set": []}, "their_clubs": {"set": []}}
+]

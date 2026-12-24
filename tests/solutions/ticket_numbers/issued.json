@@ -1,0 +1,15 @@
+[
+{"blank": 1, "distinct": 3, "free": 1, "frequency": [1, 1], "ordered": [0, 1, 2], "ticket": [0, 1, 2], "twos": 1, "unique_issued": true, "unique_paid": true},
+{"blank": 1, "distinct": 3, "free": 1, "frequency": [1, 1], "ordered": [0, 1, 2], "ticket": [0, 2, 1], "twos": 1, "unique_issued": true, "unique_paid": true},
+{"blank": 1, "distinct": 3, "free": 1, "frequency": [1, 1], "ordered": [0, 1, 2], "ticket": [1, 0, 2], "twos": 1, "unique_issued": true, "unique_paid": true},
+{"blank": 1, "distinct": 3, "free": 1, "frequency": [1, 1], "ordered": [0, 1, 2], "ticket": [1, 2, 0], "twos": 1, "unique_issued": true, "unique_paid": true},
+{"blank": 1, "distinct": 3, "free": 1, "frequency": [1, 1], "ordered": [0, 1, 2], "ticket": [2, 0, 1], "twos": 1, "unique_issued": true, "unique_paid": true},
+{"blank": 1, "distinct": 3, "free": 1, "frequency": [1, 1], "ordered": [0, 1, 2], "ticket": [2, 1, 0], "twos": 1, "unique_issued": true, "unique_paid": true},
+{"blank": 2, "distinct": 2, "free": 2, "frequency": [0, 1], "ordered": [0, 0, 2], "ticket": [0, 0, 2], "twos": 1, "unique_issued": true, "unique_paid": true},
+{"blank": 2, "distinct": 2, "free": 2, "frequency": [0, 1], "ordered": [0, 0, 2], "ticket": [0, 2, 0], "twos": 1, "unique_issued": true, "unique_paid": true},
+{"blank": 2, "distinct": 2, "free": 2, "frequency": [0, 1], "ordered": [0, 0, 2], "ticket": [2, 0, 0], "twos": 1, "unique_issued": true, "unique_paid": true},
+{"blank": 2, "distinct": 2, "free": 2, "frequency": [1, 0], "ordered": [0, 0, 1], "ticket": [0, 0, 1], "twos": 0, "unique_issued": true, "unique_paid": true},
+{"blank": 2, "distinct": 2, "free": 2, "frequency": [1, 0], "ordered": [0, 0, 1], "ticket": [0, 1, 0], "twos": 0, "unique_issued": true, "unique_paid": true},
+{"blank": 2, "distinct": 2, "free": 2, "frequency": [1, 0], "ordered": [0, 0, 1], "ticket": [1, 0, 0], "twos": 0, "unique_issued": true, "unique_paid": true},
+{"blank": 3, "distinct": 1, "free": 3, "frequency": [0, 0], "ordered": [0, 0, 0], "ticket": [0, 0, 0], "twos": 0, "unique_issued": true, "unique_paid": true}
+]

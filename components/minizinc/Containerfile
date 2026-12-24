@@ -3,12 +3,16 @@ ARG BUILD_IMAGE
 FROM ${BUILD_IMAGE} AS build
 ARG JOBS=4
 COPY sources/ /sources/
+COPY patches/ /patches/
 COPY deps/cbc/ /cbc/
 # MiniZinc silently leaves out CBC when it cannot find it, hence the check at the end.
 # It loads HiGHS and SCIP by name at run time. The RUNPATH leads to their own directories.
 RUN for name in minizinc mimalloc tree-sitter tree-feller; do \
       mkdir -p "/src/${name}" \
       && tar -xzf "/sources/${name}.tar.gz" -C "/src/${name}" --strip-components=1 || exit 1; \
+    done \
+ && for patch in /patches/*.patch; do \
+      patch -d /src/minizinc -p1 --fuzz=0 < "${patch}" || exit 1; \
     done \
  && cmake -S /src/minizinc -B /build -DCMAKE_BUILD_TYPE=Release \
       -DCMAKE_INSTALL_PREFIX=/install -DCMAKE_INSTALL_LIBDIR=lib \

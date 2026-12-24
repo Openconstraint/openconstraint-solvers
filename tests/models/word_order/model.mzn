@@ -1,0 +1,20 @@
+% Compare two words like a dictionary does. They can have different lengths.
+include "lex_greater.mzn";
+include "lex_greatereq.mzn";
+include "lex_less.mzn";
+include "lex_lesseq.mzn";
+int: low;
+int: high;
+int: first_length;
+int: second_length;
+array[1..first_length] of var low..high: first;
+array[1..second_length] of var low..high: second;
+var bool: before;
+var bool: not_after;
+var bool: after;
+var bool: not_before;
+constraint before <-> lex_less(first, second);
+constraint not_after <-> lex_lesseq(first, second);
+constraint after <-> lex_greater(first, second);
+constraint not_before <-> lex_greatereq(first, second);
+solve satisfy;

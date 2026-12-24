@@ -1,0 +1,26 @@
+Fix a crash when a linear condition is simplified twice.
+
+The optimiser records where each variable occurs. rebuild_linear restores this record for the new
+constraint, and then adds annotations to it, such as defines_var(b) for a condition b <-> (...). It
+does not record these, which is right: they are not uses of b. But if b occurs nowhere else, it has
+no entry at all. If the constraint was then simplified again, for example because a factor turned
+out to be 1, VarOccurrences::remove looked for b and followed a null pointer. The assertion before
+that is not in a release build.
+
+No entry now means no occurrences, as in VarOccurrences::occurrences and usages. Recording the
+annotation instead also stops the crash, but then MiniZinc keeps variables that it can leave out.
+
+--- a/lib/optimize.cpp
++++ b/lib/optimize.cpp
+@@ -91,7 +91,10 @@
+ 
+ int VarOccurrences::remove(VarDecl* v, Item* i) {
+   auto vi = itemMap.find(v->id()->decl()->id());
+-  assert(vi.first);
++  if (!vi.first) {
++    // Not every annotation is counted: v can occur only in the defines_var(v) of its own item.
++    return 0;
++  }
+   vi.second->erase(i);
+   return static_cast<int>(vi.second->size());
+ }

@@ -1,0 +1,17 @@
+[
+{"table_number": [2, 2, 2]},
+{"table_number": [2, 2, 3]},
+{"table_number": [2, 2, null]},
+{"table_number": [2, 3, 1]},
+{"table_number": [2, 3, 2]},
+{"table_number": [2, 3, 3]},
+{"table_number": [2, 3, null]},
+{"table_number": [2, null, 2]},
+{"table_number": [2, null, 3]},
+{"table_number": [2, null, null]},
+{"table_number": [null, 2, 2]},
+{"table_number": [null, 2, 3]},
+{"table_number": [null, 2, null]},
+{"table_number": [null, null, 2]},
+{"table_number": [null, null, null]}
+]

@@ -1,0 +1,32 @@
+% Zero means no ticket. Count and sort the numbers, allowing selected repeats.
+include "all_different_except.mzn";
+include "all_different_except_0.mzn";
+include "among_fn.mzn";
+include "count.mzn";
+include "count_fn.mzn";
+include "nvalue_fn.mzn";
+include "sort_fn.mzn";
+include "global_cardinality_fn.mzn";
+include "global_cardinality_closed_fn.mzn";
+int: people;
+set of int: exempt;
+bool: closed;
+array[1..people] of var 0..2: ticket;
+array[1..people] of var 0..2: ordered;
+array[1..2] of var 0..people: frequency;
+var 0..people: blank;
+var 0..people: twos;
+var 0..people: free;
+var 1..3: distinct;
+var bool: unique_paid;
+var bool: unique_issued;
+constraint unique_paid <-> all_different_except(ticket, exempt);
+constraint unique_issued <-> all_different_except_0(ticket);
+constraint ordered = sort(ticket);
+constraint blank = count(ticket, 0);
+constraint count(ticket, 2, twos);
+constraint free = among(ticket, exempt);
+constraint distinct = nvalue(ticket);
+constraint if closed then frequency = global_cardinality_closed(ticket, [1,2])
+    else frequency = global_cardinality(ticket, [1,2]) endif;
+solve satisfy;

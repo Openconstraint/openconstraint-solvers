@@ -1,0 +1,69 @@
+Fix table and inverse for negative values.
+
+Since "Use unsigned integers for vector sizes and capacities"
+(https://github.com/chuffed/chuffed/commit/ba3ca7c165), the loops over vectors count with unsigned
+int. Adding a negative offset to such a counter gives a large positive number, and getLit, setMin
+and setMax take 64 bits, so it stays one. getLit then takes the value for one that is too large,
+and the clause is always true. table lost its clauses for negative values, inverse lost all of
+them, and both accepted wrong solutions. element_int did not limit its index.
+
+--- a/chuffed/globals/alldiff.cpp
++++ b/chuffed/globals/alldiff.cpp
+@@ -1065,11 +1065,12 @@
+ 
+ void inverse(vec<IntVar*>& x, vec<IntVar*>& y, int o1, int o2, ConLevel cl) {
+ 	assert(x.size() == y.size());
+-	for (unsigned int i = 0; i < x.size(); i++) {
++	const int size = static_cast<int>(x.size());
++	for (int i = 0; i < size; i++) {
+ 		TL_SET(x[i], setMin, o1);
+-		TL_SET(x[i], setMax, o1 + x.size() - 1);
++		TL_SET(x[i], setMax, o1 + size - 1);
+ 		TL_SET(y[i], setMin, o2);
+-		TL_SET(y[i], setMax, o2 + x.size() - 1);
++		TL_SET(y[i], setMax, o2 + size - 1);
+ 	}
+ 	if (cl == CL_BND) {
+ 		vec<IntView<> > u;
+@@ -1098,8 +1099,8 @@
+ 	for (unsigned int i = 0; i < y.size(); i++) {
+ 		y[i]->specialiseToEL();
+ 	}
+-	for (unsigned int i = 0; i < x.size(); i++) {
+-		for (unsigned int j = 0; j < y.size(); j++) {
++	for (int i = 0; i < size; i++) {
++		for (int j = 0; j < size; j++) {
+ 			sat.addClause(x[i]->getLit(o1 + j, LR_NE), y[j]->getLit(o2 + i, LR_EQ));
+ 			sat.addClause(x[i]->getLit(o1 + j, LR_EQ), y[j]->getLit(o2 + i, LR_NE));
+ 		}
+--- a/chuffed/globals/table.cpp
++++ b/chuffed/globals/table.cpp
+@@ -59,13 +59,14 @@
+ 			}
+ 		}
+ 		for (unsigned int i = 0; i < sup.size(); i++) {
++			const int value = static_cast<int>(i) + sup_off;
+ 			if (sup[i].size() == 0) {
+-				int_rel(x[w], IRT_NE, i + sup_off);
++				int_rel(x[w], IRT_NE, value);
+ 				continue;
+ 			}
+ 			assert(sup[i].size() >= 1);
+-			assert(static_cast<int>(i + sup_off) <= x[w]->getMax());
+-			sup[i].push(x[w]->getLit(i + sup_off, LR_NE));
++			assert(value <= x[w]->getMax());
++			sup[i].push(x[w]->getLit(value, LR_NE));
+ 			const Lit p = sup[i][0];
+ 			sup[i][0] = sup[i].last();
+ 			sup[i].last() = p;
+--- a/chuffed/primitives/element.cpp
++++ b/chuffed/primitives/element.cpp
+@@ -46,7 +46,7 @@
+ 
+ void array_int_element(IntVar* _x, vec<int>& a, IntVar* _y, int offset) {
+ 	TL_SET(_x, setMin, offset);
+-	TL_SET(_x, setMax, a.size() - 1 + offset);
++	TL_SET(_x, setMax, static_cast<int>(a.size()) - 1 + offset);
+ 
+ 	vec<int> z;
+ 	for (int i = _x->getMin() - offset; i <= _x->getMax() - offset; i++) {

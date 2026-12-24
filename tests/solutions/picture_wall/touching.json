@@ -1,0 +1,18 @@
+[
+{"height": [1, 1], "not_strict": false, "strict": false, "width": [1, 1], "x": [0, 0], "y": [0, 0]},
+{"height": [1, 1], "not_strict": false, "strict": false, "width": [1, 1], "x": [0, 0], "y": [1, 1]},
+{"height": [1, 1], "not_strict": false, "strict": false, "width": [1, 1], "x": [1, 1], "y": [0, 0]},
+{"height": [1, 1], "not_strict": false, "strict": false, "width": [1, 1], "x": [1, 1], "y": [1, 1]},
+{"height": [1, 1], "not_strict": true, "strict": true, "width": [1, 1], "x": [0, 0], "y": [0, 1]},
+{"height": [1, 1], "not_strict": true, "strict": true, "width": [1, 1], "x": [0, 0], "y": [1, 0]},
+{"height": [1, 1], "not_strict": true, "strict": true, "width": [1, 1], "x": [0, 1], "y": [0, 0]},
+{"height": [1, 1], "not_strict": true, "strict": true, "width": [1, 1], "x": [0, 1], "y": [0, 1]},
+{"height": [1, 1], "not_strict": true, "strict": true, "width": [1, 1], "x": [0, 1], "y": [1, 0]},
+{"height": [1, 1], "not_strict": true, "strict": true, "width": [1, 1], "x": [0, 1], "y": [1, 1]},
+{"height": [1, 1], "not_strict": true, "strict": true, "width": [1, 1], "x": [1, 0], "y": [0, 0]},
+{"height": [1, 1], "not_strict": true, "strict": true, "width": [1, 1], "x": [1, 0], "y": [0, 1]},
+{"height": [1, 1], "not_strict": true, "strict": true, "width": [1, 1], "x": [1, 0], "y": [1, 0]},
+{"height": [1, 1], "not_strict": true, "strict": true, "width": [1, 1], "x": [1, 0], "y": [1, 1]},
+{"height": [1, 1], "not_strict": true, "strict": true, "width": [1, 1], "x": [1, 1], "y": [0, 1]},
+{"height": [1, 1], "not_strict": true, "strict": true, "width": [1, 1], "x": [1, 1], "y": [1, 0]}
+]

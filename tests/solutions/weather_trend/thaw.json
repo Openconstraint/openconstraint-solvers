@@ -1,0 +1,4 @@
+[
+{"frost": [true, false], "frost_trend": [false, false, true, true, false], "temperature": [-1, 0], "trend": [true, true, false, false, false, true]},
+{"frost": [true, false], "frost_trend": [false, false, true, true, false], "temperature": [-1, 1], "trend": [true, true, false, false, false, true]}
+]

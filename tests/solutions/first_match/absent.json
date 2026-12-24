@@ -1,0 +1,18 @@
+[
+{"answer": [false, false, false], "first_no": 1, "first_yes": null, "number": [0, 0, 0], "place": 1, "wanted": 0},
+{"answer": [false, false, false], "first_no": 1, "first_yes": null, "number": [0, 0, 0], "place": null, "wanted": 1},
+{"answer": [false, false, true], "first_no": 1, "first_yes": 3, "number": [0, 0, 1], "place": 1, "wanted": 0},
+{"answer": [false, false, true], "first_no": 1, "first_yes": 3, "number": [0, 0, 1], "place": 3, "wanted": 1},
+{"answer": [false, true, false], "first_no": 1, "first_yes": 2, "number": [0, 1, 0], "place": 1, "wanted": 0},
+{"answer": [false, true, false], "first_no": 1, "first_yes": 2, "number": [0, 1, 0], "place": 2, "wanted": 1},
+{"answer": [false, true, true], "first_no": 1, "first_yes": 2, "number": [0, 1, 1], "place": 1, "wanted": 0},
+{"answer": [false, true, true], "first_no": 1, "first_yes": 2, "number": [0, 1, 1], "place": 2, "wanted": 1},
+{"answer": [true, false, false], "first_no": 2, "first_yes": 1, "number": [1, 0, 0], "place": 1, "wanted": 1},
+{"answer": [true, false, false], "first_no": 2, "first_yes": 1, "number": [1, 0, 0], "place": 2, "wanted": 0},
+{"answer": [true, false, true], "first_no": 2, "first_yes": 1, "number": [1, 0, 1], "place": 1, "wanted": 1},
+{"answer": [true, false, true], "first_no": 2, "first_yes": 1, "number": [1, 0, 1], "place": 2, "wanted": 0},
+{"answer": [true, true, false], "first_no": 3, "first_yes": 1, "number": [1, 1, 0], "place": 1, "wanted": 1},
+{"answer": [true, true, false], "first_no": 3, "first_yes": 1, "number": [1, 1, 0], "place": 3, "wanted": 0},
+{"answer": [true, true, true], "first_no": null, "first_yes": 1, "number": [1, 1, 1], "place": 1, "wanted": 1},
+{"answer": [true, true, true], "first_no": null, "first_yes": 1, "number": [1, 1, 1], "place": null, "wanted": 0}
+]

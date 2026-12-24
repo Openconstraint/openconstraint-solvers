@@ -1,0 +1,15 @@
+[
+{"allowed": false, "enabled": false, "odd": true, "on": [false, true, false], "same": false},
+{"allowed": true, "enabled": false, "odd": false, "on": [false, false, false], "same": true},
+{"allowed": true, "enabled": false, "odd": false, "on": [false, true, true], "same": false},
+{"allowed": true, "enabled": false, "odd": false, "on": [true, false, true], "same": false},
+{"allowed": true, "enabled": false, "odd": false, "on": [true, true, false], "same": true},
+{"allowed": true, "enabled": false, "odd": true, "on": [false, false, true], "same": true},
+{"allowed": true, "enabled": false, "odd": true, "on": [true, false, false], "same": false},
+{"allowed": true, "enabled": false, "odd": true, "on": [true, true, true], "same": true},
+{"allowed": true, "enabled": true, "odd": false, "on": [false, false, false], "same": true},
+{"allowed": true, "enabled": true, "odd": false, "on": [false, true, true], "same": false},
+{"allowed": true, "enabled": true, "odd": false, "on": [true, true, false], "same": true},
+{"allowed": true, "enabled": true, "odd": true, "on": [false, false, true], "same": true},
+{"allowed": true, "enabled": true, "odd": true, "on": [true, false, false], "same": false}
+]

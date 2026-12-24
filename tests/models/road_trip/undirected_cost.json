@@ -1,0 +1,1 @@
+{"first": 1, "last": 3, "from_town": [1, 2, 1], "to_town": [2, 3, 3], "distance": [1, 2, 4], "one_way": false, "measured": true, "with_sizes": true, "start": 1, "finish": 3}

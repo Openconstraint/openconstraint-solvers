@@ -144,11 +144,8 @@ def test_split_annotation(solve):
 
 @fixed_or_free_search
 @pytest.mark.parametrize("model", checkers.DIVISION_CASES)
-def test_negative_division(component, solve, request, model, args):
+def test_negative_division(component, solve, model, args):
     """MiniZinc rounds division and remainder towards zero."""
-    if model == "division_neg_divisor.mzn" and component.name in ("picat", "picat-cp"):
-        reason = "Picat's engine fails on positive dividend with negative divisor"
-        request.applymarker(pytest.mark.xfail(strict=True, reason=reason))
     expected = checkers.DIVISION_CASES[model]
     fields = (
         ("x", "y", "quotient", "remainder")

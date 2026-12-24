@@ -46,9 +46,8 @@ The [solver matrix](docs/solver-matrix.md) has the evidence for each decision an
 
 Picat is a programming language with several solvers inside. We ship all of it except neural networks.
 
-- **Picat SAT**, a MiniZinc solver: the engine with its SAT solver Kissat and the latest [`fzn_picat`](https://github.com/nfzhou/fzn_picat) front end, with its files unmodified. We add one library file, which corrects the remainders of negative dividends. Picat SAT solves models with integer, Boolean and set variables, but not floats.
+- **Picat SAT**, a MiniZinc solver: the engine with its SAT solver Kissat and the latest [`fzn_picat`](https://github.com/nfzhou/fzn_picat) front end, with its files unmodified. We add one library file, which corrects the remainders of negative dividends, and [fix the engine](docs/solver-matrix.md#picat-and-negative-divisors) for negative divisors. Picat SAT solves models with integer, Boolean and set variables, but not floats. **Known problem:** it can report a [wrong optimum](docs/solver-matrix.md#picat-sat-and-wrong-optima) when a variable can be negative.
 - **Picat CP**, a MiniZinc solver: the same engine with the older front end from Picat 3.7, in which we [fixed bugs](docs/solver-matrix.md#picat-cp) that lost solutions. For most models Gecode or Chuffed is faster.
-- **Known problem:** Picat SAT and Picat CP can lose solutions of `div` and `mod` [when the divisor can be negative](docs/solver-matrix.md#picat-and-negative-divisors), and even answer "unsatisfiable". Use another solver for such models.
 - **The `picat` command**, for your own programs in the Picat language. Its `mip` module uses our `scip` command. Its `smt` module needs Z3 or CVC4, which you install yourself.
 - **Not included:** the neural network module `nn`, which MiniZinc does not use and which needs an LGPL library.
 

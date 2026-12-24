@@ -24,6 +24,9 @@ DIVISION = [(-7, -2, -1), (-6, -2, 0), (-5, -1, -2)]  # x, quotient, remainder
 DIVISION_CASES = {
     "division.mzn": [(x, *trunc_div_mod(x, 3)) for x in range(-7, -4)],
     "division_neg_divisor.mzn": [(x, *trunc_div_mod(x, -3)) for x in range(5, 8)],
+    "division_neg_var_divisor.mzn": [
+        (x, y, *trunc_div_mod(x, y)) for x in range(5, 8) for y in range(-3, 0)
+    ],
     "division_var_divisor.mzn": [
         (x, y, *trunc_div_mod(x, y)) for x in range(-7, -4) for y in (2, 3)
     ],

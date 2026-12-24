@@ -24,9 +24,10 @@ INSTANCES = sorted(str(path.relative_to(MODELS)) for path in MODELS.glob("*/*.js
 
 def canonical(solution: dict) -> str:
     """The same text for equal solutions. Unlike Python's ==, it tells true from 1."""
-    # Scalar float outputs lie on a quarter-unit grid. CBC can print 1.7500000000000002.
+    # Scalar float outputs lie on a quarter-unit grid. CBC can print 1.7500000000000002, and HiGHS
+    # -0.0, which + 0.0 turns into 0.0.
     solution = {
-        key: round(value, 8) if isinstance(value, float) else value
+        key: round(value, 8) + 0.0 if isinstance(value, float) else value
         for key, value in solution.items()
     }
     return json.dumps(solution, sort_keys=True, default=lambda members: {"set": sorted(members)})

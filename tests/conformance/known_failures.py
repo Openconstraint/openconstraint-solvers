@@ -62,31 +62,19 @@ ERRORS = {
 }
 
 
-def mark_known_failure(request, solver: str, instance: str, result: Result, problems: list[str]):
-    def mark(reason, exit_code, status, count=0):
-        if result.exit_code or problems:
-            assert (result.exit_code, result.status, len(result.solutions)) == (
-                exit_code,
-                status,
-                count,
-            )
-        request.node.add_marker(pytest.mark.xfail(reason=reason, strict=True))
-
+def known_failure(solver: str, instance: str) -> tuple[str, int, str | None, int] | None:
+    """The reason, and the exit code, status and number of solutions that we observed."""
     if instance == "optional_switch/permission.json" and solver in MIP:
-        mark("MiniZinc aborts flattening an optional implication", 134, None)
+        return "MiniZinc aborts flattening an optional implication", 134, None, 0
     if instance == "island_bridges/no_circle.json" and solver in ENUMERATING:
         if solver == "chuffed":
-            mark("dag loses disconnected graphs", 0, "ALL_SOLUTIONS", 10)
-        else:
-            mark("dag accepts missing edge sources", 0, "ALL_SOLUTIONS", 26)
+            return "dag loses disconnected graphs", 0, "ALL_SOLUTIONS", 10
+        return "dag accepts missing edge sources", 0, "ALL_SOLUTIONS", 26
     if instance in WRONG_ANSWERS:
         affected, count, reason = WRONG_ANSWERS[instance]
         if solver in affected:
-            if solver in MIP:
-                mark(reason, 0, None, 1)
-            else:
-                mark(reason, 0, "ALL_SOLUTIONS", count)
-    for cases, code, status in (
+            return (reason, 0, None, 1) if solver in MIP else (reason, 0, "ALL_SOLUTIONS", count)
+    for cases, exit_code, status in (
         (FALSE_UNSAT, 0, "UNSATISFIABLE"),
         (UNKNOWN, 0, "UNKNOWN"),
         (ERRORS, 1, "ERROR"),
@@ -94,4 +82,15 @@ def mark_known_failure(request, solver: str, instance: str, result: Result, prob
         if instance in cases:
             affected, reason = cases[instance]
             if solver in affected:
-                mark(reason, code, status)
+                return reason, exit_code, status, 0
+    return None
+
+
+def mark_known_failure(request, solver: str, instance: str, result: Result, problems: list[str]):
+    failure = known_failure(solver, instance)
+    if failure is None:
+        return
+    reason, *observed = failure
+    if result.exit_code or problems:
+        assert [result.exit_code, result.status, len(result.solutions)] == observed
+    request.node.add_marker(pytest.mark.xfail(reason=reason, strict=True))

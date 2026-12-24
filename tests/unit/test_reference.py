@@ -77,3 +77,8 @@ def test_float_noise_on_quarter_units():
     expected = reference.canonical({"loose": 1.75})
     assert reference.canonical({"loose": 1.7500000000000002}) == expected
     assert reference.canonical({"loose": 1.76}) != expected
+
+
+def test_negative_zero_is_zero():
+    """HiGHS and Gecode can print -0.0."""
+    assert reference.canonical({"loose": -0.0}) == reference.canonical({"loose": 0.0})

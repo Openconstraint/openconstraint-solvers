@@ -13,7 +13,10 @@ Picat can be used without the front end. To remove it, delete the files above, b
 share/minizinc/solvers/picat.msc.
 
 This build of Picat's engine leaves out FANN, a library for neural networks, so the module nn does
-not work. Nothing else is changed.
+not work. It also changes the bytecode in emu/picat_bc.h, so that X // Y finds all solutions if Y can
+be negative. The change is components/picat/patches/truncated-division.sed of
+https://github.com/Openconstraint/openconstraint-solvers, under the same licence as that file.
+Nothing else is changed.
 
 The engine contains code from other projects. Their notices are only in the source files, so they
 are repeated here.

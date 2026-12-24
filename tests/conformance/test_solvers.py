@@ -52,6 +52,52 @@ def test_optimisation(solve):
     assert (result.status, result.exit_code) == ("OPTIMAL_SOLUTION", 0)
 
 
+@pytest.mark.parametrize(
+    "model, check, count",
+    [
+        ("sudoku.mzn", checkers.sudoku, 2),
+        ("magic_square.mzn", checkers.magic_square, 8),
+        ("all_interval_series.mzn", checkers.all_interval_series, 24),
+        ("send_more_money.mzn", checkers.send_more_money, 1),
+        ("stable_marriage.mzn", checkers.stable_marriage, 1),
+        ("nonogram.mzn", checkers.nonogram, 1),
+        ("nurse_rostering.mzn", checkers.nurse_rostering, 20),
+    ],
+)
+def test_classic_satisfaction(component, solve, model, check, count):
+    enumerate_all = declares(component, "all_solutions")
+    args = ("-a",) if enumerate_all else ()
+    result = solve(model, "--time-limit", "10000", *args)
+    assert (result.exit_code, result.errors) == (0, [])
+    assert result.status == ("ALL_SOLUTIONS" if enumerate_all else None)
+    assert len(result.solutions) == (count if enumerate_all else 1)
+    for i, solution in enumerate(result.solutions):
+        assert check(solution), solution
+        assert solution not in result.solutions[:i]
+
+
+@pytest.mark.parametrize(
+    "model, cost, optimum",
+    [
+        ("tsp.mzn", checkers.tsp, 15),
+        ("warehouse_location.mzn", checkers.warehouse_location, 18),
+        ("job_shop.mzn", checkers.job_shop, 7),
+        ("bin_packing_opt.mzn", checkers.bin_packing, 3),
+        ("graph_coloring.mzn", checkers.graph_coloring, 3),
+    ],
+)
+def test_classic_minimisation(solve, model, cost, optimum):
+    result = solve(model, "--time-limit", "10000", "--output-objective")
+    assert (result.exit_code, result.errors, result.status) == (0, [], "OPTIMAL_SOLUTION")
+    assert result.solutions
+    for solution in result.solutions:
+        value = cost(solution)
+        assert value is not None, solution
+        assert type(solution["_objective"]) is int
+        assert value == solution["_objective"], solution
+    assert result.solutions[-1]["_objective"] == optimum
+
+
 def test_infeasible(solve):
     result = solve("pigeonhole.mzn")
     assert result.solutions == []
@@ -142,19 +188,24 @@ def test_split_annotation(solve):
     assert (result.status, result.exit_code) == (None, 0)
 
 
-def test_negative_division(component, solve, request):
-    """Both of Picat's front ends rounded the remainder down instead of towards zero."""
-    if component.name == "chuffed":
-        reason = "it says that -5 div 3 is -2, see docs/solver-matrix.md"
-        request.applymarker(pytest.mark.xfail(strict=True, reason=reason))
-    result = solve("division.mzn", "-a")
-    found = sorted((s["x"], s["quotient"], s["remainder"]) for s in result.solutions)
+@fixed_or_free_search
+@pytest.mark.parametrize("model", checkers.DIVISION_CASES)
+def test_negative_division(component, solve, model, args):
+    """MiniZinc rounds division and remainder towards zero."""
+    expected = checkers.DIVISION_CASES[model]
+    fields = (
+        ("x", "y", "quotient", "remainder")
+        if len(expected[0]) == 4
+        else ("x", "quotient", "remainder")
+    )
+    result = solve(model, "-a", *args)
+    found = sorted(tuple(s[field] for field in fields) for s in result.solutions)
     if declares(component, "all_solutions"):
-        assert found == checkers.DIVISION
+        assert found == expected
         assert result.status == "ALL_SOLUTIONS"
     else:
         assert len(found) == 1
-        assert found[0] in checkers.DIVISION
+        assert found[0] in expected
 
 
 def test_floats(component, solve):

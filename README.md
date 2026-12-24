@@ -7,6 +7,7 @@ A reproducible MiniZinc distribution with as many free solvers as we can legally
 ## What it will provide
 
 - MiniZinc and twelve solvers in one package, tested together
+- [findMUS](docs/roadmap.md#findmus), a tool for identifying conflicting constraints in a model, planned for Phase 2
 - OCI images for Docker, Podman and Kubernetes, and a standalone Linux archive
 - Exact versions, commits and checksums for every input
 - Licence texts, sources for copyleft components, and an SBOM with every release
@@ -45,7 +46,7 @@ The [solver matrix](docs/solver-matrix.md) has the evidence for each decision an
 
 Picat is a programming language with several solvers inside. We ship all of it except neural networks.
 
-- **Picat SAT**, a MiniZinc solver: the engine with its SAT solver Kissat and the latest [`fzn_picat`](https://github.com/nfzhou/fzn_picat) front end, with its files unmodified. We add one library file, which corrects the remainders of negative numbers. Picat SAT solves models with integer, Boolean and set variables, but not floats.
+- **Picat SAT**, a MiniZinc solver: the engine with its SAT solver Kissat and the latest [`fzn_picat`](https://github.com/nfzhou/fzn_picat) front end, with its files unmodified. We add one library file, which corrects the remainders of negative dividends, and [fix the engine](docs/solver-matrix.md#picat-and-negative-divisors) for negative divisors. Picat SAT solves models with integer, Boolean and set variables, but not floats. **Known problem:** it can report a [wrong optimum](docs/solver-matrix.md#picat-sat-and-wrong-optima) when a variable can be negative.
 - **Picat CP**, a MiniZinc solver: the same engine with the older front end from Picat 3.7, in which we [fixed bugs](docs/solver-matrix.md#picat-cp) that lost solutions. For most models Gecode or Chuffed is faster.
 - **The `picat` command**, for your own programs in the Picat language. Its `mip` module uses our `scip` command. Its `smt` module needs Z3 or CVC4, which you install yourself.
 - **Not included:** the neural network module `nn`, which MiniZinc does not use and which needs an LGPL library.
@@ -87,10 +88,10 @@ podman run --rm --read-only --tmpfs /tmp -v "$PWD:/work:ro,Z" \
   ghcr.io/openconstraint/minizinc-solvers:latest --solver cp-sat /work/model.mzn
 ```
 
-In your own image:
+In your own image, replace `<dist-digest>` with the published digest of the `-dist` image, including the `sha256:` prefix. The [Phase 5 release checks](docs/roadmap.md#phase-5-releases) will verify which system libraries your base image must provide.
 
 ```dockerfile
-COPY --from=ghcr.io/openconstraint/minizinc-solvers:2026.12.0-dist /opt/minizinc /opt/minizinc
+COPY --from=ghcr.io/openconstraint/minizinc-solvers@<dist-digest> /opt/minizinc /opt/minizinc
 ```
 
 If you call MiniZinc from an application, read the [runtime contract](docs/architecture.md#runtime-contract-for-consumers) first. Time limits are not strict, and solvers differ in which options they support.
@@ -104,7 +105,7 @@ If you call MiniZinc from an application, read the [runtime contract](docs/archi
 
 ## Scope
 
-This project packages solvers. It has no API server, job queue, billing or solver selection, and it does not depend on any private repository.
+This project packages MiniZinc, solvers and supporting tools. It has no API server, job queue, billing or solver selection, and it does not depend on any private repository.
 
 ## Licence
 

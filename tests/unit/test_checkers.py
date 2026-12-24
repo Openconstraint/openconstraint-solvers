@@ -1,6 +1,6 @@
 """Checks the checkers, and by brute force the expected values the conformance tests rely on."""
 
-from itertools import combinations, product
+from itertools import combinations, permutations, product
 
 import checkers
 import pytest
@@ -13,6 +13,87 @@ def test_queens():
     assert not checkers.queens({"q": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]})  # one diagonal
     assert not checkers.queens({"q": [1, 1, 6, 8, 10, 5, 9, 2, 4, 7]})  # same row
     assert not checkers.queens({"q": [1, 3, 5, 2, 4]})  # wrong size
+
+
+def test_sudoku():
+    rows = list(permutations(range(1, 5)))
+    choices = [[row for row in rows if row[i] == clue] for i, clue in enumerate([1, 4, 4, 1])]
+    assert sum(checkers.sudoku({"grid": grid}) for grid in product(*choices)) == 2
+    latin = [[1, 2, 3, 4], [2, 4, 1, 3], [3, 1, 4, 2], [4, 3, 2, 1]]
+    assert not checkers.sudoku({"grid": latin})  # valid rows and columns, invalid blocks
+
+
+def test_magic_square():
+    a, b, c = [8, 1, 6], [3, 5, 7], [4, 9, 2]
+    assert checkers.magic_square({"square": [a, b, c]})
+    assert not checkers.magic_square({"square": [b, a, c]})  # diagonals
+    assert not checkers.magic_square({"square": [[5] * 3] * 3})
+
+
+def test_all_interval_series():
+    assert sum(checkers.all_interval_series({"series": s}) for s in permutations(range(6))) == 24
+    assert not checkers.all_interval_series({"series": [0, 1, 2, 3, 4, 5]})
+
+
+def test_send_more_money():
+    digits = {"S": 9, "E": 5, "N": 6, "D": 7, "M": 1, "O": 0, "R": 8, "Y": 2}
+    assert checkers.send_more_money(digits)  # 9567 + 1085 = 10652
+    assert not checkers.send_more_money(digits | {"Y": 3})
+
+
+def test_stable_marriage():
+    matches = product(permutations((1, 2, 3)), repeat=2)
+    stable = [(w, h) for w, h in matches if checkers.stable_marriage({"wife": w, "husband": h})]
+    assert stable == [((2, 1, 3), (2, 1, 3))]
+
+
+def test_nonogram():
+    a, b, c = [1, 1, 2, 1, 1], [1, 2, 2, 2, 1], [2] * 5
+    assert checkers.nonogram({"grid": [a, b, c, b, a]})
+    assert not checkers.nonogram({"grid": [a, b, c, [2, 1, 2, 1, 2], a]})
+
+
+def test_nurse_rostering():
+    first, last = (1, 2, 2, 3), (1, 2, 3, 2)
+    middle_days = product(set(permutations(first)), repeat=3)
+    rosters = (list(zip(first, *middle, last, strict=True)) for middle in middle_days)
+    assert sum(checkers.nurse_rostering({"shift": roster}) for roster in rosters) == 20
+
+
+def test_tsp():
+    costs = [checkers.tsp({"successor": p}) for p in permutations(range(1, 6))]
+    tours = [cost for cost in costs if cost is not None]
+    assert len(tours) == 24 and min(tours) == 15
+    assert checkers.tsp({"successor": [2, 1, 4, 5, 3]}) is None  # two disjoint cycles
+
+
+def test_warehouse_location():
+    costs = (
+        checkers.warehouse_location({"active": active, "supplier": supplier})
+        for active in product((False, True), repeat=3)
+        for supplier in product(range(1, 4), repeat=5)
+    )
+    assert min(cost for cost in costs if cost is not None) == 18
+    assert checkers.warehouse_location({"active": [True] * 3, "supplier": [1] * 5}) is None
+
+
+def test_job_shop():
+    # Machine 2 has work for 1 + 4 + 2 time units. This schedule attains that lower bound.
+    assert checkers.job_shop({"start": [0, 4, 0, 4, 3, 5]}) == 7
+    assert checkers.job_shop({"start": [0, 4, 0, 4, 2, 5]}) is None  # machine 1 is busy
+    assert checkers.job_shop({"start": [0, 4, 0, 3, 5, 5]}) is None  # jobs out of order
+
+
+def test_bin_packing():
+    # Total weight 30, capacity 10. A packing in three bins is optimal.
+    assert checkers.bin_packing({"bin": [1, 2, 3, 2, 1, 3, 3]}) == 3
+    assert checkers.bin_packing({"bin": [1, 1, 3, 2, 1, 3, 3]}) is None
+
+
+def test_graph_coloring():
+    assert checkers.graph_coloring({"colour": [1, 2, 1, 2, 3]}) == 3
+    assert checkers.graph_coloring({"colour": [1, 2, 1, 2, 1]}) is None  # closing edge
+    assert checkers.graph_coloring({"colour": [2, 3, 2, 3, True]}) is None
 
 
 def test_knapsack():
@@ -86,6 +167,16 @@ def test_linear01():
     assert not checkers.linear01(good | {"x40": 1})
     assert not checkers.linear01(good | {"x2": 0, "x4": 1, "x32": 1})  # the first sum is right
     assert not checkers.linear01({f"x{i}": 0 for i in range(1, 41)})
+
+
+def test_division():
+    assert checkers.trunc_div_mod(-7, 3) == (-2, -1)
+    assert checkers.trunc_div_mod(-5, 3) == (-1, -2)
+    assert checkers.trunc_div_mod(5, -3) == (-1, 2)
+    assert checkers.trunc_div_mod(-5, -3) == (1, -2)
+    assert checkers.trunc_div_mod(0, -3) == (0, 0)
+    assert checkers.DIVISION_CASES["division.mzn"] == checkers.DIVISION
+    assert len(checkers.DIVISION_CASES["division_mixed.mzn"]) == 28
 
 
 def stopped(**changes) -> Result:

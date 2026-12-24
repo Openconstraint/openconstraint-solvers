@@ -76,7 +76,7 @@ Notes on the pins:
 | MiniZinc | [MPL-2.0](https://github.com/MiniZinc/libminizinc/blob/2.11.1/LICENSE.txt) **[V]** | CBC is linked in. HiGHS and SCIP are loaded at run time **[V]** | Ship licence, say where to get source |
 | CP-SAT | [Apache-2.0](https://github.com/google/or-tools/blob/v9.15/LICENSE) **[V]** | [abseil, protobuf, Eigen, RE2, zlib and others](https://github.com/google/or-tools/blob/v9.15/Dependencies.txt). GLPK is optional and [off by default](https://github.com/google/or-tools/blob/v9.15/CMakeLists.txt) **[V]** | Ship licences. Keep GLPK off: it is GPL **[A]** |
 | Gecode | [MIT](https://github.com/Gecode/gecode/blob/release-6.6.3/LICENSE) **[V]** | Boost headers (BSL-1.0); [cp-profiler integration](#cp-profiler-integration) (MIT) **[V]**; MPFR optional; upstream's MiniZinc build [disables it](https://github.com/MiniZinc/minizinc-vendor/blob/main/recipes/gecode.sh) **[V]** | Ship licence, keep MPFR off |
-| Chuffed | [MIT](https://github.com/chuffed/chuffed/blob/0.14.0/LICENSE) **[V]** | MiniSat (MIT text) and MurmurHash3 (public domain), with notices only in the source files; the [cp-profiler integration](#cp-profiler-integration) is left out **[V]** | Ship licence and our `NOTICE` |
+| Chuffed | [MIT](https://github.com/chuffed/chuffed/blob/0.14.0/LICENSE) **[V]** | MiniSat (MIT text) and MurmurHash3 (public domain), with notices only in the source files; the [cp-profiler integration](#cp-profiler-integration) is left out **[V]** | Ship licence and our `NOTICE`, which also says what we [changed](#chuffed-division) |
 | HiGHS | [MIT](https://github.com/ERGO-Code/HiGHS/blob/v1.16.1/LICENSE.txt) **[V]** | [Listed notices](https://github.com/ERGO-Code/HiGHS/blob/v1.16.1/THIRD_PARTY_NOTICES.md): pdqsort (Zlib) and [cuPDLP-C](https://github.com/ERGO-Code/HiGHS/blob/v1.16.1/highs/pdlp/cupdlp/LICENSE) (MIT) are compiled in. AMD, METIS and QDLDL only if HiPO is on (off by default) **[V]** | Ship licences and notices, keep HiPO off. The recipe fails if a symbol of theirs is in the library |
 | CBC | [EPL-2.0 at the root](https://github.com/coin-or/Cbc/blob/releases/2.10.13/LICENSE), [EPL-1.0 in `Cbc/`](https://github.com/coin-or/Cbc/blob/releases/2.10.13/Cbc/LICENSE) **[V]** | Clp, Cgl, Osi, CoinUtils | Ship both texts and a source statement. `ocs` writes one, `SOURCE`, for every component. Our `NOTICE` says what we [changed](#cbc-time-limit) |
 | SCIP | [Apache-2.0](https://github.com/scipopt/scip/blob/v10.1.0/LICENSE), as is [SoPlex](https://github.com/scipopt/soplex/blob/v8.1.0/LICENSE) and [PaPILO](https://github.com/scipopt/papilo/blob/v3.0.2/LICENSE) **[V]** | [Nauty, dejavu, CppAD, TinyCThread, fmt, pdqsort and Boost headers](#scip-third-party-code) are compiled in **[T]**. Upstream's prebuilt library also links GMP, MPFR, Ipopt, TBB, OpenBLAS, METIS and libgfortran **[T]** | Ship licences and our `NOTICE`, and keep those libraries off |
@@ -127,7 +127,7 @@ Checked on 2026-12-23 in the pinned sources, and in the dependency files that th
 |---|---|---|---|
 | CP-SAT | Pushed 2026-12-22; won Fixed, Free, Parallel and Open in the [2026 Challenge](https://www.minizinc.org/challenge/2026/results) | FlatZinc, in the official bundle | `-n` unsupported **[T]** |
 | Gecode | 6.6.3 on 2026-12-14 | FlatZinc, in the official bundle (6.6.2) | None found |
-| Chuffed | 0.14.0, July 2026 | FlatZinc, in the official bundle | No GitHub Releases, only tags. [Wrong results](#chuffed-division) for `div` and `mod` with negative numbers **[T]** |
+| Chuffed | 0.14.0, July 2026 | FlatZinc, in the official bundle | No GitHub Releases since 0.10.3 of 2018, only tags **[V]**. Gave wrong results for `div` and `mod` with negative numbers, which [we patch](#chuffed-division) **[T]** |
 | HiGHS | 1.16.1, December 2026 | Library loaded by MiniZinc | Overran a 5 s limit by about 3 s in one run of the official bundle. [Our build](#our-own-builds-phase-2) stopped within 0.7 s **[T]** |
 | CBC | 2.10.13, March 2026 | Linked into MiniZinc | Overran a 5 s limit by about 4 s in 3 of 3 runs **[T]**. Could answer "unsatisfiable" when it ran out of time, which [we patch](#cbc-time-limit) **[T]** |
 | SCIP | 10.1.0, September 2026 | Library loaded by MiniZinc, **not** in the official bundle | Upstream's archive carries another `libhighs.so.1`, which replaced ours **[T]**. `-p` has [no effect](#our-own-builds-phase-2) **[T]** |
@@ -148,11 +148,24 @@ CBC 2.10.13 can call a satisfiable model unsatisfiable when its time limit ends 
 
 ### Chuffed division
 
-Chuffed 0.14.0 gives wrong answers for `div` and `mod` when the quotient is negative. Found on 2026-12-23.
+Chuffed 0.14.0 gives wrong answers for `div` and `mod` when the quotient is negative. Found on 2026-12-23, and patched in our build since 2026-12-24.
 
-- **What happens:** it rounds the quotient down, and MiniZinc rounds towards zero. So it says that `-5 div 3` is -2 instead of -1. For `x` from -7 to -5, it finds only `x = -6` for `r = x mod 3`, and says that this is the only solution **[T]**.
-- **When the sign of a variable is not fixed**, it stops with "Cannot handle non-sign-fixed vars" instead **[T]**. Upstream knows about that error ([#125](https://github.com/chuffed/chuffed/issues/125), open) **[V]**.
-- **What we do:** nothing yet. `test_negative_division` expects the wrong answer, and will fail when it is fixed. Until then, use another solver for such models.
+- **What went wrong:** it rounds the quotient down, and MiniZinc rounds towards zero. So it said that `-5 div 3` is -2 instead of -1. For `x` from -7 to -5 it found only `x = -6` for `r = x mod 3`, and said that this is the only solution. With `x != -6` added, it said `UNSATISFIABLE` **[T]**.
+- **Two errors in the same function**, `int_div` in [`arithmetic.cpp`](https://github.com/chuffed/chuffed/blob/0.14.0/chuffed/primitives/arithmetic.cpp), stopped the solver without an answer **[T]**:
+  - "Cannot handle non-sign-fixed vars", if a variable could be both positive and negative ([#125](https://github.com/chuffed/chuffed/issues/125)).
+  - "Cannot handle this case", if `x` and `y` had opposite signs and the quotient could be 0 but not negative ([#190](https://github.com/chuffed/chuffed/issues/190)).
+- **Upstream:** both issues are open, and neither mentions the wrong answers. The branch `develop` still had the same code on 2026-12-24 **[V]**. We have not reported the wrong answers yet.
+- **What we do:** two patches in [`components/chuffed/patches/`](../components/chuffed/patches):
+
+  | Patch | What it changes |
+  |---|---|
+  | `01-round-division-towards-zero` | Rounds negative quotients towards zero, and accepts a quotient of 0. Also excludes 0 from the divisor: FlatZinc that allows it crashed `fzn-chuffed`. MiniZinc excludes it itself **[T]** |
+  | `02-non-sign-fixed-division` | Adds a propagator, `DivideAll`, for variables without a fixed sign |
+
+- **Correctness:** `test_negative_division` runs six models, each with fixed and with free search, and passes under Docker, under Podman and from the archive. On 21,050 small random models our build gave the answers that we calculated by brute force, 3,050 of them through MiniZinc and the others as FlatZinc. They cover all solutions, optima and intermediate solutions, and values up to 400 million. Of 200 FlatZinc models with fixed signs, the unpatched build got 73 wrong, and stopped with an error or crashed on 37 more **[T]**.
+- **Limit:** `DivideAll` only narrows the smallest and largest values of the variables, and does little while the divisor can still be both positive and negative. Such models may be slow **[A]**.
+
+Remove the patches when a release has a fix.
 
 ## Picat SAT
 
@@ -168,7 +181,28 @@ The neural network module `nn` is left out, because it needs FANN, which is unde
 
 **Correctness.** Two "wrong UNSAT" reports are still open ([#4](https://github.com/nfzhou/fzn_picat/issues/4), [#6](https://github.com/nfzhou/fzn_picat/issues/6)). Our build gives correct answers to both models, which are now regression tests. On 115 small random models with integer, Boolean and set variables it found exactly the same solutions as Gecode, 67 times none **[T]**. Five more models hit the time limit and were not compared.
 
-**Remainders of negative numbers** were wrong until 2026-12-23. `fzn_picat` uses Picat's `mod`, which rounds down, for MiniZinc's, which rounds towards zero. A model with three solutions was "unsatisfiable" **[T]**. No upstream report mentions it **[V]**. We leave the front end as it is, and define `int_mod` in a library file of our own, [`redefinitions-2.2.1.mzn`](../components/picat/files/redefinitions-2.2.1.mzn). MiniZinc looks for that name in every solver's library, and `fzn_picat` does not have it. Since then 60 random models with negative numbers gave the same optimum as Gecode **[T]**.
+**Remainders of negative numbers** were wrong until 2026-12-23. `fzn_picat` uses Picat's `mod`, which rounds down, for MiniZinc's, which rounds towards zero. A model with three solutions was "unsatisfiable" **[T]**. No upstream report mentions it **[V]**. We leave the front end as it is, and define `int_mod` in a library file of our own, [`redefinitions-2.2.1.mzn`](../components/picat/files/redefinitions-2.2.1.mzn). MiniZinc looks for that name in every solver's library, and `fzn_picat` does not have it. Since then 60 random models with negative numbers gave the same optimum as Gecode **[T]**. None of them had a negative divisor, which was [another problem](#picat-and-negative-divisors).
+
+### Picat and negative divisors
+
+Picat 4.0#1 loses solutions of `div` and `mod` when the dividend cannot be negative and the divisor can. Found on 2026-12-24, and patched in our build since the same day.
+
+- **What went wrong:** for `x` from 5 to 7, `x div -3` has three solutions, and Picat SAT and Picat CP both said `UNSATISFIABLE`. For `x` from 0 to 4 they found 3 of 5, and said that there are no others. A wider domain for `x` did not help if other constraints stopped it from being negative: `abs(x) div -3` lost solutions too **[T]**.
+- **Programs for the `picat` command** lost the same solutions with `//`, with `cp` and with `sat`. They also did if 0 was the smallest value of the divisor. MiniZinc removes that 0 first **[T]**.
+- **Cause:** two errors in the engine, in the predicate `lp_canonical_form_idiv_rem`. It replaces `X // Y` by a quotient `Q` and a remainder `R`. If `X` cannot be negative and `Y` can be negative or 0, it took the smallest value of `X` as the lower bound of `Q`, although `Q` can be negative. It also posted `abs(R) $< Y` instead of `abs(R) $< abs(Y)` **[T]**. The archive has only the bytecode of this predicate, in `emu/picat_bc.h` **[V]**. We reported this upstream on 2026-12-24 ([#10](https://github.com/picat-lang/Picat/issues/10)).
+- **What we do:** [`truncated-division.sed`](../components/picat/patches/truncated-division.sed) corrects both in the bytecode. The recipe checks the result by its SHA-256, so it fails if a new version of Picat changes this code.
+- **Correctness:** `test_negative_division` covers a fixed and a variable negative divisor. On 4,000 small random models with `div` and `mod`, Picat CP gave the answers that we calculated by brute force. So did Picat SAT on the 1,993 of them without an objective. Of the 2,007 others it got 17 wrong, because of [another error](#picat-sat-and-wrong-optima) **[T]**.
+
+Remove the script when a release has a fix.
+
+### Picat SAT and wrong optima
+
+Picat SAT can report a wrong optimum when a variable can be negative. Found on 2026-12-24, and **not fixed**.
+
+- **What happens:** the search stops too early and says `==========`. For `x` from -1 to 1, `q = 2 * x` and `r = x - q`, the largest value of `2 * r - q` is 4, and Picat SAT says 0. No division is needed **[T]**.
+- **When:** in 18 of 600 small random models, most of them with negative numbers, and in none of 200 without **[T]**. Picat CP gave the right optimum for all models we tried. So did Picat SAT without an objective.
+- **Cause:** not known. A program for the `picat` command gives the same wrong answer with `sat`, and the right one with `cp`, so it is not the front end **[T]**. We have not reported this upstream.
+- **What we do:** nothing yet. Until then, use another solver to optimise such models.
 
 ## Picat CP
 
@@ -180,7 +214,7 @@ In Phase 0 it reported all solutions found after 1 of 3 on a set model, so we le
 |---|---|
 | `all-solutions` | With `-a` or `-n`, solutions were lost, and the output still said that there are no others. This happened with search annotations and with `-f` |
 | `output-variables` | The same for set variables, whose elements MiniZinc introduces itself |
-| `remainder` | Remainders of negative numbers were rounded down, as in Picat SAT |
+| `remainder` | Remainders of negative numbers were rounded down, as in Picat SAT. [Negative divisors](#picat-and-negative-divisors) needed a change in the engine |
 | `split` | With `indomain_split` or `indomain_reverse_split`, the search never ended if a variable could be negative. This happened in 23 of 200 random optimisation models |
 | `print-text` | MiniZinc could not read the output. The later front end has [this fix](https://github.com/nfzhou/fzn_picat/issues/3) |
 

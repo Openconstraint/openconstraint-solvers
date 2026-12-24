@@ -45,7 +45,7 @@ Prove the whole pipeline with the fewest parts: MiniZinc, CBC, Gecode and Chuffe
 
 ## Phase 2: Remaining native solvers
 
-Add CP-SAT, HiGHS, SCIP, Pumpkin, Huub, Picat SAT and Picat CP.
+Add CP-SAT, HiGHS, SCIP, Pumpkin, Huub, Picat SAT and Picat CP. Also package findMUS as an auxiliary tool. The native solver count stays at ten.
 
 **Accepted when:**
 
@@ -58,6 +58,21 @@ Add CP-SAT, HiGHS, SCIP, Pumpkin, Huub, Picat SAT and Picat CP.
 - [ ] Rust crate notices are generated from the lock files
 - [ ] Time-limit overrun is measured per solver and recorded in `solvers.json`
 - [ ] Every solver is at least as fast as the upstream binary, within 5%, on the benchmark set, or the difference is explained
+
+### findMUS
+
+Investigate which stable findMUS release works with [MiniZinc 2.11.1](../components/minizinc/component.toml), the pinned version as of 2026-12-24. Record the upstream source, build instructions, build and runtime dependencies, and licence evidence in the [solver matrix](solver-matrix.md) under a separate tools heading. Check licence files at the pinned commits before including any source.
+
+**Accepted when:**
+
+- [ ] findMUS builds from source. The manifest pins each source by version, full commit and SHA-256
+- [ ] The shared install tree includes findMUS and its relocatable MiniZinc configuration (`.msc`)
+- [ ] `minizinc --solvers-json` lists `org.minizinc.findmus` with the pinned findMUS version
+- [ ] `minizinc --solver org.minizinc.findmus --json-stream --output-json model.mzn data.dzn` works with real model and data files
+- [ ] Tests independently verify the reported unsat core against a known conflict and check JSON messages and exit codes for satisfiable models and invalid input
+- [ ] Tests exercise a time limit and `SIGTERM`, check for surviving child processes and document observed overruns, cleanup behaviour and any limitations
+- [ ] The findMUS cases pass from the unpacked archive and under Docker and Podman as a non-root user with a read-only root filesystem, a writable `/tmp`, no capabilities and no network
+- [ ] With findMUS installed, CP-SAT, Gecode, Chuffed, HiGHS and CBC still pass their conformance cases through MiniZinc
 
 ## Phase 3: Updates
 
@@ -86,7 +101,7 @@ Add the GraalVM Community runtime, Choco and Yuck.
 
 ## Phase 5: Releases
 
-**Scope:** release workflow, SBOM, attestations, source archive, `solvers.json`.
+**Scope:** release workflow, SBOM, attestations, source archive, `solvers.json` and downstream integration.
 
 **Accepted when:**
 
@@ -94,6 +109,11 @@ Add the GraalVM Community runtime, Choco and Yuck.
 - [ ] `gh attestation verify` succeeds on the published image and archive
 - [ ] The source archive covers every copyleft component
 - [ ] The documented Docker, Podman and Kubernetes examples are run in CI
+- [ ] The runtime image, `-dist` image and Linux archive contain the same MiniZinc, solvers and findMUS, including their versions and configuration files
+- [ ] Each release publishes the runtime and `-dist` image digests. The downstream example pins its base and the `-dist` image by digest and uses `COPY --from` to copy `/opt/minizinc` without downloading the official MiniZinc bundle
+- [ ] CI builds that example on an independent minimal base with Docker and Podman. MiniZinc runs a model with each packaged solver and the [findMUS cases](#findmus) pass in the resulting image
+- [ ] The runtime contract lists the system libraries and minimum versions the base image must provide, verified against the copied tree
+- [ ] Dependency checks and a model run in the minimal image confirm that Gecode needs no Qt, Gist, OpenGL or X11
 - [ ] `2026.xx.0` is released, and one downstream project uses it through `COPY --from` or the archive
 
 ## Phase 6: Performance and reproducibility
@@ -124,7 +144,7 @@ GitHub offers [free ARM64 Linux runners for public repositories](https://docs.gi
 
 - Glasgow Constraint Solver and Sabori CSP, once they have versioned releases
 - JaCoP, if an AGPL component becomes acceptable
-- findMUS and other MiniZinc tools
+- Other MiniZinc tools
 - A GPU variant
 
 ## Decisions

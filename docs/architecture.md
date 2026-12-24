@@ -78,7 +78,8 @@ toolchains.toml          build images, Rust and JDK, pinned by digest or checksu
 dist/Containerfile       assembles runtime and dist images
 src/ocs/                 Python CLI, developer and CI use only
 tests/
-  models/                MiniZinc models with expected results
+  models/                MiniZinc models; <model>/*.json are data files, one for each instance
+  solutions/             all solutions of each instance
   conformance/           conformance cases and solution checkers
   unit/                  fast tests of ocs itself
 docs/
@@ -343,12 +344,14 @@ Conformance cases for each solver, filtered by its declared capabilities:
 1. Satisfaction, with the solution checked against the model
 2. Optimisation, with a known optimum
 3. Infeasibility
-4. All solutions, with a known count, and `-n`
+4. All solutions, compared one by one with a stored list, and `-n`
 5. Time limit on a hard model: returns within limit plus a tolerance, leaves no process behind
 6. Intermediate solutions
 7. JSON output: every line parses, and values have the right types
 8. Integer, float and set variables where supported
 9. Regression models from upstream bug reports
+
+**Stored solutions.** Small models have several instances, with their data in `tests/models/<model>/<instance>.json`. MiniZinc and Python read the same file, so no data is written twice. `tests/conformance/reference.py` finds all solutions by trying all values, without MiniZinc or a solver, and stores them in `tests/solutions/`. The unit tests check that the files still hold what it finds, and the conformance tests compare every solver with them. An instance whose name ends in `_unsat` has no solution.
 
 An undeclared capability is tested too: the solver must fail clearly or return `UNKNOWN`, never a wrong answer. Solutions are checked independently, because two solvers agreeing is not proof.
 

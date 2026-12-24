@@ -1,10 +1,12 @@
-% A 4 by 4 Sudoku with two solutions.
+% A Sudoku with square blocks. Empty cells of the puzzle are 0.
 include "all_different.mzn";
-set of int: I = 1..4;
+int: block;
+set of int: I = 1..block*block;
+array[I, I] of int: clues;
 array[I, I] of var I: grid;
-constraint grid[1, 1] = 1 /\ grid[2, 2] = 4 /\ grid[3, 3] = 4 /\ grid[4, 4] = 1;
+constraint forall(i, j in I where clues[i, j] != 0)(grid[i, j] = clues[i, j]);
 constraint forall(i in I)(all_different(grid[i, ..]) /\ all_different(grid[.., i]));
-constraint forall(r, c in {1, 3})(
-    all_different([grid[i, j] | i in r..r+1, j in c..c+1])
+constraint forall(r, c in {1 + block * i | i in 0..block-1})(
+    all_different([grid[i, j] | i in r..r+block-1, j in c..c+block-1])
 );
 solve satisfy;

@@ -8,6 +8,7 @@ import subprocess
 
 import checkers
 import pytest
+import reference
 
 from ocs.assemble import NAME
 
@@ -52,28 +53,15 @@ def test_optimisation(solve):
     assert (result.status, result.exit_code) == ("OPTIMAL_SOLUTION", 0)
 
 
-@pytest.mark.parametrize(
-    "model, check, count",
-    [
-        ("sudoku.mzn", checkers.sudoku, 2),
-        ("magic_square.mzn", checkers.magic_square, 8),
-        ("all_interval_series.mzn", checkers.all_interval_series, 24),
-        ("send_more_money.mzn", checkers.send_more_money, 1),
-        ("stable_marriage.mzn", checkers.stable_marriage, 1),
-        ("nonogram.mzn", checkers.nonogram, 1),
-        ("nurse_rostering.mzn", checkers.nurse_rostering, 20),
-    ],
-)
-def test_classic_satisfaction(component, solve, model, check, count):
-    enumerate_all = declares(component, "all_solutions")
-    args = ("-a",) if enumerate_all else ()
-    result = solve(model, "--time-limit", "10000", *args)
+@pytest.mark.parametrize("instance", reference.INSTANCES)
+def test_solution_set(component, solve, instance):
+    complete = declares(component, "all_solutions")
+    args = ("-a",) if complete else ()
+    model = instance.partition("/")[0] + ".mzn"
+    result = solve(model, "--time-limit", "10000", *args, data=instance)
     assert (result.exit_code, result.errors) == (0, [])
-    assert result.status == ("ALL_SOLUTIONS" if enumerate_all else None)
-    assert len(result.solutions) == (count if enumerate_all else 1)
-    for i, solution in enumerate(result.solutions):
-        assert check(solution), solution
-        assert solution not in result.solutions[:i]
+    expected = reference.stored(instance)
+    assert checkers.solution_set_problems(result, expected, complete) == []
 
 
 @pytest.mark.parametrize(
@@ -177,6 +165,17 @@ def test_search_annotation(component, solve, args):
         [1, 1, 0],
     ]
     assert (result.status, result.exit_code) == ("ALL_SOLUTIONS", 0)
+
+
+def test_negative_indexes(component, solve):
+    """Chuffed ignored inverse here, and Picat SAT found no solution. Gecode refuses them."""
+    args = ("-a",) if declares(component, "all_solutions") else ()
+    result = solve("first_index.mzn", *args, "-D", "first = -4; size = 3;")
+    if component.name == "gecode":
+        assert (result.solutions, result.status) == ([], "ERROR")
+        return
+    expected = sorted(map(reference.canonical, reference.first_index(first=-4, size=3)))
+    assert checkers.solution_set_problems(result, expected, bool(args)) == []
 
 
 def test_split_annotation(solve):

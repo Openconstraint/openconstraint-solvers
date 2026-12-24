@@ -1,0 +1,18 @@
+Fix the channel between a set and an array of Boolean variables (link_set_to_booleans).
+
+The propagator learns about the set from changes to it. Elements that are already known when it is
+posted were never passed on, unless the whole set was known. So "1 in s" did not make b[1] true,
+and wrong solutions were accepted.
+
+--- a/gecode/set/channel/bool.hpp
++++ b/gecode/set/channel/bool.hpp
+@@ -102,6 +102,9 @@
+         } else {
+           new (&delta) SetDelta(2,0,2,0);
+         }
++      } else {
++        // The bounds that y already has are not reported to the advisor.
++        new (&delta) SetDelta(2,0,2,0);
+       }
+       (void) new (home) IndexAdvisor(home,*this,co,-1);
+     }

@@ -5,3 +5,17 @@ include "../std/redefinitions-2.2.1.mzn";
 % The remainder of a negative number was wrong: fzn_picat takes Picat's mod, which rounds down.
 % MiniZinc rounds towards zero, and so does int_div in fzn_picat.
 predicate int_mod(var int: x, var int: y, var int: z) = z = x - y * (x div y);
+
+% fzn_picat did not check the last windows: its loop ends at the number of windows instead of at the
+% last element.
+predicate picat_sliding_sum(int: low, int: up, int: seq, array[int] of var int: vs) =
+    forall(i in index_set(vs) where i + seq - 1 in index_set(vs))(
+        sum(j in i..i + seq - 1)(vs[j]) in low..up
+    );
+
+% fzn_picat counts from 1, also if the indexes of the array start at another number. On a tie the
+% first element wins.
+predicate picat_argmax(array[int] of var int: x, var int: z) =
+    let { var int: best = max(x) } in
+        z in index_set(x) /\
+        forall(i in index_set(x))((z = i -> x[i] = best) /\ (z > i -> x[i] < best));

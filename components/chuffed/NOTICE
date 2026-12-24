@@ -5,6 +5,8 @@ https://github.com/Openconstraint/openconstraint-solvers, under the same licence
 MiniZinc instead of down, and accepts z = 0 without "Cannot handle this case".
 02-non-sign-fixed-division.patch: int_div handles variables whose domains contain both
 positive and negative values instead of failing with "Cannot handle non-sign-fixed vars".
+03-negative-offsets.patch: table and inverse work with negative values instead of accepting wrong
+solutions.
 
 Chuffed contains code from other projects. Their notices are only in the source files, so they
 are repeated here.

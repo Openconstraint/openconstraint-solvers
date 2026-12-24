@@ -88,9 +88,9 @@ def _probe_environment(term_after: float | None) -> dict[str, str]:
     }
 
 
-def _arguments(solver: str, args: tuple[str, ...], model: str) -> list[str]:
+def _arguments(solver: str, args: tuple[str, ...], *files: str) -> list[str]:
     options = ["--solver", solver, "--json-stream", "--output-mode", "json"]
-    return ["-c", PROBE, "sh", *options, *args, model]
+    return ["-c", PROBE, "sh", *options, *args, *files]
 
 
 def _run(command: list[str], env: Mapping[str, str] | None = None) -> Result:
@@ -115,7 +115,14 @@ class ContainerTarget:
         self.models = models
         self.user = user
 
-    def solve(self, solver: str, model: str, *args: str, term_after: float | None = None) -> Result:
+    def solve(
+        self,
+        solver: str,
+        model: str,
+        *args: str,
+        data: str | None = None,
+        term_after: float | None = None,
+    ) -> Result:
         command = self.engine.run_command(
             self.image,
             mounts={self.models: "/models"},
@@ -123,7 +130,8 @@ class ContainerTarget:
             entrypoint="sh",
             user=self.user,
         )
-        return _run([*command, *_arguments(solver, args, f"/models/{model}")])
+        files = [f"/models/{name}" for name in (model, data) if name]
+        return _run([*command, *_arguments(solver, args, *files)])
 
 
 class TreeTarget:
@@ -133,11 +141,19 @@ class TreeTarget:
         self.minizinc = minizinc
         self.models = models
 
-    def solve(self, solver: str, model: str, *args: str, term_after: float | None = None) -> Result:
+    def solve(
+        self,
+        solver: str,
+        model: str,
+        *args: str,
+        data: str | None = None,
+        term_after: float | None = None,
+    ) -> Result:
         hidden = ("MZN_SOLVER_PATH", "LD_LIBRARY_PATH")
         env = {key: value for key, value in os.environ.items() if key not in hidden}
         env |= _probe_environment(term_after)
         env["OCS_MINIZINC"] = str(self.minizinc)
+        files = [str(self.models / name) for name in (model, data) if name]
         with tempfile.TemporaryDirectory(prefix="ocs-home-") as home:
             env["HOME"] = home
-            return _run(["sh", *_arguments(solver, args, str(self.models / model))], env)
+            return _run(["sh", *_arguments(solver, args, *files)], env)

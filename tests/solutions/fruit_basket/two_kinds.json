@@ -1,0 +1,7 @@
+[
+{"chosen": {"set": [1, 3]}, "cost": 3, "kinds": {"set": [1, 2]}, "matching": {"set": [1, 2, 3, 4]}},
+{"chosen": {"set": [1, 5]}, "cost": 4, "kinds": {"set": [1, 3]}, "matching": {"set": [1, 2, 5]}},
+{"chosen": {"set": [2, 3]}, "cost": 4, "kinds": {"set": [1, 2]}, "matching": {"set": [1, 2, 3, 4]}},
+{"chosen": {"set": [2, 5]}, "cost": 5, "kinds": {"set": [1, 3]}, "matching": {"set": [1, 2, 5]}},
+{"chosen": {"set": [3, 5]}, "cost": 3, "kinds": {"set": [2, 3]}, "matching": {"set": [3, 4, 5]}}
+]

@@ -76,6 +76,12 @@ def test_command_line_and_environment(fake, tmp_path, monkeypatch):
     assert (result.exit_code, result.leftover) == (0, 0)
 
 
+def test_data_file_follows_the_model(fake, tmp_path):
+    result = fake("""printf '%s\\n' "$@" | tail -2""", data="a/small.json")
+    models = tmp_path / "models"
+    assert result.bad_lines == [str(models / "a.mzn"), str(models / "a" / "small.json")]
+
+
 def test_exit_code_and_time_without_the_pause(fake):
     result = fake("sleep 0.3; exit 7")
     assert result.exit_code == 7

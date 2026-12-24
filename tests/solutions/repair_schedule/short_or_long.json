@@ -1,0 +1,18 @@
+[
+{"duration": 1, "elapsed": 3, "opening": 0, "option_start": [0, null], "start": [0, 1, 0]},
+{"duration": 1, "elapsed": 3, "opening": 0, "option_start": [0, null], "start": [0, 1, 1]},
+{"duration": 1, "elapsed": 3, "opening": 0, "option_start": [0, null], "start": [0, 1, 3]},
+{"duration": 1, "elapsed": 3, "opening": 0, "option_start": [2, null], "start": [2, 0, 0]},
+{"duration": 1, "elapsed": 3, "opening": 0, "option_start": [2, null], "start": [2, 0, 2]},
+{"duration": 1, "elapsed": 3, "opening": 0, "option_start": [2, null], "start": [2, 0, 3]},
+{"duration": 1, "elapsed": 3, "opening": 1, "option_start": [1, null], "start": [1, 2, 1]},
+{"duration": 1, "elapsed": 3, "opening": 1, "option_start": [1, null], "start": [1, 2, 2]},
+{"duration": 1, "elapsed": 4, "opening": 0, "option_start": [0, null], "start": [0, 2, 0]},
+{"duration": 1, "elapsed": 4, "opening": 0, "option_start": [0, null], "start": [0, 2, 1]},
+{"duration": 1, "elapsed": 4, "opening": 0, "option_start": [0, null], "start": [0, 2, 2]},
+{"duration": 1, "elapsed": 4, "opening": 0, "option_start": [1, null], "start": [1, 2, 0]},
+{"duration": 2, "elapsed": 4, "opening": 0, "option_start": [null, 0], "start": [0, 2, 0]},
+{"duration": 2, "elapsed": 4, "opening": 0, "option_start": [null, 0], "start": [0, 2, 2]},
+{"duration": 2, "elapsed": 4, "opening": 0, "option_start": [null, 2], "start": [2, 0, 0]},
+{"duration": 2, "elapsed": 4, "opening": 0, "option_start": [null, 2], "start": [2, 0, 2]}
+]

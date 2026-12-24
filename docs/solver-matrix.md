@@ -167,6 +167,29 @@ Chuffed 0.14.0 gives wrong answers for `div` and `mod` when the quotient is nega
 
 Remove the patches when a release has a fix.
 
+### Chuffed and negative values
+
+Chuffed 0.14.0 accepts wrong solutions of `table` and `inverse` when a variable can be negative. Found and patched on 2026-12-24.
+
+- **What went wrong:** for two knight moves on a 3 by 3 board it gave 33 paths instead of 16. If the indexes of the arrays were negative, `inverse` had no effect: 216 solutions instead of 6 for three elements **[T]**.
+- **Cause:** since [`ba3ca7c1`](https://github.com/chuffed/chuffed/commit/ba3ca7c165) of 2024, loops count with `unsigned int`. Adding a negative number to such a counter gives a large positive one, so Chuffed took the value for one outside the domain, and dropped the clause. MiniZinc 2.9.7's Chuffed 0.13.2 gives the right 16 paths **[T]**. The branch `develop` had the same `table.cpp` on 2026-12-24 **[V]**. We have not reported this upstream yet.
+- **What we do:** [`03-negative-offsets.patch`](../components/chuffed/patches/03-negative-offsets.patch). It also corrects the same mistake in the element constraint, where MiniZinc hides it **[T]**.
+- **Correctness:** the `knight_moves` and `first_index` models. On 869 small random models with `table`, `inverse` and arrays with negative indexes it gave the answers that we calculated by brute force. The build without the patch got 329 wrong **[T]**.
+
+Remove the patch when a release has a fix.
+
+### Gecode and link_set_to_booleans
+
+Gecode 6.6.3 accepts wrong solutions of `link_set_to_booleans` when some elements of the set are known from the start. Found and patched on 2026-12-24.
+
+- **What went wrong:** with `1 in s` and three Boolean variables it gave 6 solutions instead of 4. In two of them 1 was in the set, and `b[1]` was false **[T]**.
+- **Cause:** the propagator only learns about changes to the set, and does not look at its elements when it starts **[V]** ([source](https://github.com/Gecode/gecode/blob/release-6.6.3/gecode/set/channel/bool.hpp)). Gecode 6.3.0 has the same error **[T]**, and so has the branch `main` of 2026-12-24 **[V]**. We have not reported this upstream yet.
+- **What we do:** [`01-channel-set-to-booleans.patch`](../components/gecode/patches/01-channel-set-to-booleans.patch).
+- **Correctness:** the `prize_tour` model. On 891 small random models, half of them with free search, it gave the answers that we calculated by brute force. The build without the patch got 53 wrong **[T]**.
+- **Limit:** Gecode refuses `inverse`, `arg_max` and `arg_min` for arrays with negative indexes, with the error "Number out of limits" **[T]**.
+
+Remove the patch when a release has a fix.
+
 ## Picat SAT
 
 Picat SAT took silver in Free and Parallel in the [2026 Challenge](https://www.minizinc.org/challenge/2026/results). We ship three parts of Picat besides [Picat CP](#picat-cp), since 2026-12-23:
@@ -194,6 +217,24 @@ Picat 4.0#1 loses solutions of `div` and `mod` when the dividend cannot be negat
 - **Correctness:** `test_negative_division` covers a fixed and a variable negative divisor. On 4,000 small random models with `div` and `mod`, Picat CP gave the answers that we calculated by brute force. So did Picat SAT on the 1,993 of them without an objective. Of the 2,007 others it got 17 wrong, because of [another error](#picat-sat-and-wrong-optima) **[T]**.
 
 Remove the script when a release has a fix.
+
+### Picat SAT, sliding_sum and arg_max
+
+`fzn_picat` posts two global constraints wrongly. Found and corrected on 2026-12-24.
+
+- **`sliding_sum`**, and `sliding_among`, which MiniZinc turns into it: the loop over the windows ends at the number of windows instead of at the last element, so the last windows are not checked. Picat SAT gave 16 solutions instead of 14 for `shift_pattern`, and 2 for a model without any **[T]**. If the window was longer than the array, it lost solutions **[T]**.
+- **`arg_max`** counts from 1, whatever the first index of the array is. For indexes from -2 to 0 it said `UNSATISFIABLE` **[T]**.
+- **What we do:** the front end's files stay as they are. We define both constraints in [`redefinitions-2.2.1.mzn`](../components/picat/files/redefinitions-2.2.1.mzn). We have not reported them upstream yet.
+- **Correctness:** the `shift_pattern`, `concert_program` and `first_index` models. On 3,232 small random models with these constraints it gave the answers that we calculated by brute force. In an earlier run the build without the definitions got 518 of 852 wrong **[T]**.
+
+### Picat SAT and conditions with a factor of 2
+
+Picat SAT loses solutions of `b <-> (y = 2 * x)`. Found on 2026-12-24, and **not fixed**.
+
+- **What happens:** for `x` and `y` from 1 to 2 it finds 3 of 4 solutions, and says that there are no others **[T]**.
+- **When:** only for an equation, or `!=`, that is a part of a condition, has two variables, one with twice the factor of the other, and no constant. `y = 2 * x` alone is right, and so are the factors 3 and 4, `y = 2 * x + 1`, and `<=` **[T]**.
+- **Cause:** the engine, whose source for this step is not in Picat's archive. A program for the `picat` command gives the same answer with `sat`, and the right one with `cp`. Our build from before the change for negative divisors does it too **[T]**. We have not reported this upstream yet.
+- **What we do:** nothing yet. The engine also puts such equations together itself, so a different definition in MiniZinc's library is not enough **[T]**. Use another solver for such models.
 
 ### Picat SAT and wrong optima
 

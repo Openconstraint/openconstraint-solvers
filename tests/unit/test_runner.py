@@ -96,6 +96,17 @@ def test_leftover_process_is_counted_and_killed(fake):
     assert time.monotonic() - start < 10
 
 
+def test_process_that_ends_within_a_second_is_not_left_over(fake):
+    result = fake("setsid sleep 0.5 & exit 0")
+    assert (result.exit_code, result.leftover) == (0, 0)
+
+
+def test_run_that_leaves_nothing_does_not_wait_for_it(fake):
+    start = time.monotonic()
+    assert fake("exit 0").leftover == 0
+    assert time.monotonic() - start < 0.8
+
+
 def test_terminate(fake):
     result = fake("exec sleep 30", term_after=0.2)
     assert result.exit_code == 143

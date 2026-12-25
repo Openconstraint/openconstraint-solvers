@@ -1,0 +1,101 @@
+Fix inverse.
+
+9.15 has two errors here:
+
+- With an index below 0 the translation dropped or shifted some of the elements, so CP-SAT accepted
+  wrong solutions or found none at all. Fixed by https://github.com/google/or-tools/pull/5776.
+- When an equation links the variables to others, the presolve of CP-SAT's own inverse constraint
+  finds some models infeasible that are not: https://github.com/google/or-tools/issues/5607.
+
+Both fixes are in no stable release, and the first needs f_expr_direct and f_expr_inverse, which
+9.15 does not have. So this version does not use the inverse constraint. It uses one Boolean variable
+for each pair of values, as the translation of circuit does.
+Remove the patch when a stable release has both fixes.
+
+--- a/ortools/flatzinc/cp_model_fz_solver.cc
++++ b/ortools/flatzinc/cp_model_fz_solver.cc
+@@ -1873,8 +1873,6 @@
+ 
+ void CpModelProtoWithMapping::OrToolsInverse(const fz::Constraint& fz_ct,
+                                              ConstraintProto* ct) {
+-  auto* arg = ct->mutable_inverse();
+-
+   const auto direct_variables = LookupVars(fz_ct.arguments[0]);
+   const auto inverse_variables = LookupVars(fz_ct.arguments[1]);
+   const int base_direct = fz_ct.arguments[2].Value();
+@@ -1882,55 +1880,26 @@
+ 
+   CHECK_EQ(direct_variables.size(), inverse_variables.size());
+   const int num_variables = direct_variables.size();
+-  const int end_direct = base_direct + num_variables;
+-  const int end_inverse = base_inverse + num_variables;
+-
+-  // Any convention that maps the "fixed values" to the one of the inverse and
+-  // back works. We decided to follow this one:
+-  // There are 3 cases:
+-  // (A) base_direct == base_inverse, we fill the arrays
+-  //     direct  = [0, .., base_direct - 1] U [direct_vars]
+-  //     inverse = [0, .., base_direct - 1] U [inverse_vars]
+-  // (B) base_direct == base_inverse + offset (> 0), we fill the arrays
+-  //     direct  = [0, .., base_inverse - 1] U
+-  //               [end_inverse, .., end_inverse + offset - 1] U
+-  //               [direct_vars]
+-  //     inverse = [0, .., base_inverse - 1] U
+-  //               [inverse_vars] U
+-  //               [base_inverse, .., base_base_inverse + offset - 1]
+-  // (C): base_inverse == base_direct + offset (> 0), we fill the arrays
+-  //     direct =  [0, .., base_direct - 1] U
+-  //               [direct_vars] U
+-  //               [base_direct, .., base_direct + offset - 1]
+-  //     inverse   [0, .., base_direct - 1] U
+-  //               [end_direct, .., end_direct + offset - 1] U
+-  //               [inverse_vars]
+-  const int arity = std::max(base_inverse, base_direct) + num_variables;
+-  for (int i = 0; i < arity; ++i) {
+-    // Fill the direct array.
+-    if (i < base_direct) {
+-      if (i < base_inverse) {
+-        arg->add_f_direct(LookupConstant(i));
+-      } else if (i >= base_inverse) {
+-        arg->add_f_direct(LookupConstant(i + num_variables));
+-      }
+-    } else if (i >= base_direct && i < end_direct) {
+-      arg->add_f_direct(direct_variables[i - base_direct]);
+-    } else {
+-      arg->add_f_direct(LookupConstant(i - num_variables));
+-    }
+-
+-    // Fill the inverse array.
+-    if (i < base_inverse) {
+-      if (i < base_direct) {
+-        arg->add_f_inverse(LookupConstant(i));
+-      } else if (i >= base_direct) {
+-        arg->add_f_inverse(LookupConstant(i + num_variables));
+-      }
+-    } else if (i >= base_inverse && i < end_inverse) {
+-      arg->add_f_inverse(inverse_variables[i - base_inverse]);
+-    } else {
+-      arg->add_f_inverse(LookupConstant(i - num_variables));
++
++  // Link the values with literals: direct[i] == j <=> inverse[j] == i.
++  for (int i = 0; i < num_variables; ++i) {
++    const int64_t index = int64_t{base_direct} + i;
++    AddLinearConstraint(
++        {}, Domain(base_inverse, int64_t{base_inverse} + num_variables - 1),
++        {{direct_variables[i], 1}});
++    AddLinearConstraint(
++        {}, Domain(base_direct, int64_t{base_direct} + num_variables - 1),
++        {{inverse_variables[i], 1}});
++    for (int j = 0; j < num_variables; ++j) {
++      const int64_t value = int64_t{base_inverse} + j;
++      const int literal = NewBoolVar();
++      AddLinearConstraint({literal}, Domain(value), {{direct_variables[i], 1}});
++      AddLinearConstraint({NegatedRef(literal)}, Domain(value).Complement(),
++                          {{direct_variables[i], 1}});
++      AddLinearConstraint({literal}, Domain(index),
++                          {{inverse_variables[j], 1}});
++      AddLinearConstraint({NegatedRef(literal)}, Domain(index).Complement(),
++                          {{inverse_variables[j], 1}});
+     }
+   }
+ }

@@ -723,6 +723,18 @@ def gift_exchange(first_giver: int, first_getter: int, people: int) -> Iterator[
         }
 
 
+def new_numbers(shift: int, wants: list[set[int]], allows: list[set[int]]) -> Iterator[dict]:
+    numbers: range = range(1, len(wants) + 1)
+    for guest in permutations(numbers):
+        room: list[int] = [guest.index(number) + 1 for number in numbers]
+        old_room: list[int] = [number - shift for number in room]
+        old_guest: list[int] = [number - shift for number in guest]
+        if all(old in wanted for old, wanted in zip(old_room, wants, strict=True)) and all(
+            old in allowed for old, allowed in zip(old_guest, allows, strict=True)
+        ):
+            yield {"room": room, "guest": guest, "old_room": old_room, "old_guest": old_guest}
+
+
 def pen_pals(first_a: int, last_a: int, first_b: int, last_b: int, margin: int) -> Iterator[dict]:
     club_a, club_b = range(first_a, last_a + 1), range(first_b, last_b + 1)
     to_b = range(first_b - margin, last_b + margin + 1)

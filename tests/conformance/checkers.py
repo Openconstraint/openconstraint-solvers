@@ -131,18 +131,19 @@ def _integers(values: object, size: int, domain: range) -> TypeGuard[Sequence[in
 
 # For minimisation, return the cost of the assignment, or None if it is infeasible.
 def tsp(solution: dict) -> int | None:
-    successor = solution["successor"]
-    if not _integers(successor, 5, range(1, 6)):
+    successor: object = solution["successor"]
+    if not _integers(values=successor, size=5, domain=range(1, 6)):
         return None
-    distance = [
+    distance: list[list[int]] = [
         [0, 2, 7, 5, 4],
         [2, 0, 3, 1, 8],
         [7, 3, 0, 4, 6],
         [5, 1, 4, 0, 2],
         [4, 8, 6, 2, 0],
     ]
-    city = cost = 0
-    visited = set()
+    city: int = 0
+    cost: int = 0
+    visited: set[int] = set()
     while city not in visited:
         visited.add(city)
         destination = successor[city] - 1

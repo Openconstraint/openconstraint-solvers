@@ -59,10 +59,14 @@ def test_solution_set(component, solve, instance, request):
     complete = declares(component, "all_solutions")
     args = ("-a",) if complete else ()
     model = instance.partition("/")[0] + "/model.mzn"
-    result = solve(model, "--time-limit", "10000", *args, data=instance)
+    # The limit only stops runs that never end. CP-SAT needs 4 s for exam_ranking on a fast machine,
+    # because it finds each solution about 2,000 times, and more than 10 s on GitHub's runners.
+    result = solve(model, "--time-limit", "60000", *args, data=instance)
+    problems = checkers.solution_set_problems(result, reference.stored(instance), complete)
     if model in {"tariff/model.mzn", "bulk_order/model.mzn"} and not declares(
         component, "float_vars"
     ):
+        mark_known_failure(request, component.name, instance, result, problems)
         assert result.solutions == []
         assert result.status in ("ERROR", "UNKNOWN")
         return
@@ -85,8 +89,6 @@ def test_solution_set(component, solve, instance, request):
         return
 
     assert result.errors == []
-    expected = reference.stored(instance)
-    problems = checkers.solution_set_problems(result, expected, complete)
     mark_known_failure(request, component.name, instance, result, problems)
     assert result.exit_code == 0
     assert problems == []
@@ -204,17 +206,6 @@ def test_search_annotation(component, solve, args):
     assert (result.status, result.exit_code) == ("ALL_SOLUTIONS", 0)
 
 
-def test_negative_indexes(component, solve):
-    """Chuffed ignored inverse here, and Picat SAT found no solution. Gecode refuses them."""
-    args = ("-a",) if declares(component, "all_solutions") else ()
-    result = solve("first_index/model.mzn", *args, "-D", "first = -4; size = 3;")
-    if component.name == "gecode":
-        assert (result.solutions, result.status) == ([], "ERROR")
-        return
-    expected = sorted(map(reference.canonical, reference.first_index(first=-4, size=3)))
-    assert checkers.solution_set_problems(result, expected, bool(args)) == []
-
-
 def test_split_annotation(solve):
     """Picat's engine never stops if it splits a domain that has negative numbers."""
     result = solve("split/model.mzn", "--time-limit", "10000")
@@ -226,22 +217,18 @@ def test_split_annotation(solve):
 
 @fixed_or_free_search
 @pytest.mark.parametrize("model", checkers.DIVISION_CASES)
-def test_negative_division(component, solve, model, args):
+def test_negative_division(component, solve, model, args, request):
     """MiniZinc rounds division and remainder towards zero."""
-    expected = checkers.DIVISION_CASES[model]
-    fields = (
-        ("x", "y", "quotient", "remainder")
-        if len(expected[0]) == 4
-        else ("x", "quotient", "remainder")
-    )
+    cases = checkers.DIVISION_CASES[model]
+    names = ["x", "y", "quotient", "remainder"]
+    if len(cases[0]) == 3:
+        names.remove("y")
+    expected = [reference.canonical(dict(zip(names, case, strict=True))) for case in cases]
     result = solve(f"{model}/model.mzn", "-a", *args)
-    found = sorted(tuple(s[field] for field in fields) for s in result.solutions)
-    if declares(component, "all_solutions"):
-        assert found == expected
-        assert result.status == "ALL_SOLUTIONS"
-    else:
-        assert len(found) == 1
-        assert found[0] in expected
+    complete = declares(component, "all_solutions")
+    problems = checkers.solution_set_problems(result, expected, complete)
+    mark_known_failure(request, component.name, model, result, problems)
+    assert problems == []
 
 
 def test_floats(component, solve):

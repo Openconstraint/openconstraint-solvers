@@ -1,0 +1,61 @@
+name     = "or-tools"
+version  = "9.15"
+licenses = ["Apache-2.0", "BSD-3-Clause", "MIT", "Zlib", "bzip2-1.0.6"]
+needs    = []
+
+[[source]]
+name   = "or-tools"
+repo   = "https://github.com/google/or-tools"
+ref    = "v9.15"
+commit = "551ad10d94835c99e5e1e684500d3db398c0e345"
+url    = "https://codeload.github.com/google/or-tools/tar.gz/551ad10d94835c99e5e1e684500d3db398c0e345"
+sha256 = "df831c6f5cde1e407f0575b0260cc8b654f260ba49d2face535bb8ecbc904496"
+[source.license_files]
+"LICENSE" = "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+
+[[source]]
+name   = "abseil"
+repo   = "https://github.com/abseil/abseil-cpp"
+ref    = "20250814.1"
+commit = "d38452e1ee03523a208362186fd42248ff2609f6"
+url    = "https://codeload.github.com/abseil/abseil-cpp/tar.gz/d38452e1ee03523a208362186fd42248ff2609f6"
+sha256 = "d1abe9da2003e6cbbd7619b0ced3e52047422f4f4ac6c66a9bef5d2e99fea837"
+[source.license_files]
+"LICENSE" = "c79a7fea0e3cac04cd43f20e7b648e5a0ff8fa5344e644b0ee09ca1162b62747"
+
+[[source]]
+name   = "protobuf"
+repo   = "https://github.com/protocolbuffers/protobuf"
+ref    = "v33.1"
+commit = "a8d85ffbc7158660b4247f732371d1b07780510e"
+url    = "https://codeload.github.com/protocolbuffers/protobuf/tar.gz/a8d85ffbc7158660b4247f732371d1b07780510e"
+sha256 = "70b991f2e16f38a62592ce2e2f083129fa3b0d48de497d37cd3c5df88245bc97"
+[source.license_files]
+"LICENSE" = "6e5e117324afd944dcf67f36cf329843bc1a92229a8cd9bb573d7a83130fea7d"
+"third_party/utf8_range/LICENSE" = "02de69b64fc36d9e938f418e52723e42f0b2b226d58a9cb3c8dcbdf7059f5074"
+
+[[source]]
+name   = "zlib"
+repo   = "https://github.com/madler/zlib"
+ref    = "v1.3.1"
+commit = "51b7f2abdade71cd9bb0e7a373ef2610ec6f9daf"
+url    = "https://codeload.github.com/madler/zlib/tar.gz/51b7f2abdade71cd9bb0e7a373ef2610ec6f9daf"
+sha256 = "d9e270d46252734aa49770fbc544125391617956266f220bd63216c834f3a522"
+[source.license_files]
+"LICENSE" = "845efc77857d485d91fb3e0b884aaa929368c717ae8186b66fe1ed2495753243"
+
+[[source]]
+name   = "bzip2"
+repo   = "https://gitlab.com/bzip2/bzip2"
+# No release of bzip2 can be built with CMake, which OR-Tools needs. It takes the branch master, whose
+# latest commit this has been since 2023-05-31.
+ref    = "master"
+commit = "66c46b8c9436613fd81bc5d03f63a61933a4dcc3"
+url    = "https://gitlab.com/bzip2/bzip2/-/archive/66c46b8c9436613fd81bc5d03f63a61933a4dcc3/bzip2-66c46b8c9436613fd81bc5d03f63a61933a4dcc3.tar.gz"
+sha256 = "3a4cff5f9d197e9e6c6138660afa6b1f9370df0bed135bd949243f6dfc83b3e1"
+[source.license_files]
+"COPYING" = "452871c08826ffb38b1a77960f23ef9c4b8b457887c3a6b691b7d42e882426e3"
+
+[solver]
+id = "cp-sat"
+capabilities = ["all_solutions", "intermediate_solutions", "set_vars"]

@@ -1,0 +1,21 @@
+# Started by hand, for any branch: Actions > Full tests > Run workflow, or
+# `gh workflow run full-tests.yml --ref <branch>`. It does what master.yml does, but does not publish.
+name: Full tests
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  # To pull the published components instead of building them again
+  packages: read
+
+concurrency:
+  group: full-tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-test:
+    uses: ./.github/workflows/build-test.yml
+    with:
+      full: true

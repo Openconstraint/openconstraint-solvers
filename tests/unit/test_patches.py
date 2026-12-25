@@ -280,6 +280,17 @@ DETECTED_BY: dict[str, tuple[str, ...]] = {
         "test_zero_divisor[or-tools-highest]",
         "test_zero_divisor[or-tools-always]",
     ),
+    "or-tools/patches/04-reified-nvalue.patch": (
+        "test_solution_set[or-tools-reified_nvalue/three_items.json]",
+    ),
+    "or-tools/patches/05-number-in-annotation.patch": (
+        "test_search_strategy[or-tools-restart_geometric]",
+        "test_search_strategy_optimisation[or-tools-restart_geometric]",
+    ),
+    "or-tools/patches/06-fixed-position-in-arg-max.patch": (
+        "test_solution_set[or-tools-first_index/fixed_place.json]",
+        "test_solution_set[or-tools-score_ranking/fixed_lowest.json]",
+    ),
     "picat/patches/double-in-condition.sed": (
         "test_solution_set[picat-exact_multiple/double.json]",
         "test_solution_set[picat-exact_multiple/negative_double.json]",

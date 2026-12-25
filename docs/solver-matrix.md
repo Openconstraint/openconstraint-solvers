@@ -447,18 +447,17 @@ Remove the patch when a release has a fix.
 
 ### CP-SAT and its FlatZinc front end
 
-Our patches to the FlatZinc front end of CP-SAT 9.15 fix [`inverse`](#cp-sat-and-inverse), [float variables](#cp-sat-and-float-variables) and [divisor domains](#cp-sat-and-division). The failures below remain, reproduced with the pinned version **[T]**. The checks of upstream `main` and the issue tracker for the first five rows were on 2026-12-25 **[V]**.
+Our patches to the FlatZinc front end of CP-SAT 9.15 fix [`inverse`](#cp-sat-and-inverse), [float variables](#cp-sat-and-float-variables), [divisor domains](#cp-sat-and-division) and [three smaller errors](#cp-sat-smaller-patches). The failures below remain, reproduced with the pinned version **[T]**. The checks of upstream `main` and the issue tracker for the first four rows were on 2026-12-25 **[V]**.
 
 | Model | What happens **[T]** | Cause **[V]** | Upstream |
 |---|---|---|---|
-| `arg_max` or `arg_min` with a fixed position | The right solutions, then an error | The final check of a solution [expects a variable](https://github.com/google/or-tools/blob/551ad10d94835c99e5e1e684500d3db398c0e345/ortools/flatzinc/checker.cc#L304) | [Reported](https://github.com/google/or-tools/issues/5849), open |
 | A set variable without a possible element | An error | An [empty domain](https://github.com/google/or-tools/blob/551ad10d94835c99e5e1e684500d3db398c0e345/ortools/flatzinc/cp_model_fz_solver.cc#L543) stops the program | [Reported](https://github.com/google/or-tools/issues/5856), open |
 | `global_cardinality` without values | An error | An empty list of values is [refused](https://github.com/google/or-tools/blob/551ad10d94835c99e5e1e684500d3db398c0e345/ortools/flatzinc/cp_model_fz_solver.cc#L2315) | Same check on `main`. No report found |
 | `mod` with a divisor that can be negative | `UNKNOWN` | [CP-SAT requires a positive divisor for `mod`](https://github.com/google/or-tools/blob/551ad10d94835c99e5e1e684500d3db398c0e345/ortools/sat/cp_model_checker.cc#L327). The [divisor patch](#cp-sat-and-division) handles zero | Same check on `main`. No report found |
 | `subcircuit` when a town has no possible next town | `UNKNOWN` instead of "unsatisfiable" | [The translation](https://github.com/google/or-tools/blob/551ad10d94835c99e5e1e684500d3db398c0e345/ortools/flatzinc/cp_model_fz_solver.cc#L1840) leaves an empty domain, which CP-SAT calls an invalid model | Same code on `main`. No report found |
 | `var set of 1..2: s;` with the FlatZinc constraint `set_in(-1, s)` | "Check failed: index != -1" instead of "unsatisfiable" | [The translator](https://github.com/google/or-tools/blob/551ad10d94835c99e5e1e684500d3db398c0e345/ortools/flatzinc/cp_model_fz_solver.cc#L2758) asserts that the constant is in the set's universe | Reproduced on 9.15 and in our build of 2026-12-26 **[T]** |
 
-- **Correctness:** besides these cases, `inverse` and float variables it gave the answers that we calculated by brute force on 4,593 small random models: all solutions of 2,333, the optimum of 1,605, and 655 with `-p 8` **[T]**.
+- **Correctness:** besides these cases and those that we patch it gave the answers that we calculated by brute force on 4,593 small random models: all solutions of 2,333, the optimum of 1,605, and 655 with `-p 8` **[T]**.
 - **`-a` can be slow.** MiniZinc leaves some helper variables free, and CP-SAT goes through all their values. For the 27 solutions of `exam_ranking/ties` it prints 55,164, of which MiniZinc drops the copies. That takes 4 s on the desktop and can take more than 10 s on GitHub's runners. Gecode, Chuffed and both Picat front ends need up to 0.2 s **[T]**.
 
 Update this table with each release of OR-Tools.
@@ -487,6 +486,18 @@ CP-SAT has no float variables, but 9.15 does not always say so. Found and patche
 - **Correctness:** the models above and `tariff`. On 4,000 small random models with a float variable, our build gave the answers that we calculated by brute force for 1,568 and refused the others. Without the patch, 1,051 of the 4,000 got a wrong answer **[T]**.
 
 Remove the patch when a stable release has a fix.
+
+### CP-SAT, smaller patches
+
+Found and patched on 2026-12-25:
+
+| Patch | What went wrong without it **[T]** | Upstream **[V]** |
+|---|---|---|
+| [`04-reified-nvalue.patch`](../components/or-tools/patches/04-reified-nvalue.patch) | MiniZinc refused `nvalue` in a condition: "`ortools_nvalue` is used in a reified context" (`reified_nvalue/three_items`) | No report found |
+| [`05-number-in-annotation.patch`](../components/or-tools/patches/05-number-in-annotation.patch) | A syntax error for `restart_geometric(1.5, 10)`, because the parser accepts no number with a decimal point in an annotation (`search_strategy`) | Version 10 has another parser |
+| [`06-fixed-position-in-arg-max.patch`](../components/or-tools/patches/06-fixed-position-in-arg-max.patch) | The right solutions of `arg_max` or `arg_min` with a fixed position, and then an error (`first_index/fixed_place`, `score_ranking/fixed_lowest`). The final check of a solution [expects a variable](https://github.com/google/or-tools/blob/551ad10d94835c99e5e1e684500d3db398c0e345/ortools/flatzinc/checker.cc#L304) | [Reported](https://github.com/google/or-tools/issues/5849), open |
+
+Remove each patch when a stable release has a fix.
 
 ### CP-SAT and inverse
 
@@ -722,12 +733,12 @@ The [Python reference](../tests/conformance/brute_force/) enumerates the solutio
 
 The [conformance tests](../tests/conformance/test_correctness.py) compare complete solution sets on Gecode, Chuffed, CP-SAT and both Picat front ends. CBC, HiGHS and SCIP must return one valid solution or prove infeasibility. The float models use quarter or half units. Solvers without float support must reject them or return `UNKNOWN` without a solution. CP-SAT must solve `whole_price`, in which each float is equal to an integer. The tests also check the diagnostic for a regular expression without built-in Gecode, unequal lengths in MIP `lex_lesseq`, and reified Gecode `cumulatives` **[T]**.
 
-With the [pinned versions](#pins), our build of 2026-12-27 has [known failures](../tests/conformance/known_failures.py) in 72 solver and instance combinations across 40 instances, 13 of them on CP-SAT. Of the 72, 28 returned incorrect or incomplete answers, 11 reported false infeasibility, 13 returned `UNKNOWN`, 17 reported a solver error and 3 failed during flattening. Several solvers share the same MiniZinc translation: 4 of CP-SAT's 13 come from it **[T]**. Models without instance files are counted separately. CP-SAT returns `UNKNOWN` for three models that use `mod` with a potentially negative divisor, and [prints one cost wrongly](#cp-sat-and-float-variables). The search-strategy models (`search_strategy` and `search_strategy_opt`, with 44 satisfaction and 11 optimisation strategies) have 2 known failures, both on CP-SAT, **[T]**.
+With the [pinned versions](#pins), our build of 2026-12-27 has [known failures](../tests/conformance/known_failures.py) in 69 solver and instance combinations across 37 instances, 10 of them on CP-SAT. Of the 69, 28 returned incorrect or incomplete answers, 11 reported false infeasibility, 13 returned `UNKNOWN`, 15 reported a solver error and 2 failed during flattening. Several solvers share the same MiniZinc translation: 4 of CP-SAT's 10 come from it **[T]**. Models without instance files are counted separately. CP-SAT returns `UNKNOWN` for three models that use `mod` with a potentially negative divisor, and [prints one cost wrongly](#cp-sat-and-float-variables). The search-strategy models (`search_strategy` and `search_strategy_opt`, with 44 satisfaction and 11 optimisation strategies) have no known failures **[T]**.
 
 | Configuration | Examples reproduced on 2026-12-24, and on 2026-12-25 for CP-SAT and the later regression cases **[T]** |
 |---|---|
 | All eight | A one-column orbitope accepts an empty row. |
-| CP-SAT | See the [table of its errors](#cp-sat-and-its-flatzinc-front-end). `score_ranking/fixed_lowest` reproduces `arg_min` with a fixed position, `quotient/negative_mod` isolates `mod` while `quotient/mixed_div` passes, `reified_nvalue/three_items` and `reified_sets/partition` fail to flatten reified globals, and `restart_geometric(1.5, 10)` fails to parse in FlatZinc (`unexpected DVALUE`). |
+| CP-SAT | See the [table of its errors](#cp-sat-and-its-flatzinc-front-end). `quotient/negative_mod` isolates `mod` while `quotient/mixed_div` passes, and `reified_sets/partition` fails to flatten a reified global. |
 | CBC, HiGHS, SCIP | A subcircuit accepts town 3 in a graph of two towns. MiniZinc aborted on the optional Boolean implication in `optional_switch` until the [patch](#minizinc-and-optional-values-sets-and-floats) of 2026-12-25. |
 | SCIP | `column_order/binary` returns columns in the wrong order. |
 | Picat SAT | `van_loads/zero_based` assigns both parcels to van 1 and reports the load in van 0. `optional_trip/two_towns` loses both solutions. `powers/positive` and `powers/signed` print `decomp_pow_vcv(...)` debug text to stdout, causing a MiniZinc syntax error. |

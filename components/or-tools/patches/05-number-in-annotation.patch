@@ -1,0 +1,23 @@
+Accept a number with a decimal point in an annotation, as in restart_geometric(1.5, 10).
+
+The recipe generates parser.tab.cc and parser.tab.hh again from this file. OR-Tools 10 has another
+parser. CP-SAT ignores such annotations, so the text of the number is enough.
+
+--- a/ortools/flatzinc/parser.yy
++++ b/ortools/flatzinc/parser.yy
+@@ -51,6 +51,7 @@ typedef operations_research::fz::LexerInfo YYSTYPE;
+ 
+ #include "absl/log/check.h"
+ #include "absl/strings/match.h"
++#include "absl/strings/str_cat.h"
+ #include "absl/strings/str_format.h"
+ #include "ortools/flatzinc/parser_util.cc"
+ 
+@@ -677,6 +678,7 @@ annotation:
+   delete $2;
+ }
+ | IVALUE { $$ = Annotation::IntegerValue($1); }
++| DVALUE { $$ = Annotation::String(absl::StrCat($1)); }
+ | SVALUE { $$ = Annotation::String($1); }
+ | IDENTIFIER {
+   const std::string& id = $1;

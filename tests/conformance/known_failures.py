@@ -196,17 +196,7 @@ KNOWN_FAILURES: tuple[tuple[str, set[str], str, int, str | None, int], ...] = (
     ),
     ("price_lookup/gap_unsat.json", {"chuffed"}, "element with no possible value", 1, "ERROR", 0),
     ("road_trip/directed_cost.json", {"chuffed"}, "bounded directed path", 1, "ERROR", 0),
-    ("search_strategy/restart_geometric", CP_SAT, "float literal in annotation", 1, "ERROR", 0),
-    ("search_strategy_opt/restart_geometric", CP_SAT, "float literal in annotation", 1, "ERROR", 0),
     # MiniZinc rejects the model during flattening before starting the solver.
-    (
-        "reified_nvalue/three_items.json",
-        CP_SAT,
-        "ortools_nvalue has no reified form",
-        1,
-        None,
-        0,
-    ),
     (
         "reified_sets/partition.json",
         {"gecode"} | CP_SAT,
@@ -215,9 +205,6 @@ KNOWN_FAILURES: tuple[tuple[str, set[str], str, int, str | None, int], ...] = (
         None,
         0,
     ),
-    # These print solutions before the error.
-    ("first_index/fixed_place.json", CP_SAT, "fixed position in arg_max", 1, "ERROR", 2),
-    ("score_ranking/fixed_lowest.json", CP_SAT, "fixed position in arg_min", 1, "ERROR", 2),
     # CP-SAT 9.15 prints floats with six digits, so this cost of 1000000.5 becomes 1e+06.
     ("large_float_bound/exact", CP_SAT, "prints floats with six digits", 0, None, 1),
 )

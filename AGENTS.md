@@ -26,6 +26,7 @@ This repository packages MiniZinc and free solvers. It must not contain:
 8. **Both engines.** Every `Containerfile` must build and run with Docker and with Podman.
 9. **Python is for development only.** It must not be in the runtime image or archive.
 10. **English** for all repository content.
+11. **Annotate all Python variables.** Write an explicit type annotation for every variable declaration, even when the type can be inferred. For example, write `city: int = 0`, `visited: set[int] = set()` and `distance: list[list[int]] = [[0, 2], [2, 0]]`.
 
 ## Adding or updating a solver
 

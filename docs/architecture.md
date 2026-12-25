@@ -198,6 +198,10 @@ Picat has its own group as well, and is the quickest to build. In its [first run
 
 Picat CP is in Picat's group, because it needs Picat's engine to compile its modules. In its [first run](https://github.com/Openconstraint/openconstraint-solvers/actions/runs/51448855391) the group took 1.4 min on Docker and 1.1 min on Podman. With its tests, and more tests for all solvers, `package` took 4.1 and 2.2 min, and the whole run 11.8 minutes **[T]**.
 
+OR-Tools has its own group, and is the slowest to build. In its [first run](https://github.com/Openconstraint/openconstraint-solvers/actions/runs/51693587558) on 2026-12-25 the job took 19.6 min on Docker and 15.2 min on Podman, and in the [second](https://github.com/Openconstraint/openconstraint-solvers/actions/runs/51751188198) 13.2 and 16.6 min, so the limit of 90 minutes stays. The complete solution sets had already made `package` [longer](https://github.com/Openconstraint/openconstraint-solvers/actions/runs/51689673080): 21.9 min on Docker and 11.2 min on Podman. With CP-SAT it took 13.0 min on Podman **[T]**.
+
+Pull requests still build all components, also those that they do not change. The published images cannot be read without a login, and the workflow for pull requests does not log in. So `ocs build` does not get them, and builds them again **[T]**.
+
 GitHub counts a skipped required check as passed, and skips a job when the job it needs has failed. So `package` always runs, and its first step fails if a build did. We tried it with a [commit that broke Chuffed's recipe](https://github.com/Openconstraint/openconstraint-solvers/actions/runs/51337710501): both `package` checks failed and the pull request was blocked. A cancelled run blocks it too **[T]**.
 
 ### Optimisation

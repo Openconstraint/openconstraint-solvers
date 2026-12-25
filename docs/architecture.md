@@ -206,7 +206,7 @@ Since the same day, three changes make the runs shorter:
 - **Each target has its own job.** `test` runs for Docker, Podman and the archive at the same time. The archive is made with Docker. Before, its tests waited for the Docker tests in the same job.
 - **The tests wait less.** After each run they count the leftover processes. They waited a second first, and now stop as soon as two counts find none.
 
-@TIMES@
+In the [first complete run](https://github.com/Openconstraint/openconstraint-solvers/actions/runs/51756087543) `test` took 7.7 min for Docker, 8.2 min for Podman and 5.0 min for the archive. The whole run took 22.2 minutes, 13.5 of them to build OR-Tools, which that pull request changes. The [last run before](https://github.com/Openconstraint/openconstraint-solvers/actions/runs/51689673080) took 30.6 minutes without OR-Tools **[T]**. A pull request that changes no component should need about 10 minutes **[A]**.
 
 GitHub counts a skipped required check as passed, and skips a job when the job it needs has failed. So `test` and `package` always run. The first step of `test` fails if a build did, and `package` fails if a test did. The rules for `master` require only `package` and `check`, so `package` kept its name and its two engines. We tried this, when `package` still ran the tests itself, with a [commit that broke Chuffed's recipe](https://github.com/Openconstraint/openconstraint-solvers/actions/runs/51337710501): both `package` checks failed and the pull request was blocked. A cancelled run blocks it too **[T]**.
 

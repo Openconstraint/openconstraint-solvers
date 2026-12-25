@@ -21,20 +21,13 @@ WRONG_ANSWERS = {
     "column_order/binary.json": ({"scip"}, 1, "columns out of order"),
     "float_ranking/two_scores.json": ({"gecode"}, 18, "reified float bound accepts ties"),
     "float_trend/half_units.json": ({"gecode"}, 54, "reified float bound accepts ties"),
-    "kitchen_power/sparse.json": (ALL | CP_SAT, 16, "zero duration counted against capacity"),
     "mailing_list/outside.json": ({"gecode"}, 4, "roots drops values above the image"),
     "marked_columns/one_column.json": (ALL | CP_SAT, 1, "orbitope ignores an empty row"),
-    "package_deal/offset.json": (
-        ENUMERATING | CP_SAT | {"scip"},
-        4,
-        "sum_set uses positions as IDs",
-    ),
     "phone_lines/steiner.json": ({"chuffed"}, 52, "invalid trees and costs"),
     "powers/positive.json": ({"chuffed"}, 8, "int_pow clamps base instead of exponent"),
     "price_cap/capped.json": (CP_SAT, 1, "float variable taken for the objective"),
     "price_cap/over_budget_unsat.json": (CP_SAT, 2, "float variable taken for the objective"),
     "price_cap/signed.json": (CP_SAT, 1, "float variable taken for the objective"),
-    "project_phase/absent.json": (ALL | CP_SAT, 2, "span and alternative reject all tasks absent"),
     "round_trip/extra_town_unsat.json": ({"picat"}, 1, "subcircuit leaves the graph"),
     "round_trip/outside_unsat.json": (MIP, 1, "subcircuit leaves the graph"),
     "seat_swap/outside.json": (ENUMERATING | CP_SAT, 9, "symmetric inverse outside the index set"),
@@ -48,11 +41,8 @@ WRONG_ANSWERS = {
 FALSE_UNSAT = {
     "code_pair/rejected.json": (ALL | CP_SAT, "negated nondeterministic MDD"),
     "guest_numbers/negative.json": ({"picat"}, "negative seq_precede_chain"),
-    "kitchen_power/zero_duration.json": ({"picat"}, "zero duration consumes power"),
     "meeting_room/both_empty.json": ({"chuffed"}, "strict disjunction of empty tasks"),
-    "optional_power/zero_duration.json": (ALL, "zero duration consumes power"),
     "optional_trip/two_towns.json": ({"picat"}, "optional circuit loses both tours"),
-    "word_order/prefix.json": (MIP, "lex_less rejects a proper prefix"),
 }
 
 UNKNOWN = {

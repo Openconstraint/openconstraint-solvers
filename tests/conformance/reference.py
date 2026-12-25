@@ -1167,6 +1167,42 @@ def optional_power(
     return kitchen(product((None, *times), repeat=machines), machines, ranges)
 
 
+def late_orders(
+    orders: int,
+    last_start: int,
+    low_duration: int,
+    high_duration: int,
+    low_power: int,
+    high_power: int,
+    low_capacity: int,
+    high_capacity: int,
+) -> Iterator[dict]:
+    ranges: Sequence[range] = (
+        range(low_duration, high_duration + 1),
+        range(low_power, high_power + 1),
+        range(low_capacity, high_capacity + 1),
+    )
+    solution: dict
+    for solution in kitchen([(last_start,) * orders], orders, ranges):
+        if solution.pop("enough"):
+            yield solution
+
+
+def power_budget(
+    start: list[int], longest: int, power: int, high_budget: int, limit: int
+) -> Iterator[dict]:
+    if power <= limit <= high_budget:
+        ranges: Sequence[range] = (
+            range(longest + 1),
+            range(power, power + 1),
+            range(limit, limit + 1),
+        )
+        solution: dict
+        for solution in kitchen([start], len(start), ranges):
+            if solution["enough"]:
+                yield {"duration": solution["duration"], "budget": limit}
+
+
 def cranes(
     starts: Iterable[Sequence],
     first_crane: int,

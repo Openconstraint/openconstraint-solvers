@@ -6,8 +6,8 @@ COPY sources/ /sources/
 COPY patches/ /patches/
 COPY files/ /files/
 # Without FANN, which is under the LGPL, Picat lacks only its module for neural networks.
-# The front end's files stay as they are. Its archive also holds a compiled program, which we do
-# not ship. Rootless Podman cannot create the owners that Picat's archive names.
+# The front end's files stay as they are, but our fzn_cumulative.mzn takes the place of its own. Its
+# archive also holds a compiled program, which we do not ship. Rootless Podman cannot create the owners that Picat's archive names.
 # The checksum fails if a script no longer fits the bytecode of a newer Picat.
 RUN for name in picat fzn-picat; do \
       mkdir -p "/src/${name}" \
@@ -30,7 +30,9 @@ RUN for name in picat fzn-picat; do \
  && install -D -m 644 -t /tree/share/minizinc/solvers /files/picat.msc \
  && install -D -m 644 -t /tree/share/minizinc/picat /src/fzn-picat/mznlib/*.mzn \
  && test ! -e /tree/share/minizinc/picat/redefinitions-2.2.1.mzn \
- && install -m 644 -t /tree/share/minizinc/picat /files/redefinitions-2.2.1.mzn
+ && test -e /tree/share/minizinc/picat/fzn_cumulative.mzn \
+ && install -m 644 -t /tree/share/minizinc/picat /files/redefinitions-2.2.1.mzn \
+      /files/fzn_cumulative.mzn
 
 FROM scratch
 COPY --from=build /tree/ /tree/

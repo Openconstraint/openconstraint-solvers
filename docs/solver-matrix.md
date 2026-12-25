@@ -205,6 +205,36 @@ Our tests found nine errors in MiniZinc 2.11.1 on 2026-12-25. We patched each in
 
 Remove each patch when a release has a fix.
 
+### MiniZinc and its library of global constraints
+
+Our small models found four errors in the library of MiniZinc 2.11.1. We patched them on 2026-12-25. The [changes on `develop` since 2.11.1](https://github.com/MiniZinc/libminizinc/compare/800ffdc5e8f2b2597ea6076f75d4da8050fff024...2bd0d9f528d5ae6064915f5e684c44676bf796f9) on that date left the affected files unchanged **[V]**. We have not reported them upstream yet.
+
+| Patch | What went wrong without it **[T]** | Cause **[T]** | Model |
+|---|---|---|---|
+| [`cumulative-zero-duration`](../components/minizinc/patches/cumulative-zero-duration.patch) | **Wrong answers.** A task with a duration of 0 consumed capacity, so MiniZinc lost solutions or gave wrong ones in a condition | When the time span exceeds 5000, the library checks capacity at the start of each task `j`. It added `r[j]` even when `d[j]` was 0. MiniZinc had [corrected](https://github.com/MiniZinc/libminizinc/issues/589) only the version without a condition and without optional tasks. The MIP library made the same mistake when the number of possible start times multiplied by the number of tasks exceeded 2000 | `kitchen_power`, `optional_power`, `late_orders` |
+| [`lex-less-of-prefix`](../components/minizinc/patches/lex-less-of-prefix.patch) | **Wrong answers** with CBC, HiGHS and SCIP: `lex_less([1], [1, 0])` was false | The library for MIP solvers always asked for a place where the first array is less, even if it is a proper prefix of the second | `word_order`, `signal_order` |
+| [`span-of-absent-tasks`](../components/minizinc/patches/span-of-absent-tasks.patch) | **Wrong answers.** In a condition, `span` and `alternative` were false if all tasks were absent. Outside conditions, MiniZinc stopped with an error if it knew in advance that they were | The reified `span` used `min` and `max`, which are undefined then. `fzn_span` uses `min_weak` and `max_weak`, but these have no bounds if no element can occur. `alternative` calls `span`, and needs no change of its own | `project_phase` |
+| [`sum-set-in-condition`](../components/minizinc/patches/sum-set-in-condition.patch) | **Wrong answers.** In a condition, `sum_set` could use the wrong weights when values differed from their positions | The reified form checked whether the set contained `j` where it should have checked `values[j]` | `package_deal` |
+
+On 2026-12-25 we ran all 41 instances of these models and [`power_budget`](#picat-sat-and-tasks-without-a-duration) on eight solver configurations with `--runxfail`. Before the fixes, 104 of 328 tests failed, including 33 already marked as expected failures. All 328 passed after the fixes. The 24 new instances cover the following cases **[T]**.
+
+| Model | Failed on at least one original solver **[T]** | Passed before the fixes and guards against regressions **[T]** |
+|---|---|---|
+| `kitchen_power` | `sparse_inside` places a zero-duration task inside another. `sparse_overload` requires the capacity check to be false. | `idle_inside` checks the same overlap on a short timeline. `sparse_shared` still limits the combined load of running tasks. |
+| `optional_power` | `sparse` and `sparse_inside` test both truth values. `sparse_inside_posted` and `sparse_shared` require sufficient capacity. `sparse_overload` requires an overload. | |
+| `late_orders` | `idle` requires zero durations because each order alone exceeds capacity. | `shared` keeps feasible combinations and excludes excessive loads. `overload_unsat` fixes both durations to 1 and must remain infeasible. |
+| `power_budget` | `idle_inside` exposes Picat SAT's rule for tasks of equal power when the budget is fixed after posting the constraint. | |
+| `word_order`, `signal_order` | `signal_order/prefix` checks a proper Boolean prefix. | In `word_order`, `different_lengths` checks both truth values and `no_letters` checks the empty prefix. `equal_unsat` and `longer_unsat` rule out equality and a longer first word with the same prefix. |
+| `project_phase` | `absent_posted` raised an empty-array error on all eight configurations. `one_day` tests both truth values and `not_covered` requires a false `span`. | |
+| `package_deal` | `signed_items` uses negative and positive IDs. `wrong_total` requires a false `sum_set`. | `right_total` checks the posted constraint with signed IDs and their original weights. |
+
+- **No change where it was right:** if no duration can be 0, MiniZinc writes the same FlatZinc for `cumulative` as before. We compared a model with optional and other tasks, in conditions and without **[T]**.
+- **Correctness:** the models in the table, and 559 small random models with these constraints, alone, negated and in conditions. Our build gave the answers that we calculated by brute force, with three exceptions, none of which comes from the patches. Gecode got 15 models wrong, all because of its own `sum_set`, see below. CP-SAT did not finish one model in 30 s, because [`-a` can be slow](#cp-sat-and-its-flatzinc-front-end), and gave no wrong solution. CBC, HiGHS and SCIP refused 12 models, see the next point. Without the patches, on 239 of the models, Chuffed got 58 wrong, and CBC got 12 wrong and refused 7 **[T]**.
+- **Not corrected:** for CBC, HiGHS and SCIP, MiniZinc stops with "needs finite upper bound for a big-M constraint" if a task in `span` or `alternative` is written as `<>` and another one can occur. It did so before the patches too **[T]**.
+- **Gecode's own `sum_set`** is still wrong, also without our patches. MiniZinc uses it outside conditions. With `sum_set([-2, -1], [1, 2], c, t)` it loses every `c` with an element that is not in the list, and if the list is not in ascending order it can take the wrong weights **[T]**. We have not patched or reported this.
+
+Remove each patch when a release has a fix.
+
 ### CBC time limit
 
 CBC 2.10.13 can call a satisfiable model unsatisfiable when its time limit ends pre-processing. Checked on 2026-12-23.
@@ -306,12 +336,12 @@ Remove the patch when a stable release has both fixes.
 Picat SAT took silver in Free and Parallel in the [2026 Challenge](https://www.minizinc.org/challenge/2026/results). We ship three parts of Picat besides [Picat CP](#picat-cp), since 2026-12-23:
 
 - **The engine**, version 4.0#1, with its SAT solver Kissat.
-- **The current MiniZinc front end**, [`fzn_picat`](https://github.com/nfzhou/fzn_picat), with its files unmodified. The solver configuration and the launcher are ours, because upstream's `picat.msc.in` has placeholders and names version 3.0.2. The archive also has a compiled `fzn_picat_sat`, which we do not ship.
+- **The MiniZinc front end**, [`fzn_picat`](https://github.com/nfzhou/fzn_picat). We replace [`fzn_cumulative.mzn`](#picat-sat-and-tasks-without-a-duration) and add `redefinitions-2.2.1.mzn`. The solver configuration and the launcher are ours, because upstream's `picat.msc.in` has placeholders and names version 3.0.2. The archive also has a compiled `fzn_picat_sat`, which we do not ship.
 - **The `picat` command**, for programs in the Picat language. Its modules `cp`, `sat`, `planner` and `mip` pass our tests, `mip` with our `scip`. `smt` needs Z3 or CVC4, and stops with `existence_error(smt_solver)` without one **[T]**.
 
 The neural network module `nn` is left out, because it needs FANN, which is under the LGPL. A program that uses it stops with "Undefined procedure" **[T]**.
 
-**Licence exception.** `fzn_picat` has no licence. On 2026-12-23 its latest commit was still the pinned `a4baee3bbac1fb59b25506b8ee63cbc941868724` of 2026-06-19, without a licence file, and our [question](https://github.com/picat-lang/Picat/issues/7) from that day had no answer **[V]**. The maintainer decided to ship it anyway. The manifest records this as `license_exception`, and the package says it in `licenses/picat/SOURCE` and `NOTICE`. If it gets a licence, pin the commit that has it and remove the exception. The [README](../README.md#solvers) says which files to delete to go without the front end. We tried it: `picat` and the other solvers still work **[T]**.
+**Licence exception.** The pinned [`fzn_picat` revision](https://github.com/nfzhou/fzn_picat/tree/a4baee3bbac1fb59b25506b8ee63cbc941868724) lacks a licence file. We [asked for one](https://github.com/picat-lang/Picat/issues/7) on 2026-12-23. On 2026-12-24 upstream [added only a licence file](https://github.com/nfzhou/fzn_picat/compare/a4baee3bbac1fb59b25506b8ee63cbc941868724...a05e4411616970adb696c741315fcec87142f5e2) **[V]**. The maintainer's exception still applies to our pinned revision. The manifest records this as `license_exception`, and the package says it in `licenses/picat/SOURCE` and `NOTICE`. The [README](../README.md#solvers) says which files to delete to go without the front end. We tried it: `picat` and the other solvers still work **[T]**.
 
 **Correctness.** Two "wrong UNSAT" reports are still open ([#4](https://github.com/nfzhou/fzn_picat/issues/4), [#6](https://github.com/nfzhou/fzn_picat/issues/6)). Our build gives correct answers to both models, which are now regression tests. On 115 small random models with integer, Boolean and set variables it found exactly the same solutions as Gecode, 67 times none **[T]**. Five more models hit the time limit and were not compared.
 
@@ -338,6 +368,17 @@ Remove the script when a release has a fix.
 - **What we do:** the front end's files stay as they are. We define both constraints in [`redefinitions-2.2.1.mzn`](../components/picat/files/redefinitions-2.2.1.mzn). We have not reported them upstream yet.
 - **Our `arg_max` avoids an equation.** It says `x[i] >= best`, not `x[i] = best`, although both mean the same there. With the equation, an element such as `2 * a` caused [the next error](#picat-sat-and-conditions-with-a-factor-of-2): on 1,500 small random models with factors it got 470 wrong **[T]**.
 - **Correctness:** the `shift_pattern`, `concert_program`, `first_index` and `weighted_scores` models. On 3,232 small random models with these constraints it gave the answers that we calculated by brute force, but none of them showed the error with the equation. After that change, so did 4,500 with `arg_max` and factors from -2 to 4. In an earlier run the build without the definitions got 518 of 852 wrong **[T]**.
+
+### Picat SAT and tasks without a duration
+
+Picat SAT 4.0#1 loses solutions of `cumulative` if a duration is a variable and can be 0. Found on 2026-12-25, and corrected in our build since the same day.
+
+- **What went wrong:** `kitchen_power/zero_duration` was "unsatisfiable", although two tasks with a duration of 0 fit **[T]**. MiniZinc's own library has [a similar error](#minizinc-and-its-library-of-global-constraints), but Picat SAT does not use that part of it.
+- **Cause:** two errors in the engine's `cumulative`. A task could never need more than the capacity, because the predicate `cumulative_constrain_task_resources` adds the resource of a task to the load at its start even if its duration is 0. And if all tasks need the same and no two fit together, the engine takes its constraint for tasks that must not overlap, which does not let an empty task start while another one runs. A duration that is fixed at 0 was right, because the engine leaves out such tasks first. The archive has only the bytecode, in `emu/picat_bc.h` **[T]**. We have not reported this upstream yet.
+- **What we do:** our [`fzn_cumulative.mzn`](../components/picat/files/fzn_cumulative.mzn) replaces the file of that name in the front end, which only passes the arguments on. Ours gives the engine a resource of 0 for a task without a duration. If no duration can be 0, the engine gets the same arguments as before.
+- **Correctness:** the `kitchen_power`, `late_orders` and `power_budget` models, and the random models with `cumulative` in the [section on MiniZinc's library](#minizinc-and-its-library-of-global-constraints) **[T]**.
+
+Remove the file when a release of Picat has a fix.
 
 ### Picat, exclusive or, and solve annotations
 
@@ -512,14 +553,13 @@ The [Python reference](../tests/conformance/reference.py) enumerates the solutio
 
 The [conformance tests](../tests/conformance/test_solvers.py) compare complete solution sets on Gecode, Chuffed, CP-SAT and both Picat front ends. CBC, HiGHS and SCIP must return one valid solution or prove infeasibility. The float models use quarter or half units. Solvers without float support must reject them or return `UNKNOWN` without a solution. The tests also check the diagnostic for a regular expression without built-in Gecode, unequal lengths in MIP `lex_lesseq`, and reified Gecode `cumulatives` **[T]**.
 
-With the [pinned versions](#pins), 54 instances had [known failures](../tests/conformance/known_failures.py) in 117 solver and instance combinations on 2026-12-25, 20 of them on CP-SAT. Of the 117, 57 returned incorrect or incomplete answers, 22 reported false infeasibility, 13 returned `UNKNOWN`, 19 reported a solver error, 3 failed during flattening and 3 aborted during flattening. Several solvers share the same MiniZinc translation: 7 of CP-SAT's 20 come from it **[T]**. Models without instance files are not counted here: CP-SAT returns `UNKNOWN` for three division models and an infeasible optimum for `float_bound_opt`, and the search-strategy models (`search_strategy` and `search_strategy_opt`, with 44 satisfaction and 11 optimisation strategies) have 9 known failures across Gecode, Chuffed and CP-SAT **[T]**.
+With the [pinned versions](#pins), 47 instances had [known failures](../tests/conformance/known_failures.py) in 81 solver and instance combinations on 2026-12-25, 17 of them on CP-SAT. Of the 81, 35 returned incorrect or incomplete answers, 11 reported false infeasibility, 13 returned `UNKNOWN`, 19 reported a solver error and 3 failed during flattening. Several solvers share the same MiniZinc translation: 4 of CP-SAT's 17 come from it **[T]**. Models without instance files are not counted here: CP-SAT returns `UNKNOWN` for three division models and an infeasible optimum for `float_bound_opt`, and the search-strategy models (`search_strategy` and `search_strategy_opt`, with 44 satisfaction and 11 optimisation strategies) have 9 known failures across Gecode, Chuffed and CP-SAT **[T]**.
 
 | Configuration | Examples reproduced on 2026-12-24, and on 2026-12-25 for CP-SAT and the later regression cases **[T]** |
 |---|---|
-| All eight | A zero-duration task consumes capacity in `kitchen_power/sparse`. The reified `span` and `alternative` reject an absent phase with no tasks. A one-column orbitope accepts an empty row. |
-| All but CP-SAT | A task that may be absent, with a duration of zero, consumes capacity in `optional_power/zero_duration`. CP-SAT has its own `cumulative` for optional tasks. |
+| All eight | A one-column orbitope accepts an empty row. |
 | CP-SAT | See the [table of its errors](#cp-sat-and-its-flatzinc-front-end). `price_cap` and `float_bound_opt` reproduce the dropped float bounds, `score_ranking/fixed_lowest` reproduces `arg_min` with a fixed position, `quotient/negative_mod` isolates `mod` while `quotient/mixed_div` passes, `reified_nvalue/three_items` and `reified_sets/partition` fail to flatten reified globals, and `restart_geometric(1.5, 10)` fails to parse in FlatZinc (`unexpected DVALUE`). |
-| CBC, HiGHS, SCIP | A proper prefix fails `lex_less`. A subcircuit accepts town 3 in a graph of two towns. MiniZinc aborted on the optional Boolean implication in `optional_switch` until the [patch](#minizinc-and-optional-values-sets-and-floats) of 2026-12-25. |
+| CBC, HiGHS, SCIP | A subcircuit accepts town 3 in a graph of two towns. MiniZinc aborted on the optional Boolean implication in `optional_switch` until the [patch](#minizinc-and-optional-values-sets-and-floats) of 2026-12-25. |
 | SCIP | `column_order/binary` returns columns in the wrong order. |
 | Picat SAT | `van_loads/zero_based` assigns both parcels to van 1 and reports the load in van 0. `optional_trip/two_towns` loses both solutions. `powers/positive` and `powers/signed` print `decomp_pow_vcv(...)` debug text to stdout, causing a MiniZinc syntax error. |
 | Picat CP | `powers/positive` and `powers/signed` return `UNKNOWN` because variable exponents in `pow` are unsupported. |

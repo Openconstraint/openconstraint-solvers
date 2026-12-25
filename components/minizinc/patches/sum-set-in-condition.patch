@@ -1,0 +1,13 @@
+Look for the values, not for their positions, in sum_set in a condition.
+
+The reified form added weights[j] if j was in the set, instead of values[j] as fzn_sum_set does.
+So it was right only if the values were 1, 2, 3 and so on.
+
+--- a/share/minizinc/std/fzn_sum_set_reif.mzn
++++ b/share/minizinc/std/fzn_sum_set_reif.mzn
+@@ -4,4 +4,4 @@ predicate fzn_sum_set_reif(
+   var set of int: selected,
+   var int: total,
+   var bool: b,
+-) = b <-> total == sum (j in index_set(values)) ((j in selected) * weights[j]);
++) = b <-> total == sum (j in index_set(values)) ((values[j] in selected) * weights[j]);

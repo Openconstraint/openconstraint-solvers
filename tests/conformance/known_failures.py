@@ -52,16 +52,6 @@ FALSE_UNSAT = {
     "meeting_room/both_empty.json": ({"chuffed"}, "strict disjunction of empty tasks"),
     "optional_power/zero_duration.json": (ALL, "zero duration consumes power"),
     "optional_trip/two_towns.json": ({"picat"}, "optional circuit loses both tours"),
-    "search_strategy/relax_and_reconstruct": ({"picat-cp"}, "unsupported solve annotation"),
-    "search_strategy/restart_constant": ({"picat-cp"}, "unsupported solve annotation"),
-    "search_strategy/restart_linear": ({"picat-cp"}, "unsupported solve annotation"),
-    "search_strategy/restart_luby": ({"picat-cp"}, "unsupported solve annotation"),
-    "search_strategy/restart_none": ({"picat-cp"}, "unsupported solve annotation"),
-    "search_strategy/warm_start": ({"picat-cp"}, "unsupported solve annotation"),
-    "search_strategy_opt/relax_and_reconstruct": ({"picat-cp"}, "unsupported solve annotation"),
-    "search_strategy_opt/restart_luby": ({"picat-cp"}, "unsupported solve annotation"),
-    "search_strategy_opt/restart_none": ({"picat-cp"}, "unsupported solve annotation"),
-    "search_strategy_opt/warm_start": ({"picat-cp"}, "unsupported solve annotation"),
     "word_order/prefix.json": (MIP, "lex_less rejects a proper prefix"),
 }
 
@@ -78,9 +68,6 @@ UNKNOWN = {
     "quotient/negative_mod.json": (CP_SAT, "divisor of mod that can be negative"),
     "round_trip/extra_town_unsat.json": (CP_SAT, "subcircuit without a possible next town"),
     "round_trip/outside_unsat.json": (CP_SAT, "subcircuit without a possible next town"),
-    "search_strategy/restart_geometric": ({"picat", "picat-cp"}, "float literal in annotation"),
-    "search_strategy/warm_start_array": ({"picat", "picat-cp"}, "warm_start_array annotation"),
-    "search_strategy_opt/restart_geometric": ({"picat", "picat-cp"}, "float literal in annotation"),
     "shirt_order/shortage_unsat.json": ({"picat"}, "impossible counts"),
     "team_skills/no_skills.json": ({"picat", "picat-cp"}, "empty linear sum for card of empty set"),
 }

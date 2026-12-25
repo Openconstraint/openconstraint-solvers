@@ -7,6 +7,8 @@ components/picat-cp/patches/ of https://github.com/Openconstraint/openconstraint
 same licences:
 
 all-solutions.patch: with "-a" or "-n", no solutions are lost.
+ignored-annotations.patch: solve annotations that the front end does not know are ignored. This changes
+fzn_picat_cp.pi, on 2026-12-25.
 no-searches.patch: seq_search can have no searches. This changes fzn_parser.pi, on 2026-12-25.
 output-variables.patch: variables that MiniZinc introduces for the output get all their values too.
 print-text.patch: MiniZinc can read the output.

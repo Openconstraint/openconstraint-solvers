@@ -24,6 +24,11 @@ predicate picat_argmax(array[int] of var int: x, var int: z) =
 % fzn_picat stops at a sequence of no searches. It ignores every search annotation anyway.
 annotation seq_search(array[int] of ann: s) = empty_annotation;
 
+% Nor can its parser read these two: a list of annotations with arguments, and a float. MiniZinc's
+% nosets.mzn turns warm_start for sets into warm_start_array.
+annotation warm_start_array(array[int] of ann: w) = empty_annotation;
+annotation restart_geometric(float: base, int: scale) = empty_annotation;
+
 % Picat found no solution for the exclusive or of a single variable. For two or more, the
 % conditional constraint with a true condition is the same constraint.
 predicate array_bool_xor(array[int] of var bool: xs) =

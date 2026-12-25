@@ -339,12 +339,15 @@ Remove the script when a release has a fix.
 - **Our `arg_max` avoids an equation.** It says `x[i] >= best`, not `x[i] = best`, although both mean the same there. With the equation, an element such as `2 * a` caused [the next error](#picat-sat-and-conditions-with-a-factor-of-2): on 1,500 small random models with factors it got 470 wrong **[T]**.
 - **Correctness:** the `shift_pattern`, `concert_program`, `first_index` and `weighted_scores` models. On 3,232 small random models with these constraints it gave the answers that we calculated by brute force, but none of them showed the error with the equation. After that change, so did 4,500 with `arg_max` and factors from -2 to 4. In an earlier run the build without the definitions got 518 of 852 wrong **[T]**.
 
-### Picat, exclusive or, and searches
+### Picat, exclusive or, and solve annotations
 
 Found and corrected on 2026-12-25. We have not reported these upstream yet.
 
 - **Exclusive or of a single variable:** Picat SAT said `UNSATISFIABLE` for `xorall([x])` **[T]**. The engine's own constraint, `ic_bool_xor`, has the error, and is only in bytecode. For two or more variables it is right. Our [`redefinitions-2.2.1.mzn`](../components/picat/files/redefinitions-2.2.1.mzn) states the other cases directly. The `light_parity` model covers this.
 - **`seq_search([])`:** both front ends stopped with a syntax error, and said `UNKNOWN` **[T]**. For Picat SAT, which ignores search annotations, the library leaves `seq_search` out. For Picat CP, [`no-searches.patch`](../components/picat-cp/patches/no-searches.patch) changes the parser. The `search_strategy` model covers this.
+- **`warm_start` and restarts:** Picat CP said `UNSATISFIABLE` for models with solutions if the solve item had `warm_start`, `relax_and_reconstruct` or a restart annotation other than `restart_geometric` **[T]**. In `fzn_picat_cp.pi`, no rule of `solve_annotation_to_label_args` matched them, so the call failed, and the front end takes every failure for a proof that there is no solution. [`ignored-annotations.patch`](../components/picat-cp/patches/ignored-annotations.patch) ignores them with a warning. The `search_strategy` and `search_strategy_opt` models cover this.
+- **`warm_start_array` and `restart_geometric`:** both front ends said `UNKNOWN`, because their parser cannot read a list of annotations with arguments, or a float **[T]**. For solvers without set variables, MiniZinc turns `warm_start` for sets into `warm_start_array`, so that failed too. The libraries of both now leave out these two annotations. The same models cover this.
+- **What this means:** these annotations have no effect on either Picat solver. Only the search can take longer, the answers are the same.
 
 ### Picat SAT and conditions with a factor of 2
 
@@ -374,12 +377,13 @@ Remove the script when a release has a fix.
 
 Picat CP is Picat's constraint solver, behind the older MiniZinc front end from the official [Picat 3.7 source archive](https://picat-lang.org/download/picat37_src.tar.gz). It runs on the same engine as Picat SAT, version 4.0#1. The current `fzn_picat` supports only SAT.
 
-In Phase 0 it reported all solutions found after 1 of 3 on a set model, so we left it out. The cause is now known, and we ship it since 2026-12-23 with five patches, in [`components/picat-cp/patches/`](../components/picat-cp/patches):
+In Phase 0 it reported all solutions found after 1 of 3 on a set model, so we left it out. The cause is now known, and we ship it since 2026-12-23 with patches, in [`components/picat-cp/patches/`](../components/picat-cp/patches):
 
 | Patch | What went wrong without it **[T]** |
 |---|---|
 | `all-solutions` | With `-a` or `-n`, solutions were lost, and the output still said that there are no others. This happened with search annotations and with `-f` |
-| `output-variables` | The same for set variables, whose elements MiniZinc introduces itself |
+| `ignored-annotations` | False `UNSATISFIABLE` with `warm_start`, restart and LNS annotations. [Details](#picat-exclusive-or-and-solve-annotations). Added on 2026-12-25 |
+| `output-variables` | The same as for `all-solutions`, for set variables, whose elements MiniZinc introduces itself |
 | `remainder` | Remainders of negative numbers were rounded down, as in Picat SAT. [Negative divisors](#picat-and-negative-divisors) needed a change in the engine |
 | `split` | With `indomain_split` or `indomain_reverse_split`, the search never ended if a variable could be negative. This happened in 23 of 200 random optimisation models |
 | `no-searches` | `UNKNOWN` for `seq_search` with an empty list. Added on 2026-12-25 |
@@ -508,7 +512,7 @@ The [Python reference](../tests/conformance/reference.py) enumerates the solutio
 
 The [conformance tests](../tests/conformance/test_solvers.py) compare complete solution sets on Gecode, Chuffed, CP-SAT and both Picat front ends. CBC, HiGHS and SCIP must return one valid solution or prove infeasibility. The float models use quarter or half units. Solvers without float support must reject them or return `UNKNOWN` without a solution. The tests also check the diagnostic for a regular expression without built-in Gecode, unequal lengths in MIP `lex_lesseq`, and reified Gecode `cumulatives` **[T]**.
 
-With the [pinned versions](#pins), 54 instances had [known failures](../tests/conformance/known_failures.py) in 117 solver and instance combinations on 2026-12-25, 20 of them on CP-SAT. Of the 117, 57 returned incorrect or incomplete answers, 22 reported false infeasibility, 13 returned `UNKNOWN`, 19 reported a solver error, 3 failed during flattening and 3 aborted during flattening. Several solvers share the same MiniZinc translation: 7 of CP-SAT's 20 come from it **[T]**. Models without instance files are not counted here: CP-SAT returns `UNKNOWN` for three division models and an infeasible optimum for `float_bound_opt`, and the search-strategy models (`search_strategy` and `search_strategy_opt`, covering all 37 satisfaction annotations and 6 optimisation annotations plus `float_search`) have 25 known failures across Gecode, Chuffed, CP-SAT, Picat SAT and Picat CP **[T]**.
+With the [pinned versions](#pins), 54 instances had [known failures](../tests/conformance/known_failures.py) in 117 solver and instance combinations on 2026-12-25, 20 of them on CP-SAT. Of the 117, 57 returned incorrect or incomplete answers, 22 reported false infeasibility, 13 returned `UNKNOWN`, 19 reported a solver error, 3 failed during flattening and 3 aborted during flattening. Several solvers share the same MiniZinc translation: 7 of CP-SAT's 20 come from it **[T]**. Models without instance files are not counted here: CP-SAT returns `UNKNOWN` for three division models and an infeasible optimum for `float_bound_opt`, and the search-strategy models (`search_strategy` and `search_strategy_opt`, with 44 satisfaction and 11 optimisation strategies) have 9 known failures across Gecode, Chuffed and CP-SAT **[T]**.
 
 | Configuration | Examples reproduced on 2026-12-24, and on 2026-12-25 for CP-SAT and the later regression cases **[T]** |
 |---|---|
@@ -517,8 +521,8 @@ With the [pinned versions](#pins), 54 instances had [known failures](../tests/co
 | CP-SAT | See the [table of its errors](#cp-sat-and-its-flatzinc-front-end). `price_cap` and `float_bound_opt` reproduce the dropped float bounds, `score_ranking/fixed_lowest` reproduces `arg_min` with a fixed position, `quotient/negative_mod` isolates `mod` while `quotient/mixed_div` passes, `reified_nvalue/three_items` and `reified_sets/partition` fail to flatten reified globals, and `restart_geometric(1.5, 10)` fails to parse in FlatZinc (`unexpected DVALUE`). |
 | CBC, HiGHS, SCIP | A proper prefix fails `lex_less`. A subcircuit accepts town 3 in a graph of two towns. MiniZinc aborted on the optional Boolean implication in `optional_switch` until the [patch](#minizinc-and-optional-values-sets-and-floats) of 2026-12-25. |
 | SCIP | `column_order/binary` returns columns in the wrong order. |
-| Picat SAT | `van_loads/zero_based` assigns both parcels to van 1 and reports the load in van 0. `optional_trip/two_towns` loses both solutions. `powers/positive` and `powers/signed` print `decomp_pow_vcv(...)` debug text to stdout, causing a MiniZinc syntax error. `restart_geometric` and `warm_start_array` return `UNKNOWN`. |
-| Picat CP | `powers/positive` and `powers/signed` return `UNKNOWN` because variable exponents in `pow` are unsupported. `restart_luby`, `restart_linear`, `restart_constant`, `restart_none`, `warm_start` and `relax_and_reconstruct` return false `UNSATISFIABLE` because `solve_annotation_to_label_args` in `fzn_picat_cp.pi` has no fallback clause **[V]**; `restart_geometric` and `warm_start_array` return `UNKNOWN`. |
+| Picat SAT | `van_loads/zero_based` assigns both parcels to van 1 and reports the load in van 0. `optional_trip/two_towns` loses both solutions. `powers/positive` and `powers/signed` print `decomp_pow_vcv(...)` debug text to stdout, causing a MiniZinc syntax error. |
+| Picat CP | `powers/positive` and `powers/signed` return `UNKNOWN` because variable exponents in `pow` are unsupported. |
 | Both Picat front ends | `team_skills/no_skills` returns `UNKNOWN` on an empty linear sum (`bool_lin_eq([],[],0)`). |
 | Gecode | `mailing_list/outside` loses four solutions. `set_order/singletons` puts `{2}` before `{1}`. `long_jump/negative` fails on negative indexes in `arg_min`/`arg_max`. `float_trend/half_units` and `float_ranking/two_scores` return wrong answers on equal floats because [`ReLqFloat::propagate`](https://github.com/Gecode/gecode/blob/release-6.6.3/gecode/float/rel/lq-le.hpp#L282) subsumes itself when `b` is false before `x0` is assigned **[V]**. `reified_sets/partition` fails to flatten (`fzn_disjoint` has no reified form). Restart annotations loop after one solution under `-a`. |
 | Chuffed | `water_supply/directed_tree` selects the wrong root. `price_lookup/gap_unsat` ends in an error when the price bounds exclude every entry. `powers/positive` loses `(3, 1, 3)` because [`PowerPos::propagate`](https://github.com/chuffed/chuffed/blob/0.14.0/chuffed/primitives/arithmetic.cpp#L237) clamps the base `x` instead of the exponent `y` **[V]**, and `powers/signed` errors on non-positive inputs. `indomain_middle` and `indomain_random` stop with an unsupported-annotation error. |

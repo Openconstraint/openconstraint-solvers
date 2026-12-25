@@ -67,13 +67,14 @@ Remove the patch when a stable release has a fix.
        CHECK(float_objective_var == nullptr);
        float_objective_var = var;
      }
-@@ -3669,13 +3688,33 @@
+@@ -3669,13 +3688,37 @@
      CHECK_EQ(float_objective_ct->arguments[1].variables[arity - 1],
               float_objective_var);
      CHECK_EQ(float_objective_ct->arguments[0].floats[arity - 1], -1.0);
 +    const double offset = -float_objective_ct->arguments[2].floats[0];
 +    double min_objective = offset;
 +    double max_objective = offset;
++    double magnitude = std::abs(offset);
      for (int i = 0; i + 1 < arity; ++i) {
 -      fz_model->AddFloatingPointObjectiveTerm(
 -          float_objective_ct->arguments[1].variables[i],
@@ -87,17 +88,20 @@ Remove the patch when a stable release has a fix.
 +      const double b = coeff * (values.empty() ? inf : values.back());
 +      min_objective += std::min(a, b);
 +      max_objective += std::max(a, b);
++      // Without bounds of the variable the sum is infinite, not rounded.
++      if (!values.empty()) magnitude += std::max(std::abs(a), std::abs(b));
 +    }
 +    fz_model->SetFloatingPointObjectiveOffset(offset);
 +    // The solver does not see the bounds of the objective, so they must not
-+    // exclude any value. MiniZinc rounds the bounds that it computes.
++    // exclude any value. MiniZinc adds up the same terms for the bounds that it
++    // computes, but maybe in another order, so both sums can have a rounding
++    // error. It depends on the size of the terms, not on that of the bounds.
 +    const auto& bounds = float_objective_var->domain.float_values;
-+    const auto tolerance = [](double bound) {
-+      return 1e-9 * std::max(1.0, std::abs(bound));
-+    };
++    const double tolerance =
++        2 * (arity + 1) * std::numeric_limits<double>::epsilon() * magnitude;
 +    if (!bounds.empty() &&
-+        !(min_objective >= bounds.front() - tolerance(bounds.front()) &&
-+          max_objective <= bounds.back() + tolerance(bounds.back()))) {
++        !(min_objective >= bounds.front() - tolerance &&
++          max_objective <= bounds.back() + tolerance)) {
 +      LOG(QFATAL) << "CP-SAT does not support bounds on a float objective: "
 +                  << float_objective_var->DebugString();
      }

@@ -467,6 +467,28 @@ def test_float_objective(
     assert solution["cost"] == pytest.approx(best, abs=checkers.TOLERANCE)
 
 
+@pytest.mark.parametrize(
+    ("high_cost", "expected_x"),
+    [(1000000.4999, 999999), (1000000.5, 1000000)],
+    ids=["excluding", "exact"],
+)
+def test_large_float_bound(component, solve, high_cost: float, expected_x: int):
+    """A bound that excludes a value must not pass for a rounding error because it is large."""
+    result: Result = solve(
+        "large_float_bound/model.mzn", "--time-limit", "10000", "-D", f"high_cost = {high_cost};"
+    )
+    cp_sat: bool = component.name == "or-tools"
+    excluding: bool = expected_x < 1000000
+    if not declares(component, "float_vars") and (excluding or not cp_sat):
+        assert result.solutions == []
+        assert result.status in ("ERROR", "UNKNOWN")
+        return
+    assert (result.exit_code, result.errors) == (0, [])
+    # CP-SAT 9.15 does not say that the optimum of a float objective is one.
+    assert result.status == (None if cp_sat else "OPTIMAL_SOLUTION")
+    assert result.solutions[-1]["x"] == expected_x
+
+
 def test_cumulative(solve):
     result = solve("cumulative01/model.mzn")
     assert len(result.solutions) == 1

@@ -25,6 +25,7 @@ RUN for name in scip soplex papilo boost; do \
  && cmake --build /build/papilo -j "${JOBS}" --target install \
  && cmake -S /src/scip -B /build/scip -DCMAKE_BUILD_TYPE=Release \
       -DCMAKE_PREFIX_PATH=/deps -DCMAKE_SKIP_RPATH=ON -DCMAKE_CXX_FLAGS=-I/src/boost \
+      -DBoost_DIR=/files \
       -DCMAKE_EXE_LINKER_FLAGS="-static-libstdc++ -static-libgcc -Wl,--as-needed" \
       -DCMAKE_SHARED_LINKER_FLAGS="-static-libstdc++ -static-libgcc -Wl,--as-needed" \
       -DSHARED=ON -DLPS=spx -DPAPILO=ON -DSYM=snauty -DEXPRINT=cppad -DTPI=tny \

@@ -23,7 +23,7 @@ All of them run through MiniZinc 2.11.1. Solvers marked "Works" are included in 
 |---|---|---|---|---|---|
 | Picat CP | C, front end in Picat | 3.7 | Constraint programming | MPL-2.0 | Works |
 | Picat SAT | C, front end in Picat | 4.0#4 | SAT compilation | MPL-2.0 engine; front end free for any use | Works |
-| SCIP | C | 10.1.0 | Mixed integer programming | Apache-2.0 | Works |
+| SCIP | C | 10.1.1 | Mixed integer programming | Apache-2.0 | Works |
 | Chuffed | C++ | 0.14.0 | Lazy clause generation | MIT | Works |
 | COIN-OR CBC | C++ | 2.10.13 | Mixed integer programming | EPL-2.0 | Works |
 | Gecode | C++ | 6.6.3 | Constraint programming | MIT | Works |

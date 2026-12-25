@@ -196,15 +196,6 @@ KNOWN_FAILURES: tuple[tuple[str, set[str], str, int, str | None, int], ...] = (
     ),
     ("price_lookup/gap_unsat.json", {"chuffed"}, "element with no possible value", 1, "ERROR", 0),
     ("road_trip/directed_cost.json", {"chuffed"}, "bounded directed path", 1, "ERROR", 0),
-    # MiniZinc rejects the model during flattening before starting the solver.
-    (
-        "reified_sets/partition.json",
-        {"gecode"} | CP_SAT,
-        "fzn_disjoint has no reified form",
-        1,
-        None,
-        0,
-    ),
     # CP-SAT 9.15 prints floats with six digits, so this cost of 1000000.5 becomes 1e+06.
     ("large_float_bound/exact", CP_SAT, "prints floats with six digits", 0, None, 1),
 )

@@ -160,6 +160,10 @@ DETECTED_BY: dict[str, tuple[str, ...]] = {
     "minizinc/patches/optional-branch.patch": (
         "test_solution_set[gecode-optional_branch/default.json]",
     ),
+    "minizinc/patches/reified-all-disjoint.patch": (
+        "test_solution_set[gecode-reified_sets/partition.json]",
+        "test_solution_set[or-tools-reified_sets/partition.json]",
+    ),
     "minizinc/patches/reified-iffall.patch": (
         "test_solution_set[gecode-light_parity/none.json]",
         "test_solution_set[gecode-light_parity/one_on.json]",

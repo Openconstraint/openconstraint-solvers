@@ -3,7 +3,7 @@ import time
 
 import pytest
 
-from ocs.runner import TreeTarget, decode, parse_stream
+from ocs.runner import Result, TreeTarget, decode, parse_stream
 
 
 def lines(*messages) -> str:
@@ -124,3 +124,9 @@ def test_program_that_takes_too_much_memory_is_stopped(fake, monkeypatch):
     # tail keeps the whole line, because it has no end.
     result = fake("head -c 400000000 /dev/zero | tail -n 1 > /dev/null")
     assert result.exit_code != 0
+
+
+def test_stderr_without_trailing_newline_does_not_hide_probe(fake):
+    result: Result = fake("printf 'error without newline' >&2; exit 1")
+    assert result.exit_code == 1
+    assert result.leftover == 0

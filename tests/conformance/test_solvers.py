@@ -12,6 +12,7 @@ import reference
 from known_failures import mark_known_failure
 
 from ocs.assemble import NAME
+from ocs.runner import Result
 
 # One worker runs these one after the other, so that they do not disturb each other's timing.
 timing = pytest.mark.xdist_group("timing")
@@ -63,9 +64,11 @@ def test_solution_set(component, solve, instance, request):
     # because it finds each solution about 2,000 times, and more than 10 s on GitHub's runners.
     result = solve(model, "--time-limit", "60000", *args, data=instance)
     problems = checkers.solution_set_problems(result, reference.stored(instance), complete)
-    if model in {"tariff/model.mzn", "bulk_order/model.mzn"} and not declares(
-        component, "float_vars"
-    ):
+    if model in {
+        "tariff/model.mzn",
+        "bulk_order/model.mzn",
+        "price_cap/model.mzn",
+    } and not declares(component, "float_vars"):
         mark_known_failure(request, component.name, instance, result, problems)
         assert result.solutions == []
         assert result.status in ("ERROR", "UNKNOWN")
@@ -88,8 +91,8 @@ def test_solution_set(component, solve, instance, request):
         assert len(result.errors) == 1 and diagnostic in result.errors[0]
         return
 
-    assert result.errors == []
     mark_known_failure(request, component.name, instance, result, problems)
+    assert result.errors == []
     assert result.exit_code == 0
     assert problems == []
 
@@ -244,6 +247,43 @@ def test_floats(component, solve):
     else:
         assert result.solutions == []
         assert result.status in ("ERROR", "UNKNOWN")
+
+
+@pytest.mark.parametrize(
+    ("sign", "low_cost", "high_cost", "expected_x", "expected_cost"),
+    [
+        (1, 0.0, 3.0, 6, 3.0),
+        (-1, 2.0, 5.0, 4, 2.0),
+    ],
+    ids=["upper", "lower"],
+)
+def test_float_bound_optimisation(
+    component,
+    solve,
+    request,
+    sign: int,
+    low_cost: float,
+    high_cost: float,
+    expected_x: int,
+    expected_cost: float,
+):
+    """CP-SAT drops the bounds of a single float variable and reports an infeasible optimum."""
+    defs: str = f"sign = {sign}; low_cost = {low_cost}; high_cost = {high_cost};"
+    result: Result = solve(
+        "float_bound_opt/model.mzn", "--time-limit", "10000", "--output-objective", "-D", defs
+    )
+    if not declares(component, "float_vars"):
+        problems: list[str] = ["returned a solution"] if result.solutions else []
+        mark_known_failure(request, component.name, "float_bound_opt", result, problems)
+        assert result.solutions == []
+        assert result.status in ("ERROR", "UNKNOWN")
+        return
+    assert (result.exit_code, result.errors, result.status) == (0, [], "OPTIMAL_SOLUTION")
+    assert result.solutions
+    best: dict = result.solutions[-1]
+    assert best["x"] == expected_x
+    assert best["cost"] == pytest.approx(expected_cost, abs=checkers.TOLERANCE)
+    assert best["_objective"] == sign * expected_x
 
 
 def test_cumulative(solve):

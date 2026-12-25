@@ -28,6 +28,10 @@ WRONG_ANSWERS = {
         "sum_set uses positions as IDs",
     ),
     "phone_lines/steiner.json": ({"chuffed"}, 52, "invalid trees and costs"),
+    "powers/positive.json": ({"chuffed"}, 8, "int_pow clamps base instead of exponent"),
+    "price_cap/capped.json": (CP_SAT, 1, "float variable taken for the objective"),
+    "price_cap/over_budget_unsat.json": (CP_SAT, 2, "float variable taken for the objective"),
+    "price_cap/signed.json": (CP_SAT, 1, "float variable taken for the objective"),
     "project_phase/absent.json": (ALL | CP_SAT, 2, "span and alternative reject all tasks absent"),
     "round_trip/extra_town_unsat.json": ({"picat"}, 1, "subcircuit leaves the graph"),
     "round_trip/outside_unsat.json": (MIP, 1, "subcircuit leaves the graph"),
@@ -57,9 +61,13 @@ UNKNOWN = {
     "last_shift/guess.json": ({"picat"}, "nondeterministic automaton"),
     "optional_shirt_order/shortage_unsat.json": ({"picat"}, "impossible optional counts"),
     "pen_pals/unequal_unsat.json": ({"picat"}, "unequal inverse ranges"),
+    "powers/positive.json": ({"picat-cp"}, "variable exponent in pow"),
+    "powers/signed.json": ({"picat-cp"}, "variable exponent in pow"),
+    "quotient/negative_mod.json": (CP_SAT, "divisor of mod that can be negative"),
     "round_trip/extra_town_unsat.json": (CP_SAT, "subcircuit without a possible next town"),
     "round_trip/outside_unsat.json": (CP_SAT, "subcircuit without a possible next town"),
     "shirt_order/shortage_unsat.json": ({"picat"}, "impossible counts"),
+    "team_skills/no_skills.json": ({"picat", "picat-cp"}, "empty linear sum for card of empty set"),
 }
 
 ERRORS = {
@@ -69,11 +77,13 @@ ERRORS = {
     "first_match/negative.json": ({"gecode"}, "negative index in argmax"),
     "gift_exchange/negative.json": ({"gecode"}, "negative index in inverse"),
     "last_shift/paid.json": ({"chuffed"}, "cost_regular"),
+    "long_jump/negative.json": ({"gecode"}, "negative index in arg_min/arg_max"),
     "mailing_list/no_club.json": (CP_SAT, "set variable without a possible element"),
     "parts_order/signed.json": ({"chuffed"}, "conditional order with signed quantities"),
     "pen_pals/outside.json": (CP_SAT, "global_cardinality without values"),
     "power_lines/spanning.json": ({"chuffed"}, "variable root in directed spanning tree"),
     "power_lines/steiner.json": ({"chuffed"}, "variable root in directed Steiner tree"),
+    "powers/signed.json": ({"chuffed"}, "int_pow requires positive base and exponent"),
     "price_lookup/gap_unsat.json": ({"chuffed"}, "element with no possible value"),
     "road_trip/directed_cost.json": ({"chuffed"}, "bounded directed path"),
 }
@@ -81,6 +91,7 @@ ERRORS = {
 # These print solutions before the error. Counts include invalid solutions.
 LATE_ERRORS = {
     "first_index/fixed_place.json": (CP_SAT, 2, "fixed position in arg_max"),
+    "score_ranking/fixed_lowest.json": (CP_SAT, 2, "fixed position in arg_min"),
 }
 
 
@@ -88,6 +99,10 @@ def known_failure(solver: str, instance: str) -> tuple[str, int, str | None, int
     """The reason, and the exit code, status and number of solutions that we observed."""
     if instance == "optional_switch/permission.json" and solver in MIP:
         return "MiniZinc aborts flattening an optional implication", 134, None, 0
+    if instance == "float_bound_opt" and solver in CP_SAT:
+        return "float variable taken for the objective", 0, None, 1
+    if instance in {"powers/positive.json", "powers/signed.json"} and solver == "picat":
+        return "pow writes debug text to stdout", 1, "UNKNOWN", 0
     if instance == "island_bridges/no_circle.json" and solver in ENUMERATING | CP_SAT:
         if solver == "chuffed":
             return "dag loses disconnected graphs", 0, "ALL_SOLUTIONS", 10
@@ -113,10 +128,12 @@ def known_failure(solver: str, instance: str) -> tuple[str, int, str | None, int
 
 
 def mark_known_failure(request, solver: str, instance: str, result: Result, problems: list[str]):
-    failure = known_failure(solver, instance)
+    failure: tuple[str, int, str | None, int] | None = known_failure(solver, instance)
     if failure is None:
         return
+    reason: str
+    observed: list[object]
     reason, *observed = failure
-    if result.exit_code or problems:
+    if result.exit_code or result.errors or problems:
         assert [result.exit_code, result.status, len(result.solutions)] == observed
     request.node.add_marker(pytest.mark.xfail(reason=reason, strict=True))

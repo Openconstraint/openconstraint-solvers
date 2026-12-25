@@ -1608,6 +1608,45 @@ def bulk_order(quarters: int, budget: int) -> Iterator[dict]:
                 yield {"bags": bags, "loose": remainder / 4, "express": express, "small": small}
 
 
+def price_cap(
+    low: int, high: int, min_total: int, rate: float, low_cost: float, high_cost: float
+) -> Iterator[dict]:
+    values: range = range(low, high + 1)
+    for a, b in product(values, repeat=2):
+        total: int = a + b
+        cost: float = rate * total + 0.0
+        if total >= min_total and low_cost <= cost <= high_cost:
+            yield {"a": a, "b": b, "cost": cost}
+
+
+def powers(
+    low_base: int,
+    high_base: int,
+    low_exp: int,
+    high_exp: int,
+    low_value: int,
+    high_value: int,
+) -> Iterator[dict]:
+    bases: range = range(low_base, high_base + 1)
+    exponents: range = range(low_exp, high_exp + 1)
+    for base, exp in product(bases, exponents):
+        value: int = base**exp
+        if low_value <= value <= high_value:
+            yield {"base": base, "exp": exp, "value": value}
+
+
+def quotient(
+    low_x: int, high_x: int, low_y: int, high_y: int, with_remainder: bool
+) -> Iterator[dict]:
+    dividends: range = range(low_x, high_x + 1)
+    divisors: list[int] = [y for y in range(low_y, high_y + 1) if y != 0]
+    for x, y in product(dividends, divisors):
+        sign: int = -1 if (x < 0) ^ (y < 0) else 1
+        q: int = sign * (abs(x) // abs(y))
+        r: int = x - y * q if with_remainder else 0
+        yield {"x": x, "y": y, "quotient": q, "remainder": r}
+
+
 def logic_gates(required: int) -> Iterator[dict]:
     for bit in product((False, True), repeat=3):
         a, b, c = bit

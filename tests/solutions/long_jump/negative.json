@@ -1,0 +1,10 @@
+[
+{"best": -1, "first_absent": -2, "first_good": -1, "first_jumper": -1, "first_other": -1, "good": [null, false], "jump": [null, 0], "jumped": [false, true], "worst": -1},
+{"best": -1, "first_absent": -2, "first_good": -1, "first_jumper": -1, "first_other": -1, "good": [null, true], "jump": [null, 1], "jumped": [false, true], "worst": -1},
+{"best": -1, "first_absent": -2, "first_good": -1, "first_jumper": -2, "first_other": -2, "good": [false, true], "jump": [0, 1], "jumped": [true, true], "worst": -2},
+{"best": -2, "first_absent": -1, "first_good": -2, "first_jumper": -2, "first_other": -2, "good": [false, null], "jump": [0, null], "jumped": [true, false], "worst": -2},
+{"best": -2, "first_absent": -1, "first_good": -2, "first_jumper": -2, "first_other": -2, "good": [true, null], "jump": [1, null], "jumped": [true, false], "worst": -2},
+{"best": -2, "first_absent": -2, "first_good": -2, "first_jumper": -2, "first_other": -1, "good": [true, false], "jump": [1, 0], "jumped": [true, true], "worst": -1},
+{"best": -2, "first_absent": -2, "first_good": -2, "first_jumper": -2, "first_other": -2, "good": [false, false], "jump": [0, 0], "jumped": [true, true], "worst": -2},
+{"best": -2, "first_absent": -2, "first_good": -2, "first_jumper": -2, "first_other": -2, "good": [true, true], "jump": [1, 1], "jumped": [true, true], "worst": -2}
+]

@@ -44,7 +44,7 @@ n=0
 for file in $files; do
   pid=${file#/proc/}; n=$((n+1)); kill -KILL "${pid%/environ}"
 done
-echo "ocs-probe $code $n $start $end" >&2
+printf '\nocs-probe %s %s %s %s\n' "$code" "$n" "$start" "$end" >&2
 """
 
 

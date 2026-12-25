@@ -75,7 +75,7 @@ DETECTED_BY: dict[str, tuple[str, ...]] = {
         "test_solution_set[cbc-late_orders/idle.json]",
         "test_solution_set[highs-late_orders/idle.json]",
     ),
-    # No test reaches the changes for variables that are not optional or have an empty domain.
+    # No test reaches the line for an empty domain. MiniZinc rejects such a model earlier.
     "minizinc/patches/float-domain-with-gaps.patch": (
         "test_solution_set[gecode-float_observations/halves.json]",
         "test_solution_set[highs-float_observations/halves.json]",

@@ -45,11 +45,16 @@ COUNTS = {
     "gecode_sites/limits.json": 8,
     "gecode_spacing/staggered.json": 12,
     "gecode_tour/legs.json": 2,
+    "glove_pairs/different.json": 2,
+    "glove_pairs/fitting.json": 7,
     "grid_lookup/repeated.json": 6,
     "guarded_logic/signed.json": 11,
     "guest_numbers/tables.json": 15,  # partitions of four guests
     "island_bridges/no_circle.json": 17,  # 8 edgeless, 6 with one edge, 3 with two
     "knight_moves/two_on_3x3.json": 16,
+    "light_parity/none.json": 1,
+    "light_parity/one_on.json": 1,
+    "light_parity/three.json": 8,
     "logic_gates/enabled.json": 1,
     "long_jump/negative.json": 8,
     "machine_assignment/five_jobs.json": 5,

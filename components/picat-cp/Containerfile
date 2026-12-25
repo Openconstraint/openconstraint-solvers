@@ -12,7 +12,7 @@ COPY deps/picat/ /deps/picat/
 # The archive's lines end in CRLF, and those of the patches do not.
 RUN mkdir /src \
  && tar --no-same-owner -xzf /sources/picat37.tar.gz -C /src --strip-components=1 \
- && sed -i 's/\r$//' /src/lib2/fzn_picat_cp.pi \
+ && sed -i 's/\r$//' /src/lib2/fzn_picat_cp.pi /src/lib2/fzn_parser.pi \
  && for patch in /patches/*.patch; do \
       patch -d /src -p1 --fuzz=0 < "${patch}" || exit 1; \
     done \

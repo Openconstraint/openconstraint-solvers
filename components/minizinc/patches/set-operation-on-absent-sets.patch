@@ -1,0 +1,33 @@
+Evaluate union, intersect, diff and symdiff of two absent sets.
+
+If both sets are <>, nothing says what their elements are, so the type of the result is unknown.
+MiniZinc stopped with "invalid set literal type".
+
+--- a/lib/eval_par.cpp
++++ b/lib/eval_par.cpp
+@@ -1069,6 +1069,15 @@ Ref<SetLit> eval_set_lit(EnvI& env, Expression* e) {
+     }
+     case Type::BT_FLOAT:
+       return make<SetLit>(Expression::loc(e), eval_floatset(env, e));
++    case Type::BT_TOP: {
++      // The body of a polymorphic function that was not instantiated, because its arguments are
++      // all absent. The type is known only after the evaluation.
++      Ref<Expression> v = eval_par(env, e);
++      if (auto* sl = Expression::dynamicCast<SetLit>(v)) {
++        return sl;
++      }
++      throw InternalError("invalid set literal type");
++    }
+     default:
+       throw InternalError("invalid set literal type");
+   }
+@@ -2555,7 +2570,8 @@ Ref<Expression> eval_par(EnvI& env, Expression* e) {
+         return ret;
+       }
+       if (Expression::type(e).isPar()) {
+-        if (Expression::type(e).isSet() && !Expression::type(e).isOpt()) {
++        if (Expression::type(e).isSet() && !Expression::type(e).isOpt() &&
++            Expression::type(e).bt() != Type::BT_TOP) {
+           return EvalSetLit::e(env, e);
+         }
+         if (Expression::type(e) == Type::parint()) {

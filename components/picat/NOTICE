@@ -4,7 +4,7 @@ have no answer yet. We ship its files unmodified:
 
     lib/minizinc/picat/fzn_*.pi
     share/minizinc/picat/, except redefinitions-2.2.1.mzn, which is ours and corrects
-    remainders, sliding_sum and arg_max
+    remainders, sliding_sum, arg_max, exclusive or and an annotation
 
 Two of them, fzn_parser.pi and fzn_tokenizer.pi, are ports of the FlatZinc parser of ECLiPSe,
 https://eclipseclp.org, which has a licence of its own, the Cisco-style Mozilla Public License 1.1.

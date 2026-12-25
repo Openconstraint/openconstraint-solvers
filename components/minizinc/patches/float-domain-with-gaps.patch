@@ -1,0 +1,42 @@
+Do not crash on a float variable whose domain is a set with gaps.
+
+MiniZinc wrote set_in for it, which exists only for integers, and var_dom if the variable is
+optional, which does not exist for floats either. It then used the missing function. Write the
+constraint that it already uses for such a domain elsewhere.
+
+--- a/lib/flatten.cpp
++++ b/lib/flatten.cpp
+@@ -49,7 +49,17 @@ bool create_explicit_domain_constraints(EnvI& envi, VarDecl* vd, Expression* dom
+   {
+     Location iloc = Location().introduce();
+ 
+-    if (vd->type().isOpt()) {
++    if (vd->type().isOpt() && vd->type().bt() == Type::BT_FLOAT) {
++      // The library has no var_dom for optional floats
++      Ref<FloatSetVal> fsv = eval_floatset(envi, domain);
++      if (fsv->empty()) {
++        calls.emplace_back(Call::a(iloc, "absent", {vd->id()}));
++      } else {
++        auto sl = make<SetLit>(iloc, fsv);
++        calls.emplace_back(
++            Call::a(iloc, envi.constants.ids.mzn_set_in_internal, {vd->id(), sl}));
++      }
++    } else if (vd->type().isOpt()) {
+       calls.emplace_back(Call::a(iloc, "var_dom", {vd->id(), domain}));
+     } else if (vd->type().isIntSet()) {
+       assert(Expression::type(domain).isint() || Expression::type(domain).isIntSet());
+@@ -88,9 +98,13 @@ bool create_explicit_domain_constraints(EnvI& envi, VarDecl* vd, Expression* dom
+             calls.emplace_back(Call::a(iloc, envi.constants.ids.float_.le, {vd->id(), fl}));
+           }
+         }
++      } else if (fsv->empty()) {
++        envi.fail();
+       } else {
++        // set_in is only for integers
+         auto sl = make<SetLit>(iloc, fsv);
+-        calls.emplace_back(Call::a(iloc, envi.constants.ids.set_.in, {vd->id(), sl}));
++        calls.emplace_back(
++            Call::a(iloc, envi.constants.ids.mzn_set_in_internal, {vd->id(), sl}));
+       }
+     } else if (Expression::type(domain).isint() || Expression::type(domain).isIntSet()) {
+       Ref<IntSetVal> isv = eval_intset(envi, domain);

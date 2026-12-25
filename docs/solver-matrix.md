@@ -180,6 +180,29 @@ MiniZinc 2.11.1 can use up all memory while it calculates the intersection of co
 
 Remove the patch when a release has a fix.
 
+### MiniZinc and optional values, sets and floats
+
+MiniZinc 2.11.1 has seven smaller errors that our tests found on 2026-12-25. Each is patched in our build since the same day. We have not reported them upstream yet.
+
+| Patch | What went wrong without it **[T]** | Cause **[T]** | Model |
+|---|---|---|---|
+| [`value-of-total-function`](../components/minizinc/patches/value-of-total-function.patch) | **Wrong answers.** `ok <-> x ~= y` accepted equal values with `ok = false`, and `not (x ~= y)` excluded nothing | The body of a Boolean function with the annotation `promise_total` was translated as if it were a constraint, also where the call was negated or in a condition. Functions in a model can have the annotation too | `optional_totals` |
+| [`scip-order-of-rows`](../components/minizinc/patches/scip-order-of-rows.patch) | **Wrong answers** with SCIP: rows of Booleans in the wrong order | [`SCIPcreateConsBasicOrbisack`](https://github.com/scipopt/scip/blob/v10.1.0/src/scip/cons_orbisack.c) switches off the check of its constraint, even for a constraint of the model | `badge_grid` |
+| [`negated-exclusive-or`](../components/minizinc/patches/negated-exclusive-or.patch) | **Wrong answers.** `not (false xor p(x))` excluded nothing if `p` is a predicate with a body | MiniZinc rewrites it to `false <-> p(x)`, but kept the old context for the operands | `glove_pairs` |
+| [`float-domain-with-gaps`](../components/minizinc/patches/float-domain-with-gaps.patch) | A crash if the domain of a float variable is a set with gaps | It used `set_in`, which exists only for integers | `float_observations` |
+| [`condition-decomposed-later`](../components/minizinc/patches/condition-decomposed-later.patch) | A crash with a filter such as `where occurs(x) /\ x in chosen`, for solvers without set variables | It evaluated a condition that it had yet to decompose | `filtered_items` |
+| [`set-operation-on-absent-sets`](../components/minizinc/patches/set-operation-on-absent-sets.patch) | "invalid set literal type" for `union` or `symdiff` of two absent sets | The type of the elements is not known | `optional_groups` |
+| [`reified-iffall`](../components/minizinc/patches/reified-iffall.patch) | MiniZinc refused `iffall` in a condition or with optional values | `xorall` has a reified form, but `iffall` did not | `optional_votes`, `light_parity` |
+
+**Correctness:** random small models with optional values, sets, `~=`, `~!=`, `xorall`, `iffall` and functions of their own, on the Podman build. Chuffed and CP-SAT gave the solutions that we calculated by brute force on 880 of them, both Picat front ends on 480, and Gecode on 1,757 of 1,760. It refused the other three because of the first error below. CBC, HiGHS and SCIP gave a right answer on 558 of 560. The other two are the second error below. MiniZinc also wrote exactly the same FlatZinc as before for all 1,318 of its own test models, with Gecode and with Chuffed. This was before we added `negated-exclusive-or` **[T]**.
+
+Not patched, and not in the tests yet:
+
+- `if b then z = 1 else z = y endif`, with an optional `y` and a `z` that is not, gives FlatZinc without a declaration of `y`. Gecode then stops with "undefined identifier". With `y = z` instead it works **[T]**.
+- **Wrong answers** with CBC, HiGHS and SCIP for some models with a set operation on a set and itself, next to another operation on the same set. An example is `card(t intersect s) = 2` with `card(t intersect t) = 0`, which has no solution. The translation for linear solvers causes this: Gecode gives the same wrong answer with `-G linear`, but not with `-O0` or `--no-half-reification` too **[T]**.
+
+Remove each patch when a release has a fix.
+
 ### CBC time limit
 
 CBC 2.10.13 can call a satisfiable model unsatisfiable when its time limit ends pre-processing. Checked on 2026-12-23.
@@ -219,6 +242,17 @@ Chuffed 0.14.0 accepts wrong solutions of `table` and `inverse` when a variable 
 - **Cause:** since [`ba3ca7c1`](https://github.com/chuffed/chuffed/commit/ba3ca7c165) of 2024, loops count with `unsigned int`. Adding a negative number to such a counter gives a large positive one, so Chuffed took the value for one outside the domain, and dropped the clause. MiniZinc 2.9.7's Chuffed 0.13.2 gives the right 16 paths **[T]**. The branch `develop` had the same `table.cpp` on 2026-12-24 **[V]**. We have not reported this upstream yet.
 - **What we do:** [`03-negative-offsets.patch`](../components/chuffed/patches/03-negative-offsets.patch). It also corrects the same mistake in the element constraint, where MiniZinc hides it **[T]**.
 - **Correctness:** the `knight_moves` and `first_index` models. On 869 small random models with `table`, `inverse` and arrays with negative indexes it gave the answers that we calculated by brute force. The build without the patch got 329 wrong **[T]**.
+
+Remove the patch when a release has a fix.
+
+### Chuffed and minimum spanning trees
+
+Chuffed 0.14.0 crashes on every `chuffed_minimal_spanning_tree`. Found and patched on 2026-12-25.
+
+- **Cause:** [`p_mst_new`](https://github.com/chuffed/chuffed/blob/0.14.0/chuffed/flatzinc/registry.cpp) reads the weights into the list of end nodes, so there are no weights **[T]**. With them, it accepted trees that are not minimal, and any larger cost, because the propagator only excludes trees that cost more than `K`. Its documentation says that the tree is minimal, and that `K` is its cost. We have not reported this upstream yet.
+- **What we do:** [`06-minimum-spanning-tree.patch`](../components/chuffed/patches/06-minimum-spanning-tree.patch) sets `K` to the cost of a minimum spanning tree, and requires every node.
+- **Limit:** a graph with a loop, or with two edges between the same nodes, stops with an error. The propagator finds an edge by its nodes, and lost solutions or crashed on such graphs **[T]**.
+- **Correctness:** the `chuffed_tree` model. On 4,905 small random graphs, half with free search, it gave the trees that we calculated by brute force, or refused the graph **[T]**.
 
 Remove the patch when a release has a fix.
 
@@ -303,6 +337,13 @@ Remove the script when a release has a fix.
 - **Our `arg_max` avoids an equation.** It says `x[i] >= best`, not `x[i] = best`, although both mean the same there. With the equation, an element such as `2 * a` caused [the next error](#picat-sat-and-conditions-with-a-factor-of-2): on 1,500 small random models with factors it got 470 wrong **[T]**.
 - **Correctness:** the `shift_pattern`, `concert_program`, `first_index` and `weighted_scores` models. On 3,232 small random models with these constraints it gave the answers that we calculated by brute force, but none of them showed the error with the equation. After that change, so did 4,500 with `arg_max` and factors from -2 to 4. In an earlier run the build without the definitions got 518 of 852 wrong **[T]**.
 
+### Picat, exclusive or, and searches
+
+Found and corrected on 2026-12-25. We have not reported these upstream yet.
+
+- **Exclusive or of a single variable:** Picat SAT said `UNSATISFIABLE` for `xorall([x])` **[T]**. The engine's own constraint, `ic_bool_xor`, has the error, and is only in bytecode. For two or more variables it is right. Our [`redefinitions-2.2.1.mzn`](../components/picat/files/redefinitions-2.2.1.mzn) states the other cases directly. The `light_parity` model covers this.
+- **`seq_search([])`:** both front ends stopped with a syntax error, and said `UNKNOWN` **[T]**. For Picat SAT, which ignores search annotations, the library leaves `seq_search` out. For Picat CP, [`no-searches.patch`](../components/picat-cp/patches/no-searches.patch) changes the parser. The `search_strategy` model covers this.
+
 ### Picat SAT and conditions with a factor of 2
 
 In a condition, Picat SAT 4.0#1 takes `2 * x` for `3 * x`. Found on 2026-12-24, and patched in our build since the same day.
@@ -339,6 +380,7 @@ In Phase 0 it reported all solutions found after 1 of 3 on a set model, so we le
 | `output-variables` | The same for set variables, whose elements MiniZinc introduces itself |
 | `remainder` | Remainders of negative numbers were rounded down, as in Picat SAT. [Negative divisors](#picat-and-negative-divisors) needed a change in the engine |
 | `split` | With `indomain_split` or `indomain_reverse_split`, the search never ended if a variable could be negative. This happened in 23 of 200 random optimisation models |
+| `no-searches` | `UNKNOWN` for `seq_search` with an empty list. Added on 2026-12-25 |
 | `print-text` | MiniZinc could not read the output. The later front end has [this fix](https://github.com/nfzhou/fzn_picat/issues/3) |
 
 - **The engine is the cause of the lost solutions.** In Picat's module `cp`, a call of `solve` that follows an earlier one can find only one solution. For three variables from 0 to 1 with the sum 2, `solve([A]), solve([B,C])` finds two of the three solutions. Upstream's binaries of 3.7 and 4.0#1 do the same **[T]**. The front end calls `solve` for every search annotation, and then twice more. Our patch calls it once. **Programs for the `picat` command have the same problem**: pass all variables to one call of `solve`, or use `sat`.
@@ -471,7 +513,7 @@ With the [pinned versions](#pins), 54 instances had [known failures](../tests/co
 | All eight | A zero-duration task consumes capacity in `kitchen_power/sparse`. The reified `span` and `alternative` reject an absent phase with no tasks. A one-column orbitope accepts an empty row. |
 | All but CP-SAT | A task that may be absent, with a duration of zero, consumes capacity in `optional_power/zero_duration`. CP-SAT has its own `cumulative` for optional tasks. |
 | CP-SAT | See the [table of its errors](#cp-sat-and-its-flatzinc-front-end). `price_cap` and `float_bound_opt` reproduce the dropped float bounds, `score_ranking/fixed_lowest` reproduces `arg_min` with a fixed position, `quotient/negative_mod` isolates `mod` while `quotient/mixed_div` passes, `reified_nvalue/three_items` and `reified_sets/partition` fail to flatten reified globals, and `restart_geometric(1.5, 10)` fails to parse in FlatZinc (`unexpected DVALUE`). |
-| CBC, HiGHS, SCIP | A proper prefix fails `lex_less`. A subcircuit accepts town 3 in a graph of two towns. MiniZinc aborts on the optional Boolean implication in `optional_switch`. |
+| CBC, HiGHS, SCIP | A proper prefix fails `lex_less`. A subcircuit accepts town 3 in a graph of two towns. MiniZinc aborted on the optional Boolean implication in `optional_switch` until the [patch](#minizinc-and-optional-values-sets-and-floats) of 2026-12-25. |
 | SCIP | `column_order/binary` returns columns in the wrong order. |
 | Picat SAT | `van_loads/zero_based` assigns both parcels to van 1 and reports the load in van 0. `optional_trip/two_towns` loses both solutions. `powers/positive` and `powers/signed` print `decomp_pow_vcv(...)` debug text to stdout, causing a MiniZinc syntax error. `restart_geometric` and `warm_start_array` return `UNKNOWN`. |
 | Picat CP | `powers/positive` and `powers/signed` return `UNKNOWN` because variable exponents in `pow` are unsupported. `restart_luby`, `restart_linear`, `restart_constant`, `restart_none`, `warm_start` and `relax_and_reconstruct` return false `UNSATISFIABLE` because `solve_annotation_to_label_args` in `fzn_picat_cp.pi` has no fallback clause **[V]**; `restart_geometric` and `warm_start_array` return `UNKNOWN`. |

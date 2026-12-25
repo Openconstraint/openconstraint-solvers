@@ -2,18 +2,19 @@ This MiniZinc front end for Picat's constraint solver was written by Neng-Fa Zho
 Kjellerstrand. It is part of the source code of Picat 3.7, in the directory lib2, and runs on the
 engine of the component picat.
 
-lib/minizinc/picat-cp/fzn_picat_cp.pi is modified. The changes are the files in
+lib/minizinc/picat-cp/fzn_picat_cp.pi and fzn_parser.pi are modified. The changes are the files in
 components/picat-cp/patches/ of https://github.com/Openconstraint/openconstraint-solvers, under the
-same licence:
+same licences:
 
 all-solutions.patch: with "-a" or "-n", no solutions are lost.
+no-searches.patch: seq_search can have no searches. This changes fzn_parser.pi, on 2026-12-25.
 output-variables.patch: variables that MiniZinc introduces for the output get all their values too.
 print-text.patch: MiniZinc can read the output.
 remainder.patch: the remainder of a negative number is rounded like in MiniZinc.
 split.patch: a search that splits domains with negative numbers ends.
 
 lib/minizinc/picat-cp/fzn_parser.qi and fzn_tokenizer.qi are compiled from fzn_parser.pi and
-fzn_tokenizer.pi, which are not modified. The file SOURCE says where to get them. Both are ports of
+fzn_tokenizer.pi. The second is not modified. The file SOURCE says where to get them. Both are ports of
 the FlatZinc parser of ECLiPSe, https://eclipseclp.org, under the Cisco-style Mozilla Public License
 1.1. Its text is at the end of contains/picat/NOTICE. Only fzn_parser.pi has the notice:
 

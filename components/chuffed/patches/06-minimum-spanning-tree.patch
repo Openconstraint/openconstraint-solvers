@@ -1,0 +1,136 @@
+Correct chuffed_minimal_spanning_tree.
+
+Chuffed read the weights of the edges into the list of their end nodes, so it had no weights and
+crashed. With the weights, it also accepted trees that are not minimal, and any larger cost: the
+propagator only excludes trees that cost more than K. The documentation says that the tree is
+minimal and that K is its cost, so fix K to the cost of a minimum spanning tree, and include every
+node. A graph that is not connected has no such tree. The code read past the end of a list there.
+
+The propagator finds an edge by its nodes, so it loses solutions, or crashes, if two edges have the
+same ones. Stop with an error for such a graph.
+
+--- a/chuffed/flatzinc/registry.cpp
++++ b/chuffed/flatzinc/registry.cpp
+@@ -37,11 +37,13 @@
+ #include "chuffed/vars/bool-view.h"
+ #include "chuffed/vars/int-var.h"
+ 
++#include <algorithm>
+ #include <cassert>
+ #include <cstddef>
+ #include <iostream>
+ #include <list>
+ #include <ostream>
++#include <set>
+ #include <string>
+ #include <utility>
+ #include <vector>
+@@ -1450,7 +1452,7 @@ void p_mst_new(const ConExpr& ce, AST::Node* /*ann*/) {
+ 	vec<int> to;
+ 	arg2intargs(to, ce[3]);
+ 	vec<int> ws;
+-	arg2intargs(to, ce[4]);
++	arg2intargs(ws, ce[4]);
+ 	vec<BoolView> vs;
+ 	arg2BoolVarArgs(vs, ce[5]);
+ 	vec<BoolView> es;
+@@ -1462,11 +1464,17 @@ void p_mst_new(const ConExpr& ce, AST::Node* /*ann*/) {
+ 	for (int i = 0; i < nb_nodes; i++) {
+ 		ad.push(vec<int>());
+ 	}
++	std::set<std::pair<int, int>> seen;
+ 	for (int i = 0; i < nb_edges; i++) {
+ 		en.push(vec<int>());
+ 		// The -1 is because indexes in MZ start at 1
+ 		const int u = from[i] - 1;
+ 		const int v = to[i] - 1;
++		// The propagator finds an edge by its nodes
++		if (u == v || !seen.insert(std::minmax(u, v)).second) {
++			throw FlatZinc::Error("chuffed_minimal_spanning_tree",
++														"loops and two edges between the same nodes are not supported");
++		}
+ 		en[i].push(u);
+ 		en[i].push(v);
+ 		ad[u].push(i);
+--- a/chuffed/globals/mst.cpp
++++ b/chuffed/globals/mst.cpp
+@@ -25,10 +25,9 @@ struct sorter {
+ using iipair = std::pair<int, int>;
+ using iiipair = std::pair<int, iipair>;
+ /**
+- * Returns the weight of an MST (pure MST)
++ * Returns the weight of an MST (pure MST). Fails at the root if the graph is not connected
+  */
+-std::pair<int, int> Kruskal_weight(std::vector<int>& weights, int n,
+-																	 std::vector<std::vector<int> >& ends) {
++int Kruskal_weight(std::vector<int>& weights, int n, std::vector<std::vector<int> >& ends) {
+ 	std::vector<iipair> sorted;
+ 
+ 	for (unsigned int i = 0; i < weights.size(); i++) {
+@@ -36,8 +35,6 @@ std::pair<int, int> Kruskal_weight(std::vector<int>& weights, int n,
+ 	}
+ 	std::sort(sorted.begin(), sorted.end(), sorter);
+ 
+-	// Minimum ST
+-
+ 	unsigned int i = 0;
+ 	int in = 0;
+ 	int cost = 0;
+@@ -52,25 +49,10 @@ std::pair<int, int> Kruskal_weight(std::vector<int>& weights, int n,
+ 		}
+ 		i++;
+ 	}
+-
+-	// Maximum ST
+-	auto i2 = static_cast<unsigned int>(sorted.size() - 1);
+-	int in2 = 0;
+-	int cost2 = 0;
+-	UF<int> uf2(n);
+-	while (i2 >= 0 && in2 < n - 1) {
+-		const int e = sorted[i2].first;
+-		const int w = sorted[i2].second;
+-		if (!uf2.connected(ends[e][0], ends[e][1])) {
+-			uf2.unite(ends[e][0], ends[e][1]);
+-			in2++;
+-			cost2 += w;
+-		}
+-		i2--;
++	if (in < n - 1) {
++		TL_FAIL();
+ 	}
+-
+-	// cout <<"Solution is: "<<cost<<endl;
+-	return std::make_pair(cost, cost2);
++	return cost;
+ }
+ 
+ class MSTPropagator : public TreePropagator {
+@@ -109,13 +91,8 @@ public:
+ 		//     for (int j = 0; j < _en[i].size(); j++)
+ 		//         endnodes[i].push(_en[i][j]);
+ 
+-		const std::pair<int, int> kkl = Kruskal_weight(ws, nbNodes(), endnodes);
+-		if (kkl.first > w->getMin()) {
+-			w->setMin(kkl.first);
+-		}
+-		if (kkl.second < w->getMax()) {
+-			w->setMax(kkl.second);
+-		}
++		// The propagator only forbids trees that cost more than w
++		TL_SET(w, setVal, Kruskal_weight(ws, nbNodes(), endnodes));
+ 		w->attach(this, nbEdges() + nbNodes(), EVENT_LU);
+ 	}
+ 
+@@ -284,6 +261,12 @@ MSTPropagator* mst_p;
+ 
+ void mst(vec<BoolView>& _vs, vec<BoolView>& _es, vec<vec<edge_id> >& _adj, vec<vec<int> >& _en,
+ 				 IntVar* _w, vec<int>& _ws) {
++	// A spanning tree has every node
++	for (unsigned int i = 0; i < _vs.size(); i++) {
++		if (_vs[i].setValNotR(true) && !_vs[i].setVal(true)) {
++			TL_FAIL();
++		}
++	}
+ 	mst_p = new MSTPropagator(_vs, _es, _adj, _en, _w, _ws);
+ }
+ 

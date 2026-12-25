@@ -1,0 +1,137 @@
+Constrain the value of a Boolean function that promises to be total.
+
+"x ~= y" and "x ~!= y" are such functions, and so can be functions in models. MiniZinc translated
+their body as if it were a constraint of its own, even where the call was negated or in a
+condition. So "not (x ~= y)" became "x = y is implied by false", which excludes nothing.
+
+The constraints in a let expression of such a function hold whatever its value is, but the value
+itself now has the context of the call.
+
+--- a/include/minizinc/model.hh
++++ b/include/minizinc/model.hh
+@@ -502,16 +502,20 @@ struct Ctx {
+   BCtx i;
+   /// Boolen negation flag
+   bool neg;
++  /// Whether this is the value of a function that promises to be total. The constraints of a let
++  /// expression then hold in the root context, whatever the value is.
++  bool total;
+   /// Default constructor (root context)
+-  Ctx() : b(C_ROOT), i(C_MIX), neg(false) {}
++  Ctx() : b(C_ROOT), i(C_MIX), neg(false), total(false) {}
+   /// Copy constructor
+-  Ctx(const Ctx& ctx) : b(ctx.b), i(ctx.i), neg(ctx.neg) {}
++  Ctx(const Ctx& ctx) : b(ctx.b), i(ctx.i), neg(ctx.neg), total(ctx.total) {}
+   /// Assignment operator
+   Ctx& operator=(const Ctx& ctx) {
+     if (this != &ctx) {
+       b = ctx.b;
+       i = ctx.i;
+       neg = ctx.neg;
++      total = ctx.total;
+     }
+     return *this;
+   }
+--- a/lib/flatten/flat_exp.cpp
++++ b/lib/flatten/flat_exp.cpp
+@@ -137,6 +137,14 @@ EE flat_exp(EnvI& env, const Ctx& ctx, Expression* e, VarDecl* r, VarDecl* b) {
+ 
+   int dispatch = is_par ? 0 : Expression::eid(e) - Expression::E_INTLIT + 1;
+ 
++  if (ctx.total && !Expression::isa<Let>(e) && !Expression::isa<ITE>(e) &&
++      !Expression::isa<Call>(e)) {
++    // Only the value itself is total, not its operands
++    Ctx nctx = ctx;
++    nctx.total = false;
++    return flattener_dispatch[dispatch](env, nctx, e, r, b);
++  }
++
+ #ifdef OUTPUT_CALLTREE
+   if (Expression::isa<Call>(e) || Expression::isa<UnOp>(e) || Expression::isa<BinOp>(e)) {
+     for (int i = 0; i < env.callDepth; ++i) {
+--- a/lib/flatten/flatten_call.cpp
++++ b/lib/flatten/flatten_call.cpp
+@@ -189,6 +189,7 @@ EE flatten_call(EnvI& env, const Ctx& input_ctx, Expression* e, VarDecl* r, VarD
+   }
+ 
+   Ctx ctx = input_ctx;
++  ctx.total = false;
+   Ctx nctx = ctx;
+   nctx.neg = false;
+   ASTString cid = c->id();
+@@ -1084,11 +1085,9 @@ EE flatten_call(EnvI& env, const Ctx& input_ctx, Expression* e, VarDecl* r, VarD
+           if (ctx.b == C_ROOT && r == env.constants.varTrue) {
+             (void)flat_exp(env, Ctx(), decl->e(), r, env.constants.varTrue);
+           } else {
+-            Ctx nctx;
+-            if (!is_total(env, decl)) {
+-              nctx = ctx;
+-              nctx.neg = false;
+-            }
++            Ctx nctx = ctx;
++            nctx.neg = false;
++            nctx.total = input_ctx.total || is_total(env, decl);
+             EE ee = flat_exp(env, nctx, decl->e(), nullptr, env.constants.varTrue);
+             ee.b = ee.r;
+             args_ee.push_back(ee);
+--- a/lib/flatten/flatten_let.cpp
++++ b/lib/flatten/flatten_let.cpp
+@@ -18,6 +18,8 @@ EE flatten_let(EnvI& env, const Ctx& ctx, Expression* e, VarDecl* r, VarDecl* b)
+   EE ret;
+   Let* let = Expression::cast<Let>(e);
+   std::vector<EE> cs;
++  // In a function that promises to be total, the constraints hold whatever the value is
++  const Ctx let_ctx = ctx.total ? Ctx() : ctx;
+   {
+     LetFlatScope lfs(let);
+     LetPushBindings lpb(let);
+@@ -33,7 +35,7 @@ EE flatten_let(EnvI& env, const Ctx& ctx, Expression* e, VarDecl* r, VarDecl* b)
+           auto ti = make<TypeInst>(Location().introduce(), Type::varbool());
+           Ref<VarDecl> nvd = new_vardecl(env, Ctx(), ti, nullptr, vd, nullptr, false);
+           if (!defer_bool_def(env, nvd, def, std::move(refs))) {
+-            Ctx nctx = ctx;
++            Ctx nctx = let_ctx;
+             nctx.neg = false;
+             nctx.b = C_MIX;
+             cs.push_back(flat_exp(env, nctx, vd->e(), nvd, nctx.partialityVar(env)));
+@@ -42,8 +44,8 @@ EE flatten_let(EnvI& env, const Ctx& ctx, Expression* e, VarDecl* r, VarDecl* b)
+           vd->e(let_e);
+           flatten_vardecl_annotations(env, vd, nullptr, vd);
+         } else if (vd->e() != nullptr) {
+-          Ctx nctx = ctx;
+-          BCtx transfer_ctx = let->type().bt() == Type::BT_INT ? nctx.i : nctx.b;
++          Ctx nctx = let_ctx;
++          BCtx transfer_ctx = let->type().bt() == Type::BT_INT ? ctx.i : ctx.b;
+           nctx.neg = false;
+           if (Expression::ann(vd).contains(env.constants.ctx.promise_monotone)) {
+             if (Expression::type(vd->e()).bt() == Type::BT_BOOL) {
+@@ -80,24 +82,24 @@ EE flatten_let(EnvI& env, const Ctx& ctx, Expression* e, VarDecl* r, VarDecl* b)
+           vd->e(let_e);
+           flatten_vardecl_annotations(env, vd, nullptr, vd);
+         } else {
+-          if ((ctx.b == C_NEG || ctx.b == C_MIX) &&
++          if ((let_ctx.b == C_NEG || let_ctx.b == C_MIX) &&
+               !Expression::ann(vd).contains(env.constants.ann.promise_total)) {
+             CallStackItem csi_vd(env, vd);
+             throw FlatteningError(env, Expression::loc(vd),
+                                   "free variable in non-positive context");
+           }
+           CallStackItem csi_vd(env, vd);
+-          Ref<TypeInst> ti = eval_typeinst(env, ctx, vd);
+-          Ref<VarDecl> nvd = new_vardecl(env, ctx, ti, nullptr, vd, nullptr);
++          Ref<TypeInst> ti = eval_typeinst(env, let_ctx, vd);
++          Ref<VarDecl> nvd = new_vardecl(env, let_ctx, ti, nullptr, vd, nullptr);
+           let_e = nvd->id();
+           vd->e(let_e);
+         }
+         LetFlatScope::bind(vd, let_e);
+       } else {
+-        if (ctx.b == C_ROOT || Expression::ann(le).contains(env.constants.ann.promise_total)) {
++        if (let_ctx.b == C_ROOT || Expression::ann(le).contains(env.constants.ann.promise_total)) {
+           (void)flat_exp(env, Ctx(), le, env.constants.varTrue, env.constants.varTrue);
+         } else {
+-          Ctx nctx = ctx;
++          Ctx nctx = let_ctx;
+           nctx.neg = false;
+           EE ee = flat_exp(env, nctx, le, nullptr, env.constants.varTrue);
+           ee.b = ee.r;

@@ -123,8 +123,6 @@ LATE_ERRORS = {
 
 def known_failure(solver: str, instance: str) -> tuple[str, int, str | None, int] | None:
     """The reason, and the exit code, status and number of solutions that we observed."""
-    if instance == "optional_switch/permission.json" and solver in MIP:
-        return "MiniZinc aborts flattening an optional implication", 134, None, 0
     if instance == "float_bound_opt" and solver in CP_SAT:
         return "float variable taken for the objective", 0, None, 1
     if instance in {"powers/positive.json", "powers/signed.json"} and solver == "picat":

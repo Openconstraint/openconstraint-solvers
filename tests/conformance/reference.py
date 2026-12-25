@@ -1827,6 +1827,19 @@ def optional_votes(voters: int, parity: bool) -> Iterator[dict]:
         }
 
 
+def light_parity(lights: int, must_be_odd: bool) -> Iterator[dict]:
+    for light in product((False, True), repeat=lights):
+        odd: bool = sum(light) % 2 == 1
+        if odd or not must_be_odd:
+            yield {"light": light, "odd": odd, "even": not odd}
+
+
+def glove_pairs(swap: bool) -> Iterator[dict]:
+    for a, b in product((None, 1, 2), repeat=2):
+        if (a is None or b is None or a == b) == swap:
+            yield {"glove": [a, b]}
+
+
 def partial_lookup(price: list[int]) -> Iterator[dict]:
     for item, divisor in product(range(len(price) + 2), range(3)):
         valid: bool = 1 <= item <= len(price)

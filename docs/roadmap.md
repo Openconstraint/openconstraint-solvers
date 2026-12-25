@@ -103,12 +103,37 @@ Add the GraalVM Community runtime, Choco and Yuck.
 
 **Scope:** release workflow, SBOM, attestations, source archive, `solvers.json` and downstream integration.
 
-**Accepted when:**
+Publish the first public release to GitHub Container Registry (GHCR) as `ghcr.io/openconstraint/minizinc-solvers:<version>`. The runtime image contains MiniZinc and the packaged solvers, including our fixes. Phase 5 targets `linux/amd64` and uses the same versioned image tag for Docker and Podman. [GHCR documentation](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-container-registry)
 
-- [ ] Pushing a release tag publishes images, archive, sources, SBOM, checksums and attestations
+### Running the release on Windows, macOS and Linux
+
+The image platform describes the operating system and CPU architecture inside the container. On Windows and macOS, the container engine supplies a Linux environment, so users run the Linux image that matches their CPU. A `windows/amd64` image would target Windows container mode. [Docker multi-platform builds](https://docs.docker.com/build/building/multi-platform/) **[V]**
+
+| Host | Image platform | How to run it | Release phase |
+|---|---|---|---|
+| Windows x86-64 (Intel or AMD) | `linux/amd64` | Use Docker Desktop in Linux container mode with WSL 2, or start a Podman machine. [Docker WSL 2 setup](https://docs.docker.com/desktop/features/wsl/) **[V]** | 5 |
+| macOS on Apple silicon | `linux/arm64` | Use Docker Desktop for Apple silicon or start a Podman machine. Both run the container in a Linux VM. [Docker Desktop VM options](https://docs.docker.com/desktop/features/vmm/) **[V]** | 7 |
+| Linux x86-64 | `linux/amd64` | Run directly with Docker or Podman. | 5 |
+| Linux ARM64 | `linux/arm64` | Run directly with Docker or Podman. | 7 |
+
+On Windows and macOS, initialise a [Podman machine](https://docs.podman.io/en/latest/markdown/podman-machine.1.html) once with `podman machine init` and start it with `podman machine start` **[V]**. To list the packaged solvers, replace `<version>` with the published release tag and run the command for your engine.
+
+```sh
+docker run --rm "ghcr.io/openconstraint/minizinc-solvers:<version>" --solvers
+podman run --rm "ghcr.io/openconstraint/minizinc-solvers:<version>" --solvers
+```
+
+### Picat SAT redistribution
+
+The pinned `fzn_picat` front end has no licence file and uses the maintainer's 2026-12-23 packaging exception. The [solver matrix](solver-matrix.md#picat-sat) records that upstream added a licence file in a later revision on 2026-12-24. Before including the front end in a public release, confirm and record the licence or written redistribution permission for the exact revision being shipped **[O]**. This question concerns the `fzn_picat` front end used by Picat SAT. The Picat engine and Picat CP have their own [licence evidence](solver-matrix.md#picat-cp).
+
+### Acceptance criteria
+
+- [ ] Pushing a release tag publishes the `linux/amd64` images to public GHCR and publishes the archive, sources, SBOM, checksums and attestations
 - [ ] `gh attestation verify` succeeds on the published image and archive
 - [ ] The source archive covers every copyleft component
 - [ ] The documented Docker, Podman and Kubernetes examples are run in CI
+- [ ] Docker and Podman can both pull and run the same public runtime image tag, and the documented Windows x86-64 steps are verified
 - [ ] The runtime image, `-dist` image and Linux archive contain the same MiniZinc, solvers and findMUS, including their versions and configuration files
 - [ ] Each release publishes the runtime and `-dist` image digests. The downstream example pins its base and the `-dist` image by digest and uses `COPY --from` to copy `/opt/minizinc` without downloading the official MiniZinc bundle
 - [ ] CI builds that example on an independent minimal base with Docker and Podman. MiniZinc runs a model with each packaged solver and the [findMUS cases](#findmus) pass in the resulting image
@@ -134,10 +159,13 @@ A CPU variant ships only if it is at least 10% faster overall and no solver gets
 
 GitHub offers [free ARM64 Linux runners for public repositories](https://docs.github.com/en/actions/reference/runners/github-hosted-runners), and manylinux has an `aarch64` image, so native builds are possible without emulation.
 
+Add `linux/arm64` to new GHCR releases. Each versioned tag points to an OCI image index with `linux/amd64` and `linux/arm64` entries. Docker and Podman pull the matching image from the same tag. This also covers Apple silicon through the [macOS setup in Phase 5](#running-the-release-on-windows-macos-and-linux).
+
 **Accepted when:**
 
 - [ ] Every default solver passes the same conformance cases on ARM64, or is listed as unsupported with a reason
-- [ ] The image tag serves both architectures
+- [ ] The same versioned GHCR tag serves both architectures, and Docker and Podman pull and run the matching image on each
+- [ ] The documented Apple silicon macOS steps are verified with Docker Desktop and Podman
 - [ ] An ARM64 archive is published
 
 ## Later, if there is demand

@@ -24,7 +24,6 @@ WRONG_ANSWERS = {
     "mailing_list/outside.json": ({"gecode"}, 4, "roots drops values above the image"),
     "marked_columns/one_column.json": (ALL | CP_SAT, 1, "orbitope ignores an empty row"),
     "phone_lines/steiner.json": ({"chuffed"}, 52, "invalid trees and costs"),
-    "powers/positive.json": ({"chuffed"}, 8, "int_pow clamps base instead of exponent"),
     "round_trip/extra_town_unsat.json": ({"picat"}, 1, "subcircuit leaves the graph"),
     "round_trip/outside_unsat.json": (MIP, 1, "subcircuit leaves the graph"),
     "seat_swap/outside.json": (ENUMERATING | CP_SAT, 9, "symmetric inverse outside the index set"),

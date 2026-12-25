@@ -277,6 +277,21 @@ Chuffed 0.14.0 accepts wrong solutions of `table` and `inverse` when a variable 
 
 Remove the patch when a release has a fix.
 
+### Chuffed and powers
+
+Chuffed 0.14.0 gives wrong answers for `pow` with a variable exponent. Found and patched on 2026-12-25.
+
+- **What went wrong:** for a base and an exponent from 1 to 3 it lost `3 ^ 1 = 3`. For the base 5, exponents from 1 to 3 and a value up to 30 it said `UNSATISFIABLE`, although there are two solutions **[T]**. As FlatZinc it also accepted `2 ^ 64 = 5`. MiniZinc itself refuses powers that do not fit in 64 bits **[T]**.
+- **Cause:** [`PowerPos::propagate_y`](https://github.com/chuffed/chuffed/blob/0.14.0/chuffed/primitives/arithmetic.cpp#L237) calculates an upper bound for the exponent, but sets it on the base **[V]**.
+- **A crash in the same propagator:** `propagate_z` can set a lower bound for the value that does not fit in an `int`. If the value has a range of more than 1000, Chuffed then crashes, for instance for `10000..10001` to the power of `1..3` with a value near 100 million. The wrong bound hid this model's crash behind `UNSATISFIABLE`, but others crashed without the patch too **[T]**.
+- **Upstream:** the branch `develop` was at the commit of 0.14.0 on 2026-12-25, and we found no issue about this **[V]**. We have not reported it yet.
+- **What we do:** [`04-power-bounds.patch`](../components/chuffed/patches/04-power-bounds.patch) sets the bound on the exponent, and limits the bound of the value to one more than its maximum.
+- **Correctness:** the `powers/positive` and `chuffed_powers` instances. Without the patch, `positive`, `fixed_base`, `tight_value` and `wide_value` fail. With only the bound of the exponent corrected, `wide_value` still crashes. On 3,500 small random FlatZinc models and 300 MiniZinc models, each with fixed and with free search, our build gave the answers that we calculated by brute force. They cover all solutions and optima, and exponents up to 20 million. Of 1,000 such FlatZinc runs, the unpatched build got 178 wrong and crashed in 52 **[T]**.
+- **Limits:** a base that can be negative, or an exponent that can be 0 or less, still stops the solver with an error, as in `powers/signed` **[T]**. A loop counts up to the exponent, so exponents near 500 million need up to about a second **[T]**.
+- **Fixed exponents** do not use this propagator: MiniZinc turns them into multiplications **[T]**.
+
+Remove the patch when a release has a fix.
+
 ### Chuffed and minimum spanning trees
 
 Chuffed 0.14.0 crashes on every `chuffed_minimal_spanning_tree`. Found and patched on 2026-12-25.
@@ -567,7 +582,7 @@ The [Python reference](../tests/conformance/reference.py) enumerates the solutio
 
 The [conformance tests](../tests/conformance/test_solvers.py) compare complete solution sets on Gecode, Chuffed, CP-SAT and both Picat front ends. CBC, HiGHS and SCIP must return one valid solution or prove infeasibility. The float models use quarter or half units. Solvers without float support must reject them or return `UNKNOWN` without a solution. CP-SAT must solve `whole_price`, in which each float is equal to an integer. The tests also check the diagnostic for a regular expression without built-in Gecode, unequal lengths in MIP `lex_lesseq`, and reified Gecode `cumulatives` **[T]**.
 
-With the [pinned versions](#pins), 43 instances had [known failures](../tests/conformance/known_failures.py) in 77 solver and instance combinations on 2026-12-25, 13 of them on CP-SAT. Of the 77, 31 returned incorrect or incomplete answers, 11 reported false infeasibility, 13 returned `UNKNOWN`, 19 reported a solver error and 3 failed during flattening. Several solvers share the same MiniZinc translation: 4 of CP-SAT's 13 come from it **[T]**. Models without instance files are not counted here: CP-SAT returns `UNKNOWN` for three division models, and the search-strategy models (`search_strategy` and `search_strategy_opt`, with 44 satisfaction and 11 optimisation strategies) have 9 known failures across Gecode, Chuffed and CP-SAT **[T]**.
+With the [pinned versions](#pins), 43 instances had [known failures](../tests/conformance/known_failures.py) in 76 solver and instance combinations on 2026-12-25, 13 of them on CP-SAT. Of the 76, 30 returned incorrect or incomplete answers, 11 reported false infeasibility, 13 returned `UNKNOWN`, 19 reported a solver error and 3 failed during flattening. Several solvers share the same MiniZinc translation: 4 of CP-SAT's 13 come from it **[T]**. Models without instance files are not counted here: CP-SAT returns `UNKNOWN` for three division models, and the search-strategy models (`search_strategy` and `search_strategy_opt`, with 44 satisfaction and 11 optimisation strategies) have 9 known failures across Gecode, Chuffed and CP-SAT **[T]**.
 
 | Configuration | Examples reproduced on 2026-12-24, and on 2026-12-25 for CP-SAT and the later regression cases **[T]** |
 |---|---|
@@ -579,7 +594,7 @@ With the [pinned versions](#pins), 43 instances had [known failures](../tests/co
 | Picat CP | `powers/positive` and `powers/signed` return `UNKNOWN` because variable exponents in `pow` are unsupported. |
 | Both Picat front ends | `team_skills/no_skills` returns `UNKNOWN` on an empty linear sum (`bool_lin_eq([],[],0)`). |
 | Gecode | `mailing_list/outside` loses four solutions. `set_order/singletons` puts `{2}` before `{1}`. `long_jump/negative` fails on negative indexes in `arg_min`/`arg_max`. `float_trend/half_units` and `float_ranking/two_scores` return wrong answers on equal floats because [`ReLqFloat::propagate`](https://github.com/Gecode/gecode/blob/release-6.6.3/gecode/float/rel/lq-le.hpp#L282) subsumes itself when `b` is false before `x0` is assigned **[V]**. `reified_sets/partition` fails to flatten (`fzn_disjoint` has no reified form). Restart annotations loop after one solution under `-a`. |
-| Chuffed | `water_supply/directed_tree` selects the wrong root. `price_lookup/gap_unsat` ends in an error when the price bounds exclude every entry. `powers/positive` loses `(3, 1, 3)` because [`PowerPos::propagate`](https://github.com/chuffed/chuffed/blob/0.14.0/chuffed/primitives/arithmetic.cpp#L237) clamps the base `x` instead of the exponent `y` **[V]**, and `powers/signed` errors on non-positive inputs. `indomain_middle` and `indomain_random` stop with an unsupported-annotation error. |
+| Chuffed | `water_supply/directed_tree` selects the wrong root. `price_lookup/gap_unsat` ends in an error when the price bounds exclude every entry. `powers/signed` errors on non-positive inputs. `powers/positive` lost `(3, 1, 3)` until the [patch](#chuffed-and-powers) of 2026-12-25. `indomain_middle` and `indomain_random` stop with an unsupported-annotation error. |
 | Both Picat front ends and Chuffed | `excluded_price/fixed` leaves a test declaration in FlatZinc. Chuffed reports an error and both Picat front ends return `UNKNOWN`. |
 
 Expected failures keep their correct solutions in [tests/solutions](../tests/solutions/). A change in exit code, status or solution count fails the check. A correct answer gives a strict `XPASS`. To see the underlying assertion for one case, run `uv run pytest tests/conformance --target archive --solver picat -k zero_based --runxfail` after assembling the archive.

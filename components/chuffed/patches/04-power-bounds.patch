@@ -1,0 +1,31 @@
+Set the upper bound of the exponent in int_pow on the exponent, and limit the bound of the power.
+
+For z = x ^ y, PowerPos derives an upper bound for y from the largest z and the smallest x, but set
+it on x. That removed solutions: for x and y in 1..3 and z in 1..27 it lost 3 ^ 1 = 3. y did not get
+the bound, which is the only check that rejects a power too large for 64 bits, so int_pow accepted
+2 ^ 64 = 5.
+
+The lower bound of z can also be far above the largest z. Variables with more than about 1000 values
+use lazy literals and convert the bound to an int. If it does not fit, no conflict is recorded and
+the solver crashes. One more than the largest z is enough for the same conflict.
+
+--- a/chuffed/primitives/arithmetic.cpp
++++ b/chuffed/primitives/arithmetic.cpp
+@@ -172,7 +172,7 @@
+ 	// Propagation on z
+ 	bool propagate_z() {
+ 		// Propagation on the lower bound
+-		const double z_min_new = pow(x.getMin(), y.getMin());
++		const double z_min_new = std::min(pow(x.getMin(), y.getMin()), z.getMax() + 1.0);
+ 		if (z_min_new > (double)IntVar::min_limit) {
+ 			setDom(z, setMin, static_cast<int64_t>(z_min_new), x.getMinLit(), y.getMinLit());
+ 		}
+@@ -234,7 +234,7 @@
+ 				if (z.getMax() <= my_pow(x.getMin(), y_max_new + 1)) {
+ 					y_max_new++;
+ 				}
+-				setDom(x, setMax, y_max_new, z.getMaxLit(), x.getMinLit());
++				setDom(y, setMax, y_max_new, z.getMaxLit(), x.getMinLit());
+ 			}
+ 		}
+ 		return true;

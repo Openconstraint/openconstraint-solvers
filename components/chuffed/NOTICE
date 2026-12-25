@@ -7,6 +7,8 @@ MiniZinc instead of down, and accepts z = 0 without "Cannot handle this case".
 positive and negative values instead of failing with "Cannot handle non-sign-fixed vars".
 03-negative-offsets.patch: table and inverse work with negative values instead of accepting wrong
 solutions.
+04-power-bounds.patch: int_pow with a variable exponent does not lose solutions, accept wrong ones
+or crash on large powers.
 06-minimum-spanning-tree.patch: chuffed_minimal_spanning_tree does not crash, and accepts only
 minimum spanning trees with their cost.
 

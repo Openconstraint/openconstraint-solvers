@@ -2079,6 +2079,17 @@ def chuffed_tree(weight: list[int]) -> Iterator[dict]:
             yield {"edge": [i != omitted for i in range(3)], "total": sum(weight) - cost}
 
 
+def chuffed_powers(
+    low_base: int,
+    high_base: int,
+    low_exp: int,
+    high_exp: int,
+    low_value: int,
+    high_value: int,
+) -> Iterator[dict]:
+    yield from powers(low_base, high_base, low_exp, high_exp, low_value, high_value)
+
+
 def gecode_defaults(high: int) -> Iterator[dict]:
     for units in range(high + 1):
         yield {"units": units, "value": units / 2}

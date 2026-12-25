@@ -131,8 +131,6 @@ KNOWN_FAILURES: tuple[tuple[str, set[str], str, int, str | None, int], ...] = (
         0,
     ),
     ("pen_pals/unequal_unsat.json", {"picat"}, "unequal inverse ranges", 0, "UNKNOWN", 0),
-    ("powers/positive.json", {"picat-cp"}, "variable exponent in pow", 0, "UNKNOWN", 0),
-    ("powers/signed.json", {"picat-cp"}, "variable exponent in pow", 0, "UNKNOWN", 0),
     ("quotient/negative_mod.json", CP_SAT, "divisor of mod that can be negative", 0, "UNKNOWN", 0),
     (
         "round_trip/extra_town_unsat.json",
@@ -151,16 +149,6 @@ KNOWN_FAILURES: tuple[tuple[str, set[str], str, int, str | None, int], ...] = (
         0,
     ),
     ("shirt_order/shortage_unsat.json", {"picat"}, "impossible counts", 0, "UNKNOWN", 0),
-    (
-        "team_skills/no_skills.json",
-        {"picat", "picat-cp"},
-        "empty linear sum for card of empty set",
-        0,
-        "UNKNOWN",
-        0,
-    ),
-    ("powers/positive.json", {"picat"}, "pow writes debug text to stdout", 1, "UNKNOWN", 0),
-    ("powers/signed.json", {"picat"}, "pow writes debug text to stdout", 1, "UNKNOWN", 0),
     # Errors.
     (
         "club_quorum/too_many_unsat.json",

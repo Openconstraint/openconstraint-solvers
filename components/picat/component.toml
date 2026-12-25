@@ -1,15 +1,19 @@
 name     = "picat"
-version  = "4.0.1"
+version  = "4.0.4"
 licenses = ["MPL-2.0", "MIT", "LicenseRef-Espresso", "HPND", "LicenseRef-CMPL-1.1"]
 needs    = []
 
+# Not a release: Picat's website still offers 4.0#1, and the repository has no tags. This is the
+# commit that calls itself 4.0#4. 4.0#1 gives solutions of element with negative numbers that are
+# wrong, and we cannot correct them, because the archive has only the bytecode of that code.
+# Go back to releases with the next one.
 [[source]]
 name   = "picat"
 repo   = "https://github.com/picat-lang/Picat"
-ref    = "4.0#1"
-commit = "01e79c2a60215ff7a72ca78b43e00b4ef7ce6f3a"
-url    = "https://picat-lang.org/download/picat40_1_src.tar.gz"
-sha256 = "85118248a0a91b320e5e9c6c8c9602d67ff46b16664986a319666352937c89bb"
+ref    = "main"
+commit = "05816b3ec203a025788d95fc58446cc975d32689"
+url    = "https://codeload.github.com/picat-lang/Picat/tar.gz/05816b3ec203a025788d95fc58446cc975d32689"
+sha256 = "f241b25431a8840c535f8fec6f54f0423ebc0e857ad502d4667b9ddab0c58d5f"
 [source.license_files]
 "LICENSE" = "6ef21f752f9dc0fcc1bce5b4683cd319ed4f7f73d5ebe5d28efd056e8b45488d"
 "emu/kissat/LICENSE" = "a121faa393345ed060382d0c054575f9e36c8250813c895d9f24c1c5186bd3f9"
@@ -20,10 +24,11 @@ sha256 = "85118248a0a91b320e5e9c6c8c9602d67ff46b16664986a319666352937c89bb"
 name   = "fzn-picat"
 repo   = "https://github.com/nfzhou/fzn_picat"
 ref    = "main"
-commit = "a4baee3bbac1fb59b25506b8ee63cbc941868724"
-url    = "https://codeload.github.com/nfzhou/fzn_picat/tar.gz/a4baee3bbac1fb59b25506b8ee63cbc941868724"
-sha256 = "7f426fa4df3d572a07b8cec6d390600812c02936805b46914108148263110adf"
-license_exception = "its author has published none; asked on 2026-12-23 in https://github.com/picat-lang/Picat/issues/7"
+commit = "a05e4411616970adb696c741315fcec87142f5e2"
+url    = "https://codeload.github.com/nfzhou/fzn_picat/tar.gz/a05e4411616970adb696c741315fcec87142f5e2"
+sha256 = "d2e691546ea7fff6bd73baa3e173fdfe58d231f5a597df941eab06068ec0a27b"
+[source.license_files]
+"LICENSE" = "a45e27225f0fbc11f2503c091c153128704e2f57fc30f262f9f1be17c2918a11"
 
 [solver]
 id = "org.picat-lang.picat"

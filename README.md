@@ -22,7 +22,7 @@ All of them run through MiniZinc 2.11.1. Solvers marked "Works" are included in 
 | Solver | Language | Version | Type | Licence | Status |
 |---|---|---|---|---|---|
 | Picat CP | C, front end in Picat | 3.7 | Constraint programming | MPL-2.0 | Works |
-| Picat SAT | C, front end in Picat | 4.0#1 | SAT compilation | MPL-2.0 engine; front end [has no licence](docs/solver-matrix.md#picat-sat) | Works |
+| Picat SAT | C, front end in Picat | 4.0#4 | SAT compilation | MPL-2.0 engine; front end free for any use | Works |
 | SCIP | C | 10.1.0 | Mixed integer programming | Apache-2.0 | Works |
 | Chuffed | C++ | 0.14.0 | Lazy clause generation | MIT | Works |
 | COIN-OR CBC | C++ | 2.10.13 | Mixed integer programming | EPL-2.0 | Works |
@@ -34,9 +34,8 @@ All of them run through MiniZinc 2.11.1. Solvers marked "Works" are included in 
 | Pumpkin | Rust | 0.5.0 | Lazy clause generation | MIT OR Apache-2.0 | Phase 2 |
 | Yuck | Scala | 20260620 | Local search | MPL-2.0 | Phase 4 |
 
-All of these allow commercial SaaS use and redistribution without a paid licence, except Picat SAT's front end: its author has not published a licence.
+All of these allow commercial SaaS use and redistribution without a paid licence.
 
-- **Picat SAT** ships with a [revision of `fzn_picat`](https://github.com/nfzhou/fzn_picat/tree/a4baee3bbac1fb59b25506b8ee63cbc941868724) that lacks a licence file. If you need a clear licence for every file, delete `bin/fzn-picat`, `lib/minizinc/picat/*.pi`, `share/minizinc/picat/` and `share/minizinc/solvers/picat.msc`.
 - **JaCoP** (AGPL-3.0) is deferred.
 - **Mistral** is not included: it is dormant and has no releases.
 
@@ -46,7 +45,7 @@ The [solver matrix](docs/solver-matrix.md) has the evidence for each decision an
 
 Picat is a programming language with several solvers inside. We ship all of it except neural networks.
 
-- **Picat SAT**, a MiniZinc solver, uses Kissat and the [`fzn_picat`](https://github.com/nfzhou/fzn_picat) front end. We replace [`fzn_cumulative.mzn`](docs/solver-matrix.md#picat-sat-and-tasks-without-a-duration) so tasks of zero duration consume no resources. A second library file corrects the remainders of negative dividends and [two global constraints](docs/solver-matrix.md#picat-sat-sliding_sum-and-arg_max). We also fix the engine for [negative divisors](docs/solver-matrix.md#picat-and-negative-divisors), [conditions such as `b <-> (y = 2 * x)`](docs/solver-matrix.md#picat-sat-and-conditions-with-a-factor-of-2) and [wrong optima](docs/solver-matrix.md#picat-sat-and-wrong-optima) with negative numbers. Picat SAT solves models with integer, Boolean and set variables, but not floats.
+- **Picat SAT**, a MiniZinc solver: the engine with its SAT solver Kissat and the latest [`fzn_picat`](https://github.com/nfzhou/fzn_picat) front end. We replace [`fzn_cumulative.mzn`](docs/solver-matrix.md#picat-sat-and-tasks-without-a-duration) so tasks of zero duration consume no resources. A second library file corrects the remainders of negative dividends, [two global constraints](docs/solver-matrix.md#picat-sat-sliding_sum-and-arg_max) and [`pow`](docs/solver-matrix.md#picat-pow-and-sums-of-nothing). We also fix the engine for [conditions such as `b <-> (y = 2 * x)`](docs/solver-matrix.md#picat-sat-and-conditions-with-a-factor-of-2) and for [wrong optima](docs/solver-matrix.md#picat-sat-and-wrong-optima) and [a crash](docs/solver-matrix.md#picat-sat-and-choices-from-negative-numbers) with negative numbers. Picat SAT solves models with integer, Boolean and set variables, but not floats.
 - **Picat CP**, a MiniZinc solver: the same engine with the older front end from Picat 3.7, in which we [fixed bugs](docs/solver-matrix.md#picat-cp) that lost solutions. For most models Gecode or Chuffed is faster.
 - **The `picat` command**, for your own programs in the Picat language. Its `mip` module uses our `scip` command. Its `smt` module needs Z3 or CVC4, which you install yourself.
 - **Not included:** the neural network module `nn`, which MiniZinc does not use and which needs an LGPL library.

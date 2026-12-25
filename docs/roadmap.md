@@ -190,7 +190,7 @@ Made by the maintainer on 2026-12-22:
 
 On 2026-12-23 the maintainer moved `ocs update` out of the release phase and into its own phase, right after Phase 2. Every later phase moved back by one number.
 
-On the same day the maintainer decided to ship the current `fzn_picat` although it has [no licence](solver-matrix.md#picat-sat), and every part of Picat except its neural network module `nn`.
+On the same day the maintainer decided to ship the current `fzn_picat` although it has [no licence](solver-matrix.md#picat-sat), and every part of Picat except its neural network module `nn`. The front end got a licence on 2026-12-24, so this exception is over.
 
 Proposed, awaiting confirmation:
 

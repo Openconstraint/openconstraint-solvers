@@ -1,0 +1,13 @@
+Picat CP stopped at a sum of nothing, which MiniZinc makes of the size of an empty set, and said
+UNKNOWN. The front end stands for an empty array with the atom v, whose length is 1.
+
+--- a/lib2/fzn_picat_cp.pi
++++ b/lib2/fzn_picat_cp.pi
+@@ -830,6 +830,7 @@
+     fzn_1d_to_2d(I,J+1,NCols,D,Id+1,SizeD,M).
+ 
+ %%
++vector_sum(v,_Xs,CXs) => CXs = 0.   % v is an empty array, see fzn_eval_expr
+ vector_sum(Cs,Xs,CXs) =>
+     length(Cs) = N,
+     length(Xs) = N,

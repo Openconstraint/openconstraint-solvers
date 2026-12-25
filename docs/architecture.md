@@ -114,7 +114,7 @@ kind    = "git-tag"                  # or github-release, http-page, commit
 pattern = '^release-(\d+\.\d+\.\d+)$'
 ```
 
-A source without a licence file needs `license_exception = "reason"` instead of `[source.license_files]`. It counts for that source only, and `SOURCE` repeats the reason. Only the maintainer decides on an exception. [`fzn_picat`](solver-matrix.md#picat-sat) is the only one.
+A source without a licence file needs `license_exception = "reason"` instead of `[source.license_files]`. It counts for that source only, and `SOURCE` repeats the reason. Only the maintainer decides on an exception. There is none now. [`fzn_picat`](solver-matrix.md#picat-sat) was one until it got a licence on 2026-12-24.
 
 A component often needs several sources. CBC needs five. MiniZinc's own build downloads mimalloc, tree-sitter and tree-feller unless told otherwise **[T]**, so those are pinned here too.
 
@@ -459,7 +459,7 @@ uv run ocs licenses             list licences and check their hashes
 
 ## Open questions
 
-1. **Picat:** will `fzn_picat` get a licence, and may the engine's [code from SB-Prolog](solver-matrix.md#picat-third-party-code) be used under the MPL-2.0?
+1. **Picat:** may the engine's [code from SB-Prolog](solver-matrix.md#picat-third-party-code) be used under the MPL-2.0?
 2. **Yuck:** which commit is release 20260620 meant to be?
 3. **CPU variants:** is an `x86-64-v3` build measurably faster?
 4. **Choco:** are its ANTLR and xcsp3-tools licences fully covered?

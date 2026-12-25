@@ -300,14 +300,10 @@ DETECTED_BY: dict[str, tuple[str, ...]] = {
         "test_solution_set[picat-exact_multiple/negative_double.json]",
         "test_solution_set[picat-parcel_price/refund.json]",
     ),
+    "picat/patches/espresso-without-bits.patch": ("test_optimum[picat-signed_choice/five]",),
     "picat/patches/known-sign.sed": (
         "test_optimum[picat-negative_optimum/1]",
         "test_optimum[picat-negative_optimum/-1]",
-    ),
-    "picat/patches/truncated-division.sed": (
-        "test_solution_set[picat-quotient/negative_mod.json]",
-        "test_all_solutions[picat-division_neg_divisor-fixed]",
-        "test_all_solutions[picat-division_neg_var_divisor-free]",
     ),
     "picat-cp/patches/all-solutions.patch": (
         "test_solution_set[picat-cp-optional_totals/signed.json]",
@@ -315,6 +311,7 @@ DETECTED_BY: dict[str, tuple[str, ...]] = {
         "test_all_solutions[picat-cp-enumerate-free]",
         "test_num_solutions[picat-cp-free]",
     ),
+    "picat-cp/patches/empty-sum.patch": ("test_solution_set[picat-cp-team_skills/no_skills.json]",),
     "picat-cp/patches/ignored-annotations.patch": (
         "test_search_strategy[picat-cp-partial_int]",
         "test_search_strategy[picat-cp-conflicting_hint]",

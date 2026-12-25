@@ -181,7 +181,7 @@ On GitHub's 4-core runners our own components took this long in the [first run](
 
 The whole job includes the conformance tests. The Docker job also tests the archive and saves the images. Times vary: in [pull request 1](https://github.com/Openconstraint/openconstraint-solvers/pull/1) the same jobs took 12.4 and 10.9 minutes **[T]**.
 
-Later the same day each group of components got its own job, `component`, which also keeps it within the 14 GB disk. CBC and MiniZinc share a group, because CBC is linked into `minizinc`: built apart, the published CBC would not be the one inside it. The job `package` then loads the images, assembles and tests them, and builds nothing. The [first run](https://github.com/Openconstraint/openconstraint-solvers/actions/runs/51335703527) took 9.2 minutes for both engines together **[T]**:
+Later the same day each group of components got its own job, `component`, which also keeps it within the 14 GB disk. CBC and MiniZinc share a group, because CBC is linked into `minizinc`: built apart, the published CBC would not be the one inside it. The job `package` then loaded the images, assembled and tested them, and built nothing. Since 2026-12-25 the job `test` does this, as described below. The [first run](https://github.com/Openconstraint/openconstraint-solvers/actions/runs/51335703527) took 9.2 minutes for both engines together **[T]**:
 
 | Engine | CBC and MiniZinc | Gecode | Chuffed | `package` |
 |---|---|---|---|---|
@@ -200,9 +200,15 @@ Picat CP is in Picat's group, because it needs Picat's engine to compile its mod
 
 OR-Tools has its own group, and is the slowest to build. In its [first run](https://github.com/Openconstraint/openconstraint-solvers/actions/runs/51693587558) on 2026-12-25 the job took 19.6 min on Docker and 15.2 min on Podman, and in the [second](https://github.com/Openconstraint/openconstraint-solvers/actions/runs/51751188198) 13.2 and 16.6 min, so the limit of 90 minutes stays. The complete solution sets had already made `package` [longer](https://github.com/Openconstraint/openconstraint-solvers/actions/runs/51689673080): 21.9 min on Docker and 11.2 min on Podman. With CP-SAT it took 13.0 min on Podman **[T]**.
 
-Pull requests still build all components, also those that they do not change. The published images cannot be read without a login, and the workflow for pull requests does not log in. So `ocs build` does not get them, and builds them again **[T]**.
+Since the same day, three changes make the runs shorter:
 
-GitHub counts a skipped required check as passed, and skips a job when the job it needs has failed. So `package` always runs, and its first step fails if a build did. We tried it with a [commit that broke Chuffed's recipe](https://github.com/Openconstraint/openconstraint-solvers/actions/runs/51337710501): both `package` checks failed and the pull request was blocked. A cancelled run blocks it too **[T]**.
+- **Published components are pulled.** Pull requests built all components, also those that they do not change, because the published images cannot be read without a login. Now the workflow logs in with read access to packages. If that fails, `ocs build` builds them as before. In the [first run with it](https://github.com/Openconstraint/openconstraint-solvers/actions/runs/51754575030) the jobs for unchanged components took 15 to 20 s, for example 18 s for Gecode **[T]**. A component that a pull request changes is still built, on both engines.
+- **Each target has its own job.** `test` runs for Docker, Podman and the archive at the same time. The archive is made with Docker. Before, its tests waited for the Docker tests in the same job.
+- **The tests wait less.** After each run they count the leftover processes. They waited a second first, and now stop as soon as two counts find none.
+
+@TIMES@
+
+GitHub counts a skipped required check as passed, and skips a job when the job it needs has failed. So `test` and `package` always run. The first step of `test` fails if a build did, and `package` fails if a test did. The rules for `master` require only `package` and `check`, so `package` kept its name and its two engines. We tried this, when `package` still ran the tests itself, with a [commit that broke Chuffed's recipe](https://github.com/Openconstraint/openconstraint-solvers/actions/runs/51337710501): both `package` checks failed and the pull request was blocked. A cancelled run blocks it too **[T]**.
 
 ### Optimisation
 

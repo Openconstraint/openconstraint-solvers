@@ -236,39 +236,6 @@ KNOWN_FAILURES: tuple[tuple[str, set[str], str, int, str | None, int], ...] = (
     # These print solutions before the error.
     ("first_index/fixed_place.json", CP_SAT, "fixed position in arg_max", 1, "ERROR", 2),
     ("score_ranking/fixed_lowest.json", CP_SAT, "fixed position in arg_min", 1, "ERROR", 2),
-    # Restarts.
-    (
-        "search_strategy/restart_luby",
-        {"gecode"},
-        "restart loops after first solution under -a",
-        0,
-        None,
-        1,
-    ),
-    (
-        "search_strategy/restart_geometric",
-        {"gecode"},
-        "restart loops after first solution under -a",
-        0,
-        None,
-        1,
-    ),
-    (
-        "search_strategy/restart_linear",
-        {"gecode"},
-        "restart loops after first solution under -a",
-        0,
-        None,
-        1,
-    ),
-    (
-        "search_strategy/restart_constant",
-        {"gecode"},
-        "restart loops after first solution under -a",
-        0,
-        None,
-        1,
-    ),
     # CP-SAT 9.15 prints floats with six digits, so this cost of 1000000.5 becomes 1e+06.
     ("large_float_bound/exact", CP_SAT, "prints floats with six digits", 0, None, 1),
 )

@@ -109,6 +109,12 @@ DETECTED_BY: dict[str, tuple[str, ...]] = {
         "test_gecode_neighbouring_floats[above_zero-price_first]",
         "test_gecode_neighbouring_floats[below_zero-price_first]",
     ),
+    "gecode/patches/03-no-restarts-for-all-solutions.patch": (
+        "test_search_strategy[gecode-restart_luby]",
+        "test_search_strategy[gecode-restart_geometric]",
+        "test_search_strategy[gecode-restart_linear]",
+        "test_search_strategy[gecode-restart_constant]",
+    ),
     "minizinc/patches/condition-decomposed-later.patch": (
         "test_solution_set[chuffed-filtered_items/zero.json]",
         "test_solution_set[highs-filtered_items/zero.json]",

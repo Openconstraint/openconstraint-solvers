@@ -429,6 +429,16 @@ Gecode 6.6.3 accepts wrong solutions of conditions such as `b <-> x <= c` for a 
 
 Remove the patch when a release has a fix.
 
+### Gecode and restarts
+
+With `-a` or `-n`, Gecode 6.6.3 printed the first solution for ever if the model has a restart annotation, such as `restart_luby(10)`. Found and patched on 2026-12-25.
+
+- **Cause:** after a restart the search begins again, and nothing excludes the solutions that it has found **[V]** ([source](https://github.com/Gecode/gecode/blob/release-6.6.3/gecode/flatzinc/flatzinc.cpp)). MiniZinc removes the copies, so the user saw one solution and then nothing until the time limit **[T]**.
+- **What we do:** [`03-no-restarts-for-all-solutions.patch`](../components/gecode/patches/03-no-restarts-for-all-solutions.patch) ignores the annotation if more than one solution of a satisfaction problem is wanted. Models with `on_restart` keep their restarts, because they change with each one.
+- **Correctness:** the `search_strategy` model. On 800 small random models with restart annotations it gave the answers that we calculated by brute force **[T]**.
+
+Remove the patch when a release has a fix.
+
 ### CP-SAT and its FlatZinc front end
 
 Our patches to the FlatZinc front end of CP-SAT 9.15 fix [`inverse`](#cp-sat-and-inverse), [float variables](#cp-sat-and-float-variables) and [divisor domains](#cp-sat-and-division). The failures below remain, reproduced with the pinned version **[T]**. The checks of upstream `main` and the issue tracker for the first five rows were on 2026-12-25 **[V]**.
@@ -706,7 +716,7 @@ The [Python reference](../tests/conformance/brute_force/) enumerates the solutio
 
 The [conformance tests](../tests/conformance/test_correctness.py) compare complete solution sets on Gecode, Chuffed, CP-SAT and both Picat front ends. CBC, HiGHS and SCIP must return one valid solution or prove infeasibility. The float models use quarter or half units. Solvers without float support must reject them or return `UNKNOWN` without a solution. CP-SAT must solve `whole_price`, in which each float is equal to an integer. The tests also check the diagnostic for a regular expression without built-in Gecode, unequal lengths in MIP `lex_lesseq`, and reified Gecode `cumulatives` **[T]**.
 
-With the [pinned versions](#pins), our build of 2026-12-26 has [known failures](../tests/conformance/known_failures.py) in 73 solver and instance combinations across 40 instances, 13 of them on CP-SAT. Of the 73, 28 returned incorrect or incomplete answers, 11 reported false infeasibility, 13 returned `UNKNOWN`, 18 reported a solver error and 3 failed during flattening. Several solvers share the same MiniZinc translation: 4 of CP-SAT's 13 come from it **[T]**. Models without instance files are counted separately. CP-SAT returns `UNKNOWN` for three models that use `mod` with a potentially negative divisor, and [prints one cost wrongly](#cp-sat-and-float-variables). The search-strategy models (`search_strategy` and `search_strategy_opt`, with 44 satisfaction and 11 optimisation strategies) have 9 known failures across Gecode, Chuffed and CP-SAT **[T]**.
+With the [pinned versions](#pins), our build of 2026-12-26 has [known failures](../tests/conformance/known_failures.py) in 73 solver and instance combinations across 40 instances, 13 of them on CP-SAT. Of the 73, 28 returned incorrect or incomplete answers, 11 reported false infeasibility, 13 returned `UNKNOWN`, 18 reported a solver error and 3 failed during flattening. Several solvers share the same MiniZinc translation: 4 of CP-SAT's 13 come from it **[T]**. Models without instance files are counted separately. CP-SAT returns `UNKNOWN` for three models that use `mod` with a potentially negative divisor, and [prints one cost wrongly](#cp-sat-and-float-variables). The search-strategy models (`search_strategy` and `search_strategy_opt`, with 44 satisfaction and 11 optimisation strategies) have 5 known failures across Chuffed and CP-SAT **[T]**.
 
 | Configuration | Examples reproduced on 2026-12-24, and on 2026-12-25 for CP-SAT and the later regression cases **[T]** |
 |---|---|
@@ -717,7 +727,7 @@ With the [pinned versions](#pins), our build of 2026-12-26 has [known failures](
 | Picat SAT | `van_loads/zero_based` assigns both parcels to van 1 and reports the load in van 0. `optional_trip/two_towns` loses both solutions. `powers/positive` and `powers/signed` print `decomp_pow_vcv(...)` debug text to stdout, causing a MiniZinc syntax error. |
 | Picat CP | `powers/positive` and `powers/signed` return `UNKNOWN` because variable exponents in `pow` are unsupported. |
 | Both Picat front ends | `team_skills/no_skills` returns `UNKNOWN` on an empty linear sum (`bool_lin_eq([],[],0)`). |
-| Gecode | `mailing_list/outside` loses four solutions. `set_order/singletons` puts `{2}` before `{1}`. `long_jump/negative` fails on negative indexes in `arg_min`/`arg_max`. `float_trend/half_units` and `float_ranking/two_scores` returned wrong answers on equal floats until the [patch](#gecode-and-float-conditions) of 2026-12-26. `reified_sets/partition` fails to flatten (`fzn_disjoint` has no reified form). Restart annotations loop after one solution under `-a`. |
+| Gecode | `mailing_list/outside` loses four solutions. `set_order/singletons` puts `{2}` before `{1}`. `long_jump/negative` fails on negative indexes in `arg_min`/`arg_max`. `float_trend/half_units` and `float_ranking/two_scores` returned wrong answers on equal floats until the [patch](#gecode-and-float-conditions) of 2026-12-26. `reified_sets/partition` fails to flatten (`fzn_disjoint` has no reified form). Restart annotations looped after one solution under `-a` until the [patch](#gecode-and-restarts) of 2026-12-25. |
 | Chuffed | `water_supply/directed_tree` selects the wrong root. `price_lookup/gap_unsat` ends in an error when the price bounds exclude every entry. `powers/signed` errors on non-positive inputs. `powers/positive` lost `(3, 1, 3)` until the [patch](#chuffed-and-powers) of 2026-12-25. `indomain_middle` and `indomain_random` stop with an unsupported-annotation error. |
 | Both Picat front ends and Chuffed | `excluded_price/fixed` leaves a test declaration in FlatZinc. Chuffed reports an error and both Picat front ends return `UNKNOWN`. |
 

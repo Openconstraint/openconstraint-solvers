@@ -1,0 +1,21 @@
+Do not restart when more than one solution is wanted.
+
+After a restart the search begins again and finds the same solution, so with "-a" and a restart
+annotation Gecode printed the first solution for ever. With "-n 3" it printed it three times.
+A model with on_restart changes with each restart, so it keeps them.
+
+--- a/gecode/flatzinc/flatzinc.cpp
++++ b/gecode/flatzinc/flatzinc.cpp
+@@ -1622,6 +1622,12 @@ namespace Gecode { namespace FlatZinc {
+       }
+     }
+ 
++    // A restart begins the search again, and finds the same solution each
++    // time. So do not restart if more than one solution is wanted. Models
++    // with on_restart need the restarts.
++    if ((_method == SAT) && (opt.solutions() != -1) &&
++        (opt.solutions() != 1) && !restart_data.initialized())
++      opt.restart(RM_NONE);
+   }
+ 
+   AST::Array*

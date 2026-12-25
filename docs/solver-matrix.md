@@ -144,7 +144,7 @@ Checked on 2026-12-25 in the pinned sources, in the linker's map of `fzn-cp-sat`
 
 | Solver | Activity **[V]** | MiniZinc integration | Known issues to handle |
 |---|---|---|---|
-| CP-SAT | Pushed 2026-12-22; won Fixed, Free, Parallel and Open in the [2026 Challenge](https://www.minizinc.org/challenge/2026/results) | FlatZinc, in the official bundle | `-n` unsupported. [Wrong answers](#cp-sat-and-its-flatzinc-front-end) for some models with a float variable or with `inverse`. Also for `inverse` with negative indexes, which [we patch](#cp-sat-and-negative-indexes) **[T]** |
+| CP-SAT | Pushed 2026-12-22; won Fixed, Free, Parallel and Open in the [2026 Challenge](https://www.minizinc.org/challenge/2026/results) | FlatZinc, in the official bundle | `-n` unsupported. [Wrong answers](#cp-sat-and-its-flatzinc-front-end) for some models with a float variable. Also for `inverse`, which [we patch](#cp-sat-and-inverse) **[T]** |
 | Gecode | 6.6.3 on 2026-12-14 | FlatZinc, in the official bundle (6.6.2) | None found |
 | Chuffed | 0.14.0, July 2026 | FlatZinc, in the official bundle | No GitHub Releases since 0.10.3 of 2018, only tags **[V]**. Gave wrong results for `div` and `mod` with negative numbers, which [we patch](#chuffed-division) **[T]** |
 | HiGHS | 1.16.1, December 2026 | Library loaded by MiniZinc | Overran a 5 s limit by about 3 s in one run of the official bundle. [Our build](#our-own-builds-phase-2) stopped within 0.7 s **[T]** |
@@ -236,11 +236,10 @@ Remove the patch when a release has a fix.
 
 ### CP-SAT and its FlatZinc front end
 
-CP-SAT 9.15 fails on some small models. Found on 2026-12-25. We patch only [`inverse`](#cp-sat-and-negative-indexes). The table has the others. All but the first are in the program that reads FlatZinc. None is in our build: upstream's binary of 9.15 does the same **[T]**.
+CP-SAT 9.15 fails on some small models. Found on 2026-12-25. We patch only [`inverse`](#cp-sat-and-inverse). The table has the others. They are in the program that reads FlatZinc. None is in our build: upstream's binary of 9.15 does the same **[T]**.
 
 | Model | What happens **[T]** | Cause **[V]** | Upstream on 2026-12-25 **[V]** |
 |---|---|---|---|
-| `inverse`, when an equation links its variables to others | **A false "unsatisfiable"** for some models with a solution. It happened in 53 of 3,000 small random ones with indexes from 1, and in upstream's own [example](https://github.com/google/or-tools/issues/5607) | An error in CP-SAT's presolve: with `cp_model_presolve:false` the answers are right **[T]** | Reported there and [fixed](https://github.com/google/or-tools/issues/5607) in 10.0-rc.1, but in no stable release |
 | A float variable | **Wrong answers.** With `cost = 0.5 * x` and `cost` up to 3, `maximize x` gives `x = 10` instead of 6. With `-a` it finds 1 solution of 7 | A float variable with one linear equation is [taken for the objective](https://github.com/google/or-tools/blob/551ad10d94835c99e5e1e684500d3db398c0e345/ortools/flatzinc/cp_model_fz_solver.cc#L3657), and its bounds are dropped. Two float variables stop the program | Same code on `main`. No report found |
 | `arg_max` or `arg_min` with a fixed position | The right solutions, then an error | The final check of a solution [expects a variable](https://github.com/google/or-tools/blob/551ad10d94835c99e5e1e684500d3db398c0e345/ortools/flatzinc/checker.cc#L304) | [Reported](https://github.com/google/or-tools/issues/5849), open |
 | A set variable without a possible element | An error | An [empty domain](https://github.com/google/or-tools/blob/551ad10d94835c99e5e1e684500d3db398c0e345/ortools/flatzinc/cp_model_fz_solver.cc#L543) stops the program | [Reported](https://github.com/google/or-tools/issues/5856), open |
@@ -248,24 +247,23 @@ CP-SAT 9.15 fails on some small models. Found on 2026-12-25. We patch only [`inv
 | `mod` with a divisor that can be 0 or less | `UNKNOWN` | CP-SAT [accepts only positive divisors](https://github.com/google/or-tools/blob/551ad10d94835c99e5e1e684500d3db398c0e345/ortools/sat/cp_model_checker.cc#L327). `div` is right | Same check on `main`. No report found |
 | `subcircuit` when a town has no possible next town | `UNKNOWN` instead of "unsatisfiable" | [The translation](https://github.com/google/or-tools/blob/551ad10d94835c99e5e1e684500d3db398c0e345/ortools/flatzinc/cp_model_fz_solver.cc#L1840) leaves an empty domain, which CP-SAT calls an invalid model | Same code on `main`. No report found |
 
-- **What users should do:** choose another solver for models with float variables. CP-SAT does not support them, but it does not always say so. If it calls a model with `inverse` unsatisfiable, check that with another solver.
+- **What users should do:** choose another solver for models with float variables. CP-SAT does not support them, but it does not always say so.
 - **Correctness:** besides these cases and `inverse` it gave the answers that we calculated by brute force on 4,593 small random models: all solutions of 2,333, the optimum of 1,605, and 655 with `-p 8` **[T]**.
 - **`-a` can be slow.** MiniZinc leaves some helper variables free, and CP-SAT goes through all their values. For the 27 solutions of `exam_ranking/ties` it prints 55,164, of which MiniZinc drops the copies. That takes 4 s on the desktop and can take more than 10 s on GitHub's runners. Gecode, Chuffed and both Picat front ends need up to 0.2 s **[T]**.
 
 Update this table with each release of OR-Tools.
 
-### CP-SAT and negative indexes
+### CP-SAT and inverse
 
-CP-SAT 9.15 gives wrong answers for `inverse` when an array has negative indexes. Found and patched on 2026-12-25.
+CP-SAT 9.15 has two errors with `inverse`. Found and patched on 2026-12-25. Upstream's binary has both **[T]**.
 
-- **What went wrong:** with indexes from -1 it gave 18 solutions instead of 6, and no error. With other indexes it said "unsatisfiable" for a model with solutions, or gave 729 solutions and then an error **[T]**.
-- **Cause:** [the translation](https://github.com/google/or-tools/blob/551ad10d94835c99e5e1e684500d3db398c0e345/ortools/flatzinc/cp_model_fz_solver.cc#L1874) expects both arrays to start at 0 or later, and otherwise drops or shifts some of their elements **[V]**.
-- **Upstream:** [reported](https://github.com/google/or-tools/issues/5758) and [fixed](https://github.com/google/or-tools/pull/5776) on 2026-12-08, but in no release **[V]**.
-- **What we do:** [`01-inverse-with-negative-indexes.patch`](../components/or-tools/patches/01-inverse-with-negative-indexes.patch). It is not upstream's code, because that uses fields which 9.15 does not have. Ours links each pair of values with a Boolean variable, as the translation of `circuit` does. A first version with shifted copies of the variables ran into the presolve error in the table above.
-- **Correctness:** the `first_index` and `gift_exchange` models. On 4,000 small random models, 2,631 of them with negative indexes, it gave the answers that we calculated by brute force: all solutions, optima, and optima with `-p 8`. So it did on 12,500 FlatZinc models **[T]**.
-- **Not changed:** arrays that start at 0 or later still use CP-SAT's own constraint, and so still have the presolve error. The `new_numbers` model shows it. In a trial the same patch for all arrays gave the right answer to all 53 models above and to upstream's example, and took the same time on 15 optimisation models **[T]**.
+- **Negative indexes:** with indexes from -1 it gave 18 solutions instead of 6, and no error. With other indexes it said "unsatisfiable" for a model with solutions, or gave 729 solutions and then an error **[T]**. [The translation](https://github.com/google/or-tools/blob/551ad10d94835c99e5e1e684500d3db398c0e345/ortools/flatzinc/cp_model_fz_solver.cc#L1874) expects both arrays to start at 0 or later, and otherwise drops or shifts some of their elements. [Reported](https://github.com/google/or-tools/issues/5758) and [fixed](https://github.com/google/or-tools/pull/5776) on 2026-12-08, but in no release **[V]**.
+- **Any indexes:** when an equation links the variables to others, it called some models with a solution "unsatisfiable": 53 of 3,000 small random ones with indexes from 1. The error is in CP-SAT's presolve: with `cp_model_presolve:false` the answers are right **[T]**. [Reported](https://github.com/google/or-tools/issues/5607) and fixed in 10.0-rc.1, but in no stable release **[V]**.
+- **What we do:** [`01-inverse.patch`](../components/or-tools/patches/01-inverse.patch). It does not use CP-SAT's own `inverse` constraint. It links each pair of values with a Boolean variable, as the translation of `circuit` does. It is not upstream's code, because that uses fields which 9.15 does not have. A first version with shifted copies of the variables ran into the presolve error.
+- **Correctness:** the `first_index`, `gift_exchange` and `new_numbers` models. It gave the answers that we calculated by brute force on 4,000 small random models (all solutions, optima, and optima with `-p 8`), on 12,500 FlatZinc models, on 620 with one array on both sides or fixed elements, on the 3,000 above, and on 396 more like them with 4 elements. Upstream's example is right too **[T]**.
+- **Speed:** as before on 27 models with 8 to 120 elements **[T]**.
 
-Remove the patch when a release has the fix.
+Remove the patch when a stable release has both fixes.
 
 ## Picat SAT
 
@@ -466,7 +464,7 @@ The [Python reference](../tests/conformance/reference.py) enumerates the solutio
 
 The [conformance tests](../tests/conformance/test_solvers.py) compare complete solution sets on Gecode, Chuffed, CP-SAT and both Picat front ends. CBC, HiGHS and SCIP must return one valid solution or prove infeasibility. The float models use quarter or half units. Solvers without float support must reject them or return `UNKNOWN` without a solution. The tests also check the diagnostic for a regular expression without built-in Gecode, unequal lengths in MIP `lex_lesseq`, and reified Gecode `cumulatives` **[T]**.
 
-With the [pinned versions](#pins), 42 instances had [known failures](../tests/conformance/known_failures.py) in 99 solver and instance combinations on 2026-12-25, 14 of them on CP-SAT. Of the 99, 51 returned incorrect or incomplete answers, 23 reported false infeasibility, 8 returned `UNKNOWN`, 14 reported an error and 3 aborted during flattening. Several solvers share the same MiniZinc translation: 7 of CP-SAT's 14 come from it **[T]**. CP-SAT also returns `UNKNOWN` for three division models, which have no instance files and are not counted here **[T]**.
+With the [pinned versions](#pins), 41 instances had [known failures](../tests/conformance/known_failures.py) in 98 solver and instance combinations on 2026-12-25, 13 of them on CP-SAT. Of the 98, 51 returned incorrect or incomplete answers, 22 reported false infeasibility, 8 returned `UNKNOWN`, 14 reported an error and 3 aborted during flattening. Several solvers share the same MiniZinc translation: 7 of CP-SAT's 13 come from it **[T]**. CP-SAT also returns `UNKNOWN` for three division models, which have no instance files and are not counted here **[T]**.
 
 | Configuration | Examples reproduced on 2026-12-24, and on 2026-12-25 for CP-SAT **[T]** |
 |---|---|

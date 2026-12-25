@@ -44,7 +44,6 @@ FALSE_UNSAT = {
     "guest_numbers/negative.json": ({"picat"}, "negative seq_precede_chain"),
     "kitchen_power/zero_duration.json": ({"picat"}, "zero duration consumes power"),
     "meeting_room/both_empty.json": ({"chuffed"}, "strict disjunction of empty tasks"),
-    "new_numbers/three_rooms.json": (CP_SAT, "presolve of inverse with shifted copies"),
     "optional_power/zero_duration.json": (ALL, "zero duration consumes power"),
     "optional_trip/two_towns.json": ({"picat"}, "optional circuit loses both tours"),
     "word_order/prefix.json": (MIP, "lex_less rejects a proper prefix"),

@@ -19,6 +19,8 @@ CP_SAT = {"or-tools"}
 # These runs finish normally but return the wrong set. Counts include invalid solutions.
 WRONG_ANSWERS = {
     "column_order/binary.json": ({"scip"}, 1, "columns out of order"),
+    "float_ranking/two_scores.json": ({"gecode"}, 18, "reified float bound accepts ties"),
+    "float_trend/half_units.json": ({"gecode"}, 54, "reified float bound accepts ties"),
     "kitchen_power/sparse.json": (ALL | CP_SAT, 16, "zero duration counted against capacity"),
     "mailing_list/outside.json": ({"gecode"}, 4, "roots drops values above the image"),
     "marked_columns/one_column.json": (ALL | CP_SAT, 1, "orbitope ignores an empty row"),
@@ -50,6 +52,16 @@ FALSE_UNSAT = {
     "meeting_room/both_empty.json": ({"chuffed"}, "strict disjunction of empty tasks"),
     "optional_power/zero_duration.json": (ALL, "zero duration consumes power"),
     "optional_trip/two_towns.json": ({"picat"}, "optional circuit loses both tours"),
+    "search_strategy/relax_and_reconstruct": ({"picat-cp"}, "unsupported solve annotation"),
+    "search_strategy/restart_constant": ({"picat-cp"}, "unsupported solve annotation"),
+    "search_strategy/restart_linear": ({"picat-cp"}, "unsupported solve annotation"),
+    "search_strategy/restart_luby": ({"picat-cp"}, "unsupported solve annotation"),
+    "search_strategy/restart_none": ({"picat-cp"}, "unsupported solve annotation"),
+    "search_strategy/warm_start": ({"picat-cp"}, "unsupported solve annotation"),
+    "search_strategy_opt/relax_and_reconstruct": ({"picat-cp"}, "unsupported solve annotation"),
+    "search_strategy_opt/restart_luby": ({"picat-cp"}, "unsupported solve annotation"),
+    "search_strategy_opt/restart_none": ({"picat-cp"}, "unsupported solve annotation"),
+    "search_strategy_opt/warm_start": ({"picat-cp"}, "unsupported solve annotation"),
     "word_order/prefix.json": (MIP, "lex_less rejects a proper prefix"),
 }
 
@@ -66,6 +78,9 @@ UNKNOWN = {
     "quotient/negative_mod.json": (CP_SAT, "divisor of mod that can be negative"),
     "round_trip/extra_town_unsat.json": (CP_SAT, "subcircuit without a possible next town"),
     "round_trip/outside_unsat.json": (CP_SAT, "subcircuit without a possible next town"),
+    "search_strategy/restart_geometric": ({"picat", "picat-cp"}, "float literal in annotation"),
+    "search_strategy/warm_start_array": ({"picat", "picat-cp"}, "warm_start_array annotation"),
+    "search_strategy_opt/restart_geometric": ({"picat", "picat-cp"}, "float literal in annotation"),
     "shirt_order/shortage_unsat.json": ({"picat"}, "impossible counts"),
     "team_skills/no_skills.json": ({"picat", "picat-cp"}, "empty linear sum for card of empty set"),
 }
@@ -86,6 +101,17 @@ ERRORS = {
     "powers/signed.json": ({"chuffed"}, "int_pow requires positive base and exponent"),
     "price_lookup/gap_unsat.json": ({"chuffed"}, "element with no possible value"),
     "road_trip/directed_cost.json": ({"chuffed"}, "bounded directed path"),
+    "search_strategy/bool_search_random": ({"chuffed"}, "indomain_random unsupported"),
+    "search_strategy/indomain_middle": ({"chuffed"}, "indomain_middle unsupported"),
+    "search_strategy/indomain_random": ({"chuffed"}, "indomain_random unsupported"),
+    "search_strategy/restart_geometric": (CP_SAT, "float literal in annotation"),
+    "search_strategy_opt/restart_geometric": (CP_SAT, "float literal in annotation"),
+}
+
+# MiniZinc rejects the model during flattening before starting the solver.
+FLATTEN_ERRORS: dict[str, tuple[set[str], str]] = {
+    "reified_nvalue/three_items.json": (CP_SAT, "ortools_nvalue has no reified form"),
+    "reified_sets/partition.json": ({"gecode"} | CP_SAT, "fzn_disjoint has no reified form"),
 }
 
 # These print solutions before the error. Counts include invalid solutions.
@@ -103,6 +129,17 @@ def known_failure(solver: str, instance: str) -> tuple[str, int, str | None, int
         return "float variable taken for the objective", 0, None, 1
     if instance in {"powers/positive.json", "powers/signed.json"} and solver == "picat":
         return "pow writes debug text to stdout", 1, "UNKNOWN", 0
+    if (
+        instance
+        in {
+            "search_strategy/restart_luby",
+            "search_strategy/restart_geometric",
+            "search_strategy/restart_linear",
+            "search_strategy/restart_constant",
+        }
+        and solver == "gecode"
+    ):
+        return "restart loops after first solution under -a", 0, None, 1
     if instance == "island_bridges/no_circle.json" and solver in ENUMERATING | CP_SAT:
         if solver == "chuffed":
             return "dag loses disconnected graphs", 0, "ALL_SOLUTIONS", 10
@@ -119,6 +156,7 @@ def known_failure(solver: str, instance: str) -> tuple[str, int, str | None, int
         (FALSE_UNSAT, 0, "UNSATISFIABLE"),
         (UNKNOWN, 0, "UNKNOWN"),
         (ERRORS, 1, "ERROR"),
+        (FLATTEN_ERRORS, 1, None),
     ):
         if instance in cases:
             affected, reason = cases[instance]

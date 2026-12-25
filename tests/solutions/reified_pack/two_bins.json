@@ -1,0 +1,5 @@
+[
+{"all_diff": false, "bin": [1, 1], "bp_capa_ok": false, "bp_load_ok": true, "bp_ok": false, "card_ok": true, "counts": [2, 0], "diff_nz": false, "in_table": false, "load": [3, 0], "reg_ok": false, "slide_ok": false},
+{"all_diff": false, "bin": [2, 2], "bp_capa_ok": false, "bp_load_ok": true, "bp_ok": false, "card_ok": true, "counts": [0, 2], "diff_nz": false, "in_table": false, "load": [0, 3], "reg_ok": false, "slide_ok": false},
+{"all_diff": true, "bin": [1, 2], "bp_capa_ok": true, "bp_load_ok": true, "bp_ok": true, "card_ok": true, "counts": [1, 1], "diff_nz": true, "in_table": true, "load": [1, 2], "reg_ok": true, "slide_ok": true}
+]

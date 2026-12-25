@@ -1,0 +1,11 @@
+[
+{"falling": false, "non_decreasing": true, "non_increasing": false, "rising": true, "units": [0, 1]},
+{"falling": false, "non_decreasing": true, "non_increasing": false, "rising": true, "units": [0, 2]},
+{"falling": false, "non_decreasing": true, "non_increasing": false, "rising": true, "units": [1, 2]},
+{"falling": false, "non_decreasing": true, "non_increasing": true, "rising": false, "units": [0, 0]},
+{"falling": false, "non_decreasing": true, "non_increasing": true, "rising": false, "units": [1, 1]},
+{"falling": false, "non_decreasing": true, "non_increasing": true, "rising": false, "units": [2, 2]},
+{"falling": true, "non_decreasing": false, "non_increasing": true, "rising": false, "units": [1, 0]},
+{"falling": true, "non_decreasing": false, "non_increasing": true, "rising": false, "units": [2, 0]},
+{"falling": true, "non_decreasing": false, "non_increasing": true, "rising": false, "units": [2, 1]}
+]

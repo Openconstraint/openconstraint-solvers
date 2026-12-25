@@ -1,0 +1,18 @@
+[
+{"disjoint_all": false, "distinct_groups": false, "equal_groups": true, "group": [{"set": [1, 2]}, {"set": [1, 2]}], "is_partition": false},
+{"disjoint_all": false, "distinct_groups": false, "equal_groups": true, "group": [{"set": [1]}, {"set": [1]}], "is_partition": false},
+{"disjoint_all": false, "distinct_groups": false, "equal_groups": true, "group": [{"set": [2]}, {"set": [2]}], "is_partition": false},
+{"disjoint_all": false, "distinct_groups": true, "equal_groups": false, "group": [{"set": [1, 2]}, {"set": [1]}], "is_partition": false},
+{"disjoint_all": false, "distinct_groups": true, "equal_groups": false, "group": [{"set": [1, 2]}, {"set": [2]}], "is_partition": false},
+{"disjoint_all": false, "distinct_groups": true, "equal_groups": false, "group": [{"set": [1]}, {"set": [1, 2]}], "is_partition": false},
+{"disjoint_all": false, "distinct_groups": true, "equal_groups": false, "group": [{"set": [2]}, {"set": [1, 2]}], "is_partition": false},
+{"disjoint_all": true, "distinct_groups": false, "equal_groups": true, "group": [{"set": []}, {"set": []}], "is_partition": false},
+{"disjoint_all": true, "distinct_groups": true, "equal_groups": false, "group": [{"set": [1, 2]}, {"set": []}], "is_partition": true},
+{"disjoint_all": true, "distinct_groups": true, "equal_groups": false, "group": [{"set": [1]}, {"set": [2]}], "is_partition": true},
+{"disjoint_all": true, "distinct_groups": true, "equal_groups": false, "group": [{"set": [1]}, {"set": []}], "is_partition": false},
+{"disjoint_all": true, "distinct_groups": true, "equal_groups": false, "group": [{"set": [2]}, {"set": [1]}], "is_partition": true},
+{"disjoint_all": true, "distinct_groups": true, "equal_groups": false, "group": [{"set": [2]}, {"set": []}], "is_partition": false},
+{"disjoint_all": true, "distinct_groups": true, "equal_groups": false, "group": [{"set": []}, {"set": [1, 2]}], "is_partition": true},
+{"disjoint_all": true, "distinct_groups": true, "equal_groups": false, "group": [{"set": []}, {"set": [1]}], "is_partition": false},
+{"disjoint_all": true, "distinct_groups": true, "equal_groups": false, "group": [{"set": []}, {"set": [2]}], "is_partition": false}
+]

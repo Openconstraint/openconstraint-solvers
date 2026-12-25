@@ -1647,6 +1647,131 @@ def quotient(
         yield {"x": x, "y": y, "quotient": q, "remainder": r}
 
 
+def float_trend(high: int) -> Iterator[dict]:
+    values: range = range(high + 1)
+    for a, b in product(values, repeat=2):
+        yield {
+            "units": [a, b],
+            "non_decreasing": a <= b,
+            "rising": a < b,
+            "non_increasing": a >= b,
+            "falling": a > b,
+        }
+
+
+def float_ranking(high: int) -> Iterator[dict]:
+    values: range = range(high + 1)
+    for a, b in product(values, repeat=2):
+        score: list[int] = [a, b]
+        highest: int = score.index(max(score)) + 1
+        lowest: int = score.index(min(score)) + 1
+        order: list[int] = [i for _, i in sorted((v, i) for i, v in enumerate(score, start=1))]
+        yield {"units": score, "highest": highest, "lowest": lowest, "order": order}
+
+
+def float_lookup(high: int) -> Iterator[dict]:
+    pairs: list[tuple[int, int]] = list(product(range(high + 1), repeat=2))
+    for a in pairs:
+        for b in pairs:
+            for idx in (1, 2):
+                picked_units: int = a[idx - 1]
+                yield {
+                    "a": list(a),
+                    "b": list(b),
+                    "idx": idx,
+                    "picked": picked_units / 2.0,
+                    "less": a < b,
+                    "lesseq": a <= b,
+                    "present": picked_units in b,
+                }
+
+
+def reified_sets(items: int, check_partition: bool) -> Iterator[dict]:
+    universe: set[int] = set(range(1, items + 1))
+    choices: list[set[int]] = subsets(universe)
+    for first, second in product(choices, repeat=2):
+        disjoint_all: bool = check_partition and not (first & second)
+        is_partition: bool = disjoint_all and (first | second) == universe
+        yield {
+            "group": [first, second],
+            "disjoint_all": disjoint_all,
+            "distinct_groups": first != second,
+            "equal_groups": first == second,
+            "is_partition": is_partition,
+        }
+
+
+def reified_nvalue(size: int, high: int) -> Iterator[dict]:
+    values: range = range(1, high + 1)
+    for x in product(values, repeat=size):
+        distinct: int = len(set(x))
+        for count in values:
+            yield {"x": list(x), "distinct_count": count, "matches": distinct == count}
+
+
+def reified_pack(capacity: int, weight: list[int]) -> Iterator[dict]:
+    for a, b in product((1, 2), repeat=2):
+        if a > b:
+            continue
+        bins: list[int] = [a, b]
+        load: list[int] = [
+            sum(w for w, target in zip(weight, bins, strict=True) if target == n) for n in (1, 2)
+        ]
+        counts: list[int] = [bins.count(1), bins.count(2)]
+        fits: bool = max(load) <= capacity
+        yield {
+            "bin": bins,
+            "load": load,
+            "counts": counts,
+            "all_diff": a != b,
+            "diff_nz": a != b,
+            "in_table": (a, b) in {(1, 2), (2, 1)},
+            "card_ok": True,
+            "slide_ok": a + b == 3,
+            "reg_ok": (a, b) in {(1, 2), (2, 1)},
+            "bp_ok": fits,
+            "bp_capa_ok": fits,
+            "bp_load_ok": True,
+        }
+
+
+def optional_globals(high: int) -> Iterator[dict]:
+    tuples: list[tuple[int | None, int | None]] = [(1, None), (None, 2), (1, 2), (1, 1)]
+    domain: tuple[int | None, ...] = (None, *range(1, high + 1))
+
+    def weak_eq(a: int | None, b: int | None) -> bool:
+        return a is None or b is None or a == b
+
+    for x in product(domain, repeat=2):
+        if not any(weak_eq(x[0], r[0]) and weak_eq(x[1], r[1]) for r in tuples):
+            continue
+        present: list[int] = [v for v in x if v is not None]
+        if 2 in present and (1 not in present or present.index(2) < present.index(1)):
+            continue
+        counts: list[int] = [present.count(i) for i in range(1, high + 1)]
+        for idx in (1, 2):
+            yield {
+                "x": list(x),
+                "counts": counts,
+                "ones": present.count(1),
+                "idx": idx,
+                "picked": x[idx - 1],
+                "diff_ok": len(set(present)) == len(present),
+                "eq_ok": len(set(present)) <= 1,
+                "inc_ok": present == sorted(present),
+            }
+
+
+def search_strategy() -> Iterator[dict]:
+    for x in product(range(-1, 3), repeat=3):
+        if sum(x) == 1 and x[0] != x[1]:
+            yield {
+                "x": list(x),
+                "b": [x[0] > 0, x[1] > 0],
+                "s": [{1} if x[0] > 0 else {2}, {1} if x[1] > 0 else {2}],
+            }
+
+
 def logic_gates(required: int) -> Iterator[dict]:
     for bit in product((False, True), repeat=3):
         a, b, c = bit

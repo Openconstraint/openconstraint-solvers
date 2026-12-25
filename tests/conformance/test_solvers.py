@@ -24,6 +24,65 @@ one_or_two_threads = pytest.mark.parametrize("args", [(), ("-p", "2")], ids=["p1
 fixed_or_free_search = pytest.mark.parametrize("args", [(), ("-f",)], ids=["fixed", "free"])
 
 
+FLOAT_MODELS: set[str] = {
+    "bulk_order/model.mzn",
+    "float_lookup/model.mzn",
+    "float_ranking/model.mzn",
+    "float_trend/model.mzn",
+    "price_cap/model.mzn",
+    "tariff/model.mzn",
+}
+
+SEARCH_STRATEGIES: tuple[str, ...] = (
+    "input_order",
+    "first_fail",
+    "anti_first_fail",
+    "smallest",
+    "largest",
+    "occurrence",
+    "most_constrained",
+    "max_regret",
+    "dom_w_deg",
+    "impact",
+    "indomain",
+    "indomain_min",
+    "indomain_max",
+    "indomain_middle",
+    "indomain_median",
+    "indomain_random",
+    "indomain_split",
+    "indomain_split_random",
+    "indomain_reverse_split",
+    "indomain_interval",
+    "outdomain_min",
+    "outdomain_max",
+    "outdomain_median",
+    "outdomain_random",
+    "bool_search",
+    "bool_search_random",
+    "set_search",
+    "set_search_outdomain",
+    "seq_search",
+    "restart_luby",
+    "restart_geometric",
+    "restart_linear",
+    "restart_constant",
+    "restart_none",
+    "warm_start",
+    "warm_start_array",
+    "relax_and_reconstruct",
+)
+
+OPT_SEARCH_STRATEGIES: tuple[str, ...] = (
+    "int_search",
+    "restart_luby",
+    "restart_geometric",
+    "restart_none",
+    "warm_start",
+    "relax_and_reconstruct",
+)
+
+
 def declares(component, capability: str) -> bool:
     return capability in component.solver.capabilities
 
@@ -64,11 +123,7 @@ def test_solution_set(component, solve, instance, request):
     # because it finds each solution about 2,000 times, and more than 10 s on GitHub's runners.
     result = solve(model, "--time-limit", "60000", *args, data=instance)
     problems = checkers.solution_set_problems(result, reference.stored(instance), complete)
-    if model in {
-        "tariff/model.mzn",
-        "bulk_order/model.mzn",
-        "price_cap/model.mzn",
-    } and not declares(component, "float_vars"):
+    if model in FLOAT_MODELS and not declares(component, "float_vars"):
         mark_known_failure(request, component.name, instance, result, problems)
         assert result.solutions == []
         assert result.status in ("ERROR", "UNKNOWN")
@@ -216,6 +271,70 @@ def test_split_annotation(solve):
     x, y = result.solutions[0]["x"], result.solutions[0]["y"]
     assert {x, y} < {-3, -2, -1} and x != y
     assert (result.status, result.exit_code) == (None, 0)
+
+
+@pytest.mark.parametrize("strategy", SEARCH_STRATEGIES)
+def test_search_strategy(component, solve, strategy: str, request):
+    """MiniZinc search, restart, warm-start and LNS annotations must keep the solution set."""
+    complete: bool = declares(component, "all_solutions")
+    args: tuple[str, ...] = ("-a",) if complete else ()
+    expected: list[str] = sorted(map(reference.canonical, reference.search_strategy()))
+    result: Result = solve(
+        "search_strategy/model.mzn",
+        "--time-limit",
+        "3000",
+        *args,
+        "-D",
+        f'strategy = "{strategy}";',
+    )
+    problems: list[str] = checkers.solution_set_problems(result, expected, complete)
+    mark_known_failure(request, component.name, f"search_strategy/{strategy}", result, problems)
+    assert result.errors == []
+    assert result.exit_code == 0
+    assert problems == []
+
+
+@pytest.mark.parametrize("strategy", OPT_SEARCH_STRATEGIES)
+def test_search_strategy_optimisation(component, solve, strategy: str, request):
+    """Search, restart, warm-start and LNS annotations must preserve the proven optimum."""
+    result: Result = solve(
+        "search_strategy_opt/model.mzn",
+        "--time-limit",
+        "3000",
+        "--output-objective",
+        "-D",
+        f'strategy = "{strategy}";',
+    )
+    problems: list[str] = []
+    if result.status != "OPTIMAL_SOLUTION":
+        problems.append(f"status {result.status} instead of OPTIMAL_SOLUTION")
+    if not result.solutions:
+        problems.append("no solution")
+    else:
+        best: dict = result.solutions[-1]
+        if best.get("x") != [0, -1, 2] or best.get("_objective") != 4:
+            problems.append(f"wrong optimum: {best}")
+    mark_known_failure(request, component.name, f"search_strategy_opt/{strategy}", result, problems)
+    assert result.errors == []
+    assert result.exit_code == 0
+    assert problems == []
+
+
+def test_float_search(component, solve):
+    """MiniZinc's float_search annotation works on float solvers and fails cleanly elsewhere."""
+    result: Result = solve("float_search/model.mzn", "--time-limit", "3000")
+    if not declares(component, "float_vars"):
+        assert result.solutions == []
+        assert result.status in ("ERROR", "UNKNOWN")
+        return
+    assert (result.exit_code, result.errors, result.status) == (0, [], None)
+    assert len(result.solutions) == 1
+    solution: dict = result.solutions[0]
+    x: float = solution["x"]
+    y: float = solution["y"]
+    assert -checkers.TOLERANCE <= x <= 2.0 + checkers.TOLERANCE
+    assert -checkers.TOLERANCE <= y <= 2.0 + checkers.TOLERANCE
+    assert x + y >= 1.5 - checkers.TOLERANCE
 
 
 @fixed_or_free_search

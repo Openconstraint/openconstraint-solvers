@@ -14,6 +14,9 @@ COUNTS = {
     "concert_program/two_acts_in_five_slots.json": 18,
     "delivery_flow/three_units.json": 7,
     "domino_packing/two_on_4x2.json": 11,
+    "float_lookup/halves.json": 32,
+    "float_ranking/two_scores.json": 9,
+    "float_trend/half_units.json": 9,
     "free_days/three_people.json": 1,
     "free_days/two_people.json": 2,
     "fruit_basket/two_kinds.json": 5,
@@ -27,6 +30,7 @@ COUNTS = {
     "memberships/two.json": 16,
     "nonogram/diamond.json": 1,
     "nurse_rostering/five_days.json": 20,
+    "optional_globals/small.json": 10,
     "optional_switch/permission.json": 5,
     "optional_trip/two_towns.json": 2,
     "parcel_loads/four_in_three_bins.json": 14,
@@ -39,6 +43,10 @@ COUNTS = {
     "quotient/mixed_div.json": 28,
     "quotient/negative_mod.json": 6,
     "race_order/four_runners.json": 9,
+    "reified_nvalue/three_items.json": 16,
+    "reified_pack/two_bins.json": 3,
+    "reified_sets/basic.json": 16,
+    "reified_sets/partition.json": 16,
     "repair_schedule/short_or_long.json": 16,
     "round_trip/circuit.json": 6,  # fix one town, permute the other three
     "score_ranking/around_zero.json": 19,
@@ -93,3 +101,9 @@ def test_float_noise_on_quarter_units():
 def test_negative_zero_is_zero():
     """HiGHS and Gecode can print -0.0."""
     assert reference.canonical({"loose": -0.0}) == reference.canonical({"loose": 0.0})
+
+
+def test_search_strategy_reference():
+    solutions: list[str] = sorted(map(reference.canonical, reference.search_strategy()))
+    assert len(solutions) == 10
+    assert len(set(solutions)) == 10

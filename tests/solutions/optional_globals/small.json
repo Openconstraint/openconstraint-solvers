@@ -1,0 +1,12 @@
+[
+{"counts": [0, 0], "diff_ok": true, "eq_ok": true, "idx": 1, "inc_ok": true, "ones": 0, "picked": null, "x": [null, null]},
+{"counts": [0, 0], "diff_ok": true, "eq_ok": true, "idx": 2, "inc_ok": true, "ones": 0, "picked": null, "x": [null, null]},
+{"counts": [1, 0], "diff_ok": true, "eq_ok": true, "idx": 1, "inc_ok": true, "ones": 1, "picked": 1, "x": [1, null]},
+{"counts": [1, 0], "diff_ok": true, "eq_ok": true, "idx": 1, "inc_ok": true, "ones": 1, "picked": null, "x": [null, 1]},
+{"counts": [1, 0], "diff_ok": true, "eq_ok": true, "idx": 2, "inc_ok": true, "ones": 1, "picked": 1, "x": [null, 1]},
+{"counts": [1, 0], "diff_ok": true, "eq_ok": true, "idx": 2, "inc_ok": true, "ones": 1, "picked": null, "x": [1, null]},
+{"counts": [1, 1], "diff_ok": true, "eq_ok": false, "idx": 1, "inc_ok": true, "ones": 1, "picked": 1, "x": [1, 2]},
+{"counts": [1, 1], "diff_ok": true, "eq_ok": false, "idx": 2, "inc_ok": true, "ones": 1, "picked": 2, "x": [1, 2]},
+{"counts": [2, 0], "diff_ok": false, "eq_ok": true, "idx": 1, "inc_ok": true, "ones": 2, "picked": 1, "x": [1, 1]},
+{"counts": [2, 0], "diff_ok": false, "eq_ok": true, "idx": 2, "inc_ok": true, "ones": 2, "picked": 1, "x": [1, 1]}
+]

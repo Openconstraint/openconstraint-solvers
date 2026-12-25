@@ -4,6 +4,7 @@ import tarfile
 from pathlib import Path
 
 import pytest
+import reference
 
 from ocs.assemble import NAME, archive_path
 from ocs.build import load_project
@@ -32,6 +33,17 @@ def pytest_generate_tests(metafunc):
         if wanted not in names:
             raise pytest.UsageError(f"--solver {wanted}: choose from {', '.join(names)}")
         names = [wanted]
+    if "instance" in metafunc.fixturenames:
+        # A model using a solver's own include file runs only with that solver.
+        cases: list = []
+        for instance in reference.INSTANCES:
+            prefix: str = instance.partition("_")[0]
+            for name in names:
+                if prefix in {"gecode", "chuffed"} and prefix != name:
+                    continue
+                cases.append(pytest.param(components[name], instance, id=f"{name}-{instance}"))
+        metafunc.parametrize(("component", "instance"), cases)
+        return
     metafunc.parametrize("component", [components[name] for name in names], ids=names)
 
 

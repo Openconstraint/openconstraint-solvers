@@ -1,0 +1,10 @@
+[
+{"chosen": {"set": [1, 2, 3]}, "free": true, "positive": false, "scaled": 0, "total": 1},
+{"chosen": {"set": [1, 2]}, "free": true, "positive": false, "scaled": 0, "total": -2},
+{"chosen": {"set": [1, 3]}, "free": false, "positive": false, "scaled": -6, "total": 1},
+{"chosen": {"set": [1]}, "free": false, "positive": false, "scaled": -2, "total": -2},
+{"chosen": {"set": [2, 3]}, "free": true, "positive": false, "scaled": 0, "total": 3},
+{"chosen": {"set": [2]}, "free": true, "positive": false, "scaled": 0, "total": 0},
+{"chosen": {"set": [3]}, "free": false, "positive": true, "scaled": 3, "total": 3},
+{"chosen": {"set": []}, "free": false, "positive": true, "scaled": 1, "total": 0}
+]

@@ -1,0 +1,18 @@
+[
+{"added": -1, "change": -1, "combined": 0, "compatible": false, "greatest": 0, "least": -1, "multiplied": 0, "reading": [0, -1], "total": -1},
+{"added": -1, "change": 1, "combined": 0, "compatible": false, "greatest": 0, "least": -1, "multiplied": 0, "reading": [-1, 0], "total": -1},
+{"added": -2, "change": 0, "combined": 1, "compatible": true, "greatest": -1, "least": -1, "multiplied": 1, "reading": [-1, -1], "total": -2},
+{"added": 0, "change": -2, "combined": -1, "compatible": false, "greatest": 1, "least": -1, "multiplied": -1, "reading": [1, -1], "total": 0},
+{"added": 0, "change": 0, "combined": 0, "compatible": true, "greatest": 0, "least": 0, "multiplied": 0, "reading": [0, 0], "total": 0},
+{"added": 0, "change": 2, "combined": -1, "compatible": false, "greatest": 1, "least": -1, "multiplied": -1, "reading": [-1, 1], "total": 0},
+{"added": 1, "change": -1, "combined": 0, "compatible": false, "greatest": 1, "least": 0, "multiplied": 0, "reading": [1, 0], "total": 1},
+{"added": 1, "change": 1, "combined": 0, "compatible": false, "greatest": 1, "least": 0, "multiplied": 0, "reading": [0, 1], "total": 1},
+{"added": 2, "change": 0, "combined": 1, "compatible": true, "greatest": 1, "least": 1, "multiplied": 1, "reading": [1, 1], "total": 2},
+{"added": null, "change": null, "combined": -1, "compatible": true, "greatest": -1, "least": -1, "multiplied": null, "reading": [-1, null], "total": -1},
+{"added": null, "change": null, "combined": -1, "compatible": true, "greatest": -1, "least": -1, "multiplied": null, "reading": [null, -1], "total": -1},
+{"added": null, "change": null, "combined": 0, "compatible": true, "greatest": 0, "least": 0, "multiplied": null, "reading": [0, null], "total": 0},
+{"added": null, "change": null, "combined": 0, "compatible": true, "greatest": 0, "least": 0, "multiplied": null, "reading": [null, 0], "total": 0},
+{"added": null, "change": null, "combined": 1, "compatible": true, "greatest": 1, "least": 1, "multiplied": null, "reading": [1, null], "total": 1},
+{"added": null, "change": null, "combined": 1, "compatible": true, "greatest": 1, "least": 1, "multiplied": null, "reading": [null, 1], "total": 1},
+{"added": null, "change": null, "combined": 1, "compatible": true, "greatest": null, "least": null, "multiplied": null, "reading": [null, null], "total": 0}
+]

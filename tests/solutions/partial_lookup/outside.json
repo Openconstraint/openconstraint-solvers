@@ -1,0 +1,14 @@
+[
+{"affordable": false, "discounted": false, "divisor": 0, "exact": false, "item": 0},
+{"affordable": false, "discounted": false, "divisor": 0, "exact": false, "item": 2},
+{"affordable": false, "discounted": false, "divisor": 0, "exact": false, "item": 3},
+{"affordable": false, "discounted": false, "divisor": 1, "exact": false, "item": 0},
+{"affordable": false, "discounted": false, "divisor": 1, "exact": false, "item": 3},
+{"affordable": false, "discounted": false, "divisor": 1, "exact": true, "item": 2},
+{"affordable": false, "discounted": false, "divisor": 2, "exact": false, "item": 0},
+{"affordable": false, "discounted": false, "divisor": 2, "exact": false, "item": 3},
+{"affordable": false, "discounted": false, "divisor": 2, "exact": true, "item": 2},
+{"affordable": true, "discounted": false, "divisor": 0, "exact": false, "item": 1},
+{"affordable": true, "discounted": true, "divisor": 1, "exact": true, "item": 1},
+{"affordable": true, "discounted": true, "divisor": 2, "exact": false, "item": 1}
+]

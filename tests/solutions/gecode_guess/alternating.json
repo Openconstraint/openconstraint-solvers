@@ -1,0 +1,4 @@
+[
+{"bit": [false, true, false], "correct": 1, "guess": [0, 1, 0]},
+{"bit": [true, false, true], "correct": 2, "guess": [1, 0, 1]}
+]

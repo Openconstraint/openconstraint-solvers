@@ -26,7 +26,10 @@ fixed_or_free_search = pytest.mark.parametrize("args", [(), ("-f",)], ids=["fixe
 
 FLOAT_MODELS: set[str] = {
     "bulk_order/model.mzn",
+    "float_distance/model.mzn",
+    "float_hint/model.mzn",
     "float_lookup/model.mzn",
+    "float_observations/model.mzn",
     "float_ranking/model.mzn",
     "float_trend/model.mzn",
     "price_cap/model.mzn",
@@ -63,6 +66,13 @@ SEARCH_STRATEGIES: tuple[str, ...] = (
     "set_search",
     "set_search_outdomain",
     "seq_search",
+    "nested_search",
+    "empty_search",
+    "matrix_search",
+    "partial_int",
+    "partial_bool",
+    "partial_set",
+    "conflicting_hint",
     "restart_luby",
     "restart_geometric",
     "restart_linear",
@@ -75,6 +85,11 @@ SEARCH_STRATEGIES: tuple[str, ...] = (
 
 OPT_SEARCH_STRATEGIES: tuple[str, ...] = (
     "int_search",
+    "restart_constant",
+    "restart_linear",
+    "partial_hint",
+    "infeasible_hint",
+    "split_search",
     "restart_luby",
     "restart_geometric",
     "restart_none",
@@ -114,7 +129,6 @@ def test_optimisation(solve):
     assert (result.status, result.exit_code) == ("OPTIMAL_SOLUTION", 0)
 
 
-@pytest.mark.parametrize("instance", reference.INSTANCES)
 def test_solution_set(component, solve, instance, request):
     complete = declares(component, "all_solutions")
     args = ("-a",) if complete else ()

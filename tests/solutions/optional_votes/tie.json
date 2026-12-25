@@ -1,0 +1,4 @@
+[
+{"allowed": false, "even": false, "odd": true, "supported": true, "unanimous": false, "vote": [false, true], "votes": 1},
+{"allowed": true, "even": false, "odd": true, "supported": true, "unanimous": false, "vote": [true, false], "votes": 1}
+]

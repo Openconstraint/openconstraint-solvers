@@ -1,0 +1,4 @@
+[
+{"leg": [1, 2, 3], "successor": [2, 3, 1], "total": 6},
+{"leg": [4, 5, 6], "successor": [3, 1, 2], "total": 15}
+]

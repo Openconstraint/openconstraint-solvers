@@ -1,0 +1,13 @@
+[
+{"all_on": false, "any_on": false, "bit": [false, false, false], "clause_ok": true, "enabled": false},
+{"all_on": false, "any_on": false, "bit": [false, false, false], "clause_ok": true, "enabled": true},
+{"all_on": false, "any_on": true, "bit": [false, false, true], "clause_ok": true, "enabled": false},
+{"all_on": false, "any_on": true, "bit": [false, true, false], "clause_ok": false, "enabled": false},
+{"all_on": false, "any_on": true, "bit": [false, true, true], "clause_ok": true, "enabled": false},
+{"all_on": false, "any_on": true, "bit": [true, false, false], "clause_ok": true, "enabled": false},
+{"all_on": false, "any_on": true, "bit": [true, false, false], "clause_ok": true, "enabled": true},
+{"all_on": false, "any_on": true, "bit": [true, false, true], "clause_ok": true, "enabled": false},
+{"all_on": false, "any_on": true, "bit": [true, false, true], "clause_ok": true, "enabled": true},
+{"all_on": false, "any_on": true, "bit": [true, true, false], "clause_ok": true, "enabled": false},
+{"all_on": true, "any_on": true, "bit": [true, true, true], "clause_ok": true, "enabled": false}
+]

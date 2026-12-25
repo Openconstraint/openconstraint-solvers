@@ -1,0 +1,11 @@
+[
+{"combined": {"set": [1]}, "contained": false, "eligible": false, "exclusive": {"set": [1]}, "group": [{"set": [1]}, {"set": []}], "remaining": {"set": [1]}, "shared": {"set": []}, "size": 1},
+{"combined": {"set": [1]}, "contained": true, "eligible": true, "exclusive": {"set": [1]}, "group": [null, {"set": [1]}], "remaining": null, "shared": {"set": [1]}, "size": null},
+{"combined": {"set": [1]}, "contained": true, "eligible": true, "exclusive": {"set": [1]}, "group": [{"set": [1]}, null], "remaining": {"set": [1]}, "shared": {"set": [1]}, "size": 1},
+{"combined": {"set": [1]}, "contained": true, "eligible": true, "exclusive": {"set": [1]}, "group": [{"set": []}, {"set": [1]}], "remaining": {"set": []}, "shared": {"set": []}, "size": 0},
+{"combined": {"set": [1]}, "contained": true, "eligible": true, "exclusive": {"set": []}, "group": [{"set": [1]}, {"set": [1]}], "remaining": {"set": []}, "shared": {"set": [1]}, "size": 1},
+{"combined": {"set": []}, "contained": true, "eligible": false, "exclusive": {"set": []}, "group": [null, {"set": []}], "remaining": null, "shared": {"set": []}, "size": null},
+{"combined": {"set": []}, "contained": true, "eligible": false, "exclusive": {"set": []}, "group": [{"set": []}, {"set": []}], "remaining": {"set": []}, "shared": {"set": []}, "size": 0},
+{"combined": {"set": []}, "contained": true, "eligible": true, "exclusive": {"set": []}, "group": [null, null], "remaining": null, "shared": null, "size": null},
+{"combined": {"set": []}, "contained": true, "eligible": true, "exclusive": {"set": []}, "group": [{"set": []}, null], "remaining": {"set": []}, "shared": {"set": []}, "size": 0}
+]

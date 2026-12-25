@@ -1,0 +1,20 @@
+[
+{"amount": -1, "divisor": 1, "leftover": 0, "share": -1, "strict_share": -1},
+{"amount": -1, "divisor": 2, "leftover": -1, "share": 0, "strict_share": 0},
+{"amount": -1, "divisor": null, "leftover": null, "share": -1, "strict_share": null},
+{"amount": -2, "divisor": 1, "leftover": 0, "share": -2, "strict_share": -2},
+{"amount": -2, "divisor": 2, "leftover": 0, "share": -1, "strict_share": -1},
+{"amount": -2, "divisor": null, "leftover": null, "share": -2, "strict_share": null},
+{"amount": 0, "divisor": 1, "leftover": 0, "share": 0, "strict_share": 0},
+{"amount": 0, "divisor": 2, "leftover": 0, "share": 0, "strict_share": 0},
+{"amount": 0, "divisor": null, "leftover": null, "share": 0, "strict_share": null},
+{"amount": 1, "divisor": 1, "leftover": 0, "share": 1, "strict_share": 1},
+{"amount": 1, "divisor": 2, "leftover": 1, "share": 0, "strict_share": 0},
+{"amount": 1, "divisor": null, "leftover": null, "share": 1, "strict_share": null},
+{"amount": 2, "divisor": 1, "leftover": 0, "share": 2, "strict_share": 2},
+{"amount": 2, "divisor": 2, "leftover": 0, "share": 1, "strict_share": 1},
+{"amount": 2, "divisor": null, "leftover": null, "share": 2, "strict_share": null},
+{"amount": null, "divisor": 1, "leftover": null, "share": null, "strict_share": null},
+{"amount": null, "divisor": 2, "leftover": null, "share": null, "strict_share": null},
+{"amount": null, "divisor": null, "leftover": null, "share": null, "strict_share": null}
+]

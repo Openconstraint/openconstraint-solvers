@@ -44,6 +44,19 @@ ann: primary =
       bool_search(b, input_order, indomain_max),
       set_search(s, input_order, indomain_min),
     ])
+  elseif strategy = "nested_search" then
+    seq_search([
+      seq_search([set_search(s, input_order, indomain_max, complete),
+                  bool_search(b, first_fail, indomain_min, complete)]),
+      int_search(x[2..3], first_fail, indomain_split, complete)
+    ])
+  elseif strategy = "empty_search" then seq_search([])
+  elseif strategy = "matrix_search" then
+    int_search(array2d(0..0, -1..1, x), input_order, indomain_max)
+  elseif strategy = "partial_int" then warm_start(x, [<>, 1, <>])
+  elseif strategy = "partial_bool" then warm_start(b, [false, <>])
+  elseif strategy = "partial_set" then warm_start(s, [<>, {1}])
+  elseif strategy = "conflicting_hint" then warm_start(x, [1, 1, 1])
   elseif strategy = "warm_start" then warm_start(x, [0, 1, 0])
   elseif strategy = "warm_start_array" then
     warm_start_array([warm_start(x, [0, 1, 0]), warm_start(b, [false, true])])

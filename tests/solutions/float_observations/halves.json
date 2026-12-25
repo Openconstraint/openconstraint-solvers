@@ -1,0 +1,11 @@
+[
+{"first_half": 1, "highest": 1, "lowest": 1, "units": [1, 1]},
+{"first_half": 1, "highest": 1, "lowest": 1, "units": [1, null]},
+{"first_half": 1, "highest": 2, "lowest": 1, "units": [1, 2]},
+{"first_half": 2, "highest": 1, "lowest": 2, "units": [2, 1]},
+{"first_half": 2, "highest": 2, "lowest": 2, "units": [null, 1]},
+{"first_half": null, "highest": 1, "lowest": 1, "units": [2, 2]},
+{"first_half": null, "highest": 1, "lowest": 1, "units": [2, null]},
+{"first_half": null, "highest": 2, "lowest": 2, "units": [null, 2]},
+{"first_half": null, "highest": null, "lowest": null, "units": [null, null]}
+]

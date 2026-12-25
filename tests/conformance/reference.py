@@ -13,6 +13,7 @@ import json
 from collections.abc import Callable, Iterable, Iterator, Sequence
 from inspect import signature
 from itertools import combinations, pairwise, permutations, product
+from math import gcd, prod
 from pathlib import Path
 
 from ocs.runner import decode
@@ -1786,6 +1787,342 @@ def logic_gates(required: int) -> Iterator[dict]:
                 "carry": count >= 2,
                 "selected": (a and b) or (not a and c),
             }
+
+
+def box_clearance(fixed_size: list[int], moving_size: list[int]) -> Iterator[dict]:
+    fixed: set[tuple[int, ...]] = set(product(*(range(n) for n in fixed_size)))
+    for origin in product((-1, 0, 1), repeat=len(fixed_size)):
+        axes: list[range] = [range(i, i + n) for i, n in zip(origin, moving_size, strict=True)]
+        yield {"origin": origin, "separate": fixed.isdisjoint(product(*axes))}
+
+
+def optional_totals(low: int) -> Iterator[dict]:
+    for a, b in product((None, *range(low, 2)), repeat=2):
+        present: list[int] = [v for v in (a, b) if v is not None]
+        both: bool = len(present) == 2
+        yield {
+            "reading": [a, b],
+            "total": sum(present),
+            "combined": prod(present),
+            "least": min(present, default=None),
+            "greatest": max(present, default=None),
+            "added": sum(present) if both else None,
+            "change": present[1] - present[0] if both else None,
+            "multiplied": prod(present) if both else None,
+            "compatible": len(set(present)) <= 1,
+        }
+
+
+def optional_votes(voters: int, parity: bool) -> Iterator[dict]:
+    for vote in product((None, False, True), repeat=voters):
+        votes: int = vote.count(True)
+        yield {
+            "vote": vote,
+            "unanimous": False not in vote,
+            "supported": votes > 0,
+            "odd": parity and (None in vote or votes % 2 == 1),
+            "even": parity and (None in vote or votes % 2 == 0),
+            "allowed": vote[:2] != (False, True),
+            "votes": votes,
+        }
+
+
+def partial_lookup(price: list[int]) -> Iterator[dict]:
+    for item, divisor in product(range(len(price) + 2), range(3)):
+        valid: bool = 1 <= item <= len(price)
+        yield {
+            "item": item,
+            "divisor": divisor,
+            "affordable": valid and price[item - 1] <= 2,
+            "exact": valid and divisor > 0 and price[item - 1] % divisor == 0,
+            "discounted": valid and divisor > 0 and price[item - 1] < 2 * divisor,
+        }
+
+
+def badge_grid(width: int) -> Iterator[dict]:
+    for top, bottom in product(product((False, True), repeat=width), repeat=2):
+        columns: list[tuple[bool, bool]] = list(zip(top, bottom, strict=True))
+        yield {
+            "mark": [top, bottom],
+            "earlier": top < bottom,
+            "in_order": top <= bottom,
+            "columns": columns == sorted(columns),
+        }
+
+
+def badge_numbers(people: int) -> Iterator[dict]:
+    for badge in product(range(3), repeat=people):
+        if 1 <= badge.count(0) <= 2:
+            issued: set[int] = set(badge) - {0}
+            yield {
+                "badge": badge,
+                "valid": len(issued) == people - badge.count(0),
+                "at_most_one_kind": len(issued) <= 1,
+            }
+
+
+def sparse_search(choices: set[int], target: int) -> Iterator[dict]:
+    for x in permutations(choices, 3):
+        if sum(x) == target:
+            yield {"x": x}
+
+
+def float_observations(samples: int) -> Iterator[dict]:
+    for units in product((None, 1, 2), repeat=samples):
+        present: list[int] = [v for v in units if v is not None]
+        yield {
+            "units": units,
+            "lowest": units.index(min(present)) + 1 if present else None,
+            "highest": units.index(max(present)) + 1 if present else None,
+            "first_half": units.index(1) + 1 if 1 in units else None,
+        }
+
+
+def float_hint(hint: float) -> Iterator[dict]:
+    for units in range(3):
+        yield {"units": units, "x": units / 2, "y": (2 - units) / 2}
+
+
+def gecode_factors(bound: int, multiple: bool) -> Iterator[dict]:
+    for a, b in product(range(-bound, bound + 1), repeat=2):
+        divides: bool = b == 0 if a == 0 else b % a == 0
+        if multiple and not divides:
+            continue
+        common: int = gcd(a, b)
+        yield {
+            "a": a,
+            "b": b,
+            "common": common,
+            "area": a * b,
+            "residue": (a * b) % 3,
+            "remainder": (a * b) % (common + 1),
+        }
+
+
+def gecode_roots(degree: int) -> Iterator[dict]:
+    for number in range(-9, 10):
+        for root in range(-4 if degree % 2 else 0, 5):
+            if root**degree <= number < (root + 1) ** degree:
+                yield {"number": number, "root": root}
+
+
+def gecode_ranking(high: int) -> Iterator[dict]:
+    for score in product(range(high + 1), repeat=2):
+        for rank in permutations((0, 1)):
+            if score[rank[0]] > score[rank[1]]:
+                continue
+            for best, worst in product((1, 2), repeat=2):
+                if score[best - 1] == max(score) and score[worst - 1] == min(score):
+                    yield {
+                        "score": score,
+                        "ordered": sorted(score),
+                        "rank": rank,
+                        "best": best,
+                        "worst": worst,
+                        "winner": [best == 1, best == 2],
+                    }
+
+
+def gecode_guess(secret: list[int], alternate: bool) -> Iterator[dict]:
+    for guess in product((0, 1), repeat=3):
+        if len(set(guess)) == 1 or (alternate and any(a == b for a, b in pairwise(guess))):
+            continue
+        correct: int = sum(a == b for a, b in zip(guess, secret, strict=True))
+        if correct in (1, 2):
+            yield {"guess": guess, "bit": list(map(bool, guess)), "correct": correct}
+
+
+def gecode_sites(distances: list[list[int]], restricted: bool) -> Iterator[dict]:
+    for a, b, c in product(range(3), repeat=3):
+        if restricted and (distances[a][b] < 2 or b == c):
+            continue
+        yield {
+            "site": [a + 1, b + 1, c + 1],
+            "closest": min(distances[a][b], distances[b][c], distances[a][c]),
+        }
+
+
+def gecode_spacing(travel: list[int], gap: int) -> Iterator[dict]:
+    for departure in product(range(4), repeat=len(travel)):
+        arrival: set[int] = {d + t for d, t in zip(departure, travel, strict=True)}
+        if len(arrival) == len(travel) and all(
+            b - a >= gap for a, b in pairwise(sorted(departure))
+        ):
+            yield {"departure": departure}
+
+
+def gecode_tour(price: list[list[int]], itemised: bool) -> Iterator[dict]:
+    for successor in ([2, 3, 1], [3, 1, 2]):
+        leg: list[int] = [price[i][j - 1] for i, j in enumerate(successor)]
+        yield {"successor": successor, "leg": leg if itemised else [0, 0, 0], "total": sum(leg)}
+
+
+def gecode_shifts(days: int, consecutive: bool) -> Iterator[dict]:
+    for first, second in product(subsets(range(1, days + 1)), repeat=2):
+        if first and second and max(first) >= min(second):
+            continue
+        hull: set[int] = set(range(min(first), max(first) + 1)) if first else set()
+        if not consecutive or first == hull:
+            yield {"shift": [first, second], "worked": first | second, "span_days": hull}
+
+
+def gecode_pairs(people: int) -> Iterator[dict]:
+    for first, second in permutations(combinations(range(1, people + 1), 2), 2):
+        yield {"team": [set(first), set(second)], "first_pair": first}
+
+
+def gecode_rectangles(min_width: int) -> Iterator[dict]:
+    for width in range(min_width, 2):
+        yield {"x": None, "y": None, "width": width}
+        for x, y in product(range(3), range(2)):
+            if y == 1 or x == 2 or x + width == 0:
+                yield {"x": x, "y": y, "width": width}
+
+
+def gecode_selection(groups: list[set[int]], rule: str) -> Iterator[dict]:
+    for selected in subsets(range(1, len(groups) + 1)):
+        if not selected:
+            continue
+        chosen: list[set[int]] = [groups[i - 1] for i in selected]
+        members: set[int]
+        if rule == "partition":
+            members = set.union(*chosen)
+            if len(members) != sum(map(len, chosen)):
+                continue
+        else:
+            members = set.intersection(*chosen)
+        yield {"selected": selected, "members": members}
+
+
+def gecode_jobs(rule: str) -> Iterator[dict]:
+    for a, b in product((None, 0, 1, 2), repeat=2):
+        if a is None or b is None:
+            if rule == "required":
+                continue
+        elif b in (a, a + 1):
+            continue
+        yield {"start": [a or 0, b or 0], "active": [a is not None, b is not None]}
+
+
+def chuffed_priority(latest: int) -> Iterator[dict]:
+    for a, b, c in product(range(latest + 1), repeat=3):
+        # The second job needs the entire resource for one slot.
+        if b not in (a, a + 1, c):
+            yield {"start": [a, b, c], "remaining": [1, 1, 1]}
+
+
+def chuffed_pattern(greedy: bool) -> Iterator[dict]:
+    for shift in product((1, 2), repeat=3):
+        if (2, 2) not in pairwise(shift):
+            yield {"shift": shift}
+
+
+def chuffed_tree(weight: list[int]) -> Iterator[dict]:
+    # Any two edges span the triangle.
+    for omitted, cost in enumerate(weight):
+        if cost == max(weight):
+            yield {"edge": [i != omitted for i in range(3)], "total": sum(weight) - cost}
+
+
+def gecode_defaults(high: int) -> Iterator[dict]:
+    for units in range(high + 1):
+        yield {"units": units, "value": units / 2}
+
+
+def gecode_assignment(target: int) -> Iterator[dict]:
+    for digit in product((0, 1), repeat=3):
+        if sum(digit) == target:
+            yield {"digit": digit}
+
+
+def colour_cycle(size: int) -> Iterator[dict]:
+    colours: list[str] = ["red", "green", "blue"]
+    if size == len(colours):
+        for start in range(size):
+            yield {"colour": [{"e": name} for name in colours[start:] + colours[:start]]}
+
+
+def filtered_items(price: list[int]) -> Iterator[dict]:
+    for chosen in subsets(range(1, len(price) + 1)):
+        prices: list[int] = [price[i - 1] for i in chosen]
+        yield {
+            "chosen": chosen,
+            "total": sum(prices),
+            "scaled": prod(prices),
+            "positive": all(p > 0 for p in prices),
+            "free": 0 in prices,
+        }
+
+
+def grid_lookup(data: list[list[int]]) -> Iterator[dict]:
+    for row, values in enumerate(data):
+        for index, value in enumerate(values):
+            yield {"row": row, "column": index - 1, "value": value, "diagonal": row == index}
+
+
+def optional_division(high: int) -> Iterator[dict]:
+    for amount, divisor in product((None, *range(-2, 3)), (None, *range(1, high + 1))):
+        share: int | None = None
+        leftover: int | None = None
+        if amount is not None and divisor is not None:
+            share = int(amount / divisor)
+            leftover = amount - divisor * share
+        yield {
+            "amount": amount,
+            "divisor": divisor,
+            "share": amount if divisor is None else share,
+            "strict_share": share,
+            "leftover": leftover,
+        }
+
+
+def optional_groups(people: int) -> Iterator[dict]:
+    choices: list[set[int] | None] = [None, *subsets(range(1, people + 1))]
+    for a, b in product(choices, repeat=2):
+        groups: list[set[int]] = [s for s in (a, b) if s is not None]
+        yield {
+            "group": [a, b],
+            "combined": set().union(*groups),
+            "exclusive": (a or set()) ^ (b or set()),
+            "shared": set.intersection(*groups) if groups else None,
+            "remaining": None if a is None else a - (b or set()),
+            "size": None if a is None else len(a),
+            "contained": a is None or b is None or a <= b,
+            "eligible": b is None or 1 in b,
+        }
+
+
+def set_extremes(choices: set[int]) -> Iterator[dict]:
+    for chosen in subsets(choices):
+        if chosen:
+            yield {"chosen": chosen, "first": min(chosen), "last": max(chosen), "size": len(chosen)}
+
+
+def float_distance(bound: int) -> Iterator[dict]:
+    for a, b in product(range(-bound, bound + 1), repeat=2):
+        low: int = min(a, b)
+        high: int = max(a, b)
+        yield {
+            "units": [a, b],
+            "low": low / 2,
+            "high": high / 2,
+            "gap": (high - low) / 2,
+            "tied": a == b,
+        }
+
+
+def guarded_logic(limit: int) -> Iterator[dict]:
+    for a, b, c, enabled in product((False, True), repeat=4):
+        clause_ok: bool = (a, b, c) != (False, True, False)
+        if enabled and (not clause_ok or (c and not a) or 2 * b - a > limit):
+            continue
+        yield {
+            "bit": [a, b, c],
+            "enabled": enabled,
+            "clause_ok": clause_ok,
+            "all_on": a and b and c,
+            "any_on": a or b or c,
+        }
 
 
 if __name__ == "__main__":

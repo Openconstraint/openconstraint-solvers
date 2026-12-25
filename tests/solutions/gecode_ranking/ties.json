@@ -1,0 +1,20 @@
+[
+{"best": 1, "ordered": [0, 0], "rank": [0, 1], "score": [0, 0], "winner": [true, false], "worst": 1},
+{"best": 1, "ordered": [0, 0], "rank": [0, 1], "score": [0, 0], "winner": [true, false], "worst": 2},
+{"best": 1, "ordered": [0, 0], "rank": [1, 0], "score": [0, 0], "winner": [true, false], "worst": 1},
+{"best": 1, "ordered": [0, 0], "rank": [1, 0], "score": [0, 0], "winner": [true, false], "worst": 2},
+{"best": 1, "ordered": [0, 1], "rank": [1, 0], "score": [1, 0], "winner": [true, false], "worst": 2},
+{"best": 1, "ordered": [1, 1], "rank": [0, 1], "score": [1, 1], "winner": [true, false], "worst": 1},
+{"best": 1, "ordered": [1, 1], "rank": [0, 1], "score": [1, 1], "winner": [true, false], "worst": 2},
+{"best": 1, "ordered": [1, 1], "rank": [1, 0], "score": [1, 1], "winner": [true, false], "worst": 1},
+{"best": 1, "ordered": [1, 1], "rank": [1, 0], "score": [1, 1], "winner": [true, false], "worst": 2},
+{"best": 2, "ordered": [0, 0], "rank": [0, 1], "score": [0, 0], "winner": [false, true], "worst": 1},
+{"best": 2, "ordered": [0, 0], "rank": [0, 1], "score": [0, 0], "winner": [false, true], "worst": 2},
+{"best": 2, "ordered": [0, 0], "rank": [1, 0], "score": [0, 0], "winner": [false, true], "worst": 1},
+{"best": 2, "ordered": [0, 0], "rank": [1, 0], "score": [0, 0], "winner": [false, true], "worst": 2},
+{"best": 2, "ordered": [0, 1], "rank": [0, 1], "score": [0, 1], "winner": [false, true], "worst": 1},
+{"best": 2, "ordered": [1, 1], "rank": [0, 1], "score": [1, 1], "winner": [false, true], "worst": 1},
+{"best": 2, "ordered": [1, 1], "rank": [0, 1], "score": [1, 1], "winner": [false, true], "worst": 2},
+{"best": 2, "ordered": [1, 1], "rank": [1, 0], "score": [1, 1], "winner": [false, true], "worst": 1},
+{"best": 2, "ordered": [1, 1], "rank": [1, 0], "score": [1, 1], "winner": [false, true], "worst": 2}
+]

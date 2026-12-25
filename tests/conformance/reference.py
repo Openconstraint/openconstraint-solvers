@@ -1656,6 +1656,12 @@ def price_cap(
             yield {"a": a, "b": b, "cost": cost}
 
 
+def whole_price(low: int, high: int, low_price: float, high_price: float) -> Iterator[dict]:
+    for units in range(low, high + 1):
+        if low_price <= units <= high_price:
+            yield {"units": units}
+
+
 def powers(
     low_base: int,
     high_base: int,

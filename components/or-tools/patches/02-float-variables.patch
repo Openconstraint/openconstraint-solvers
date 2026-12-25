@@ -1,0 +1,108 @@
+Refuse models whose float variables would give wrong answers.
+
+CP-SAT has no float variables. 9.15 translates two uses of them, and both lost bounds:
+
+- It took any single float variable with a linear equation for the objective, also in a model with
+  another objective or with none. Its bounds were dropped, and so was the real objective. So it
+  returned wrong solutions and wrong optima. Now the variable must be the objective, and its bounds
+  must exclude nothing. MiniZinc writes such bounds for every float objective. Otherwise the program
+  stops with an error.
+- For a float variable that is equal to an integer, it rounded the bounds towards zero, so 0.5..3.5
+  let in 0. Now it rounds them inwards. Without an integer between them the model is infeasible.
+  Bounds that do not fit into an int64_t no longer overflow.
+
+Upstream had the same code on 2026-12-24, on its main branch and in v10.0-rc.1.
+Remove the patch when a stable release has a fix.
+
+--- a/ortools/flatzinc/cp_model_fz_solver.cc
++++ b/ortools/flatzinc/cp_model_fz_solver.cc
+@@ -14,6 +14,7 @@
+ #include "ortools/flatzinc/cp_model_fz_solver.h"
+ 
+ #include <algorithm>
++#include <cmath>
+ #include <cstdint>
+ #include <cstdlib>
+ #include <functional>
+@@ -3630,12 +3631,25 @@
+     if (!ct->active) continue;
+     if (ct->type == "int2float") {
+       ct->type = "int_eq";
+-      fz::Domain& float_domain = ct->arguments[1].variables[0]->domain;
+-      float_domain.is_float = false;
+-      for (const double float_value : float_domain.float_values) {
+-        float_domain.values.push_back(static_cast<int64_t>(float_value));
++      fz::Domain& domain = ct->arguments[1].variables[0]->domain;
++      if (domain.is_float) {
++        const std::vector<double> bounds = domain.float_values;
++        domain = fz::Domain::AllInt64();
++        if (!bounds.empty()) {
++          // Larger numbers may not fit into an int64_t.
++          domain.IntersectWithInterval(
++              std::clamp(std::ceil(bounds.front()), -1e18, 1e18),
++              std::clamp(std::floor(bounds.back()), -1e18, 1e18));
++        }
++      }
++      // MiniZinc can know tighter bounds for the integer variable.
++      if (!ct->arguments[0].variables.empty()) {
++        domain.IntersectWithDomain(ct->arguments[0].variables[0]->domain);
++      }
++      if (domain.values.empty() && !domain.is_interval) {
++        domain = fz::Domain::AllInt64();
++        ct->SetAsFalse();
+       }
+-      float_domain.float_values.clear();
+     }
+   }
+ 
+@@ -3645,6 +3659,11 @@
+   for (fz::Variable* var : fz_model->variables()) {
+     if (!var->active) continue;
+     if (var->domain.is_float) {
++      if (var != fz_model->objective()) {
++        LOG(QFATAL) << "CP-SAT does not support float variables, except for "
++                       "the objective: "
++                    << var->name;
++      }
+       CHECK(float_objective_var == nullptr);
+       float_objective_var = var;
+     }
+@@ -3669,13 +3688,33 @@
+     CHECK_EQ(float_objective_ct->arguments[1].variables[arity - 1],
+              float_objective_var);
+     CHECK_EQ(float_objective_ct->arguments[0].floats[arity - 1], -1.0);
++    const double offset = -float_objective_ct->arguments[2].floats[0];
++    double min_objective = offset;
++    double max_objective = offset;
+     for (int i = 0; i + 1 < arity; ++i) {
+-      fz_model->AddFloatingPointObjectiveTerm(
+-          float_objective_ct->arguments[1].variables[i],
+-          float_objective_ct->arguments[0].floats[i]);
++      fz::Variable* const var = float_objective_ct->arguments[1].variables[i];
++      const double coeff = float_objective_ct->arguments[0].floats[i];
++      fz_model->AddFloatingPointObjectiveTerm(var, coeff);
++      const std::vector<int64_t>& values = var->domain.values;
++      const double inf = std::numeric_limits<double>::infinity();
++      const double a = coeff * (values.empty() ? -inf : values.front());
++      const double b = coeff * (values.empty() ? inf : values.back());
++      min_objective += std::min(a, b);
++      max_objective += std::max(a, b);
++    }
++    fz_model->SetFloatingPointObjectiveOffset(offset);
++    // The solver does not see the bounds of the objective, so they must not
++    // exclude any value. MiniZinc rounds the bounds that it computes.
++    const auto& bounds = float_objective_var->domain.float_values;
++    const auto tolerance = [](double bound) {
++      return 1e-9 * std::max(1.0, std::abs(bound));
++    };
++    if (!bounds.empty() &&
++        !(min_objective >= bounds.front() - tolerance(bounds.front()) &&
++          max_objective <= bounds.back() + tolerance(bounds.back()))) {
++      LOG(QFATAL) << "CP-SAT does not support bounds on a float objective: "
++                  << float_objective_var->DebugString();
+     }
+-    fz_model->SetFloatingPointObjectiveOffset(
+-        -float_objective_ct->arguments[2].floats[0]);
+     fz_model->ClearObjective();
+     float_objective_var->active = false;
+     float_objective_ct->active = false;

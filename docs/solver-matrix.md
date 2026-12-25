@@ -144,7 +144,7 @@ Checked on 2026-12-25 in the pinned sources, in the linker's map of `fzn-cp-sat`
 
 | Solver | Activity **[V]** | MiniZinc integration | Known issues to handle |
 |---|---|---|---|
-| CP-SAT | Pushed 2026-12-22; won Fixed, Free, Parallel and Open in the [2026 Challenge](https://www.minizinc.org/challenge/2026/results) | FlatZinc, in the official bundle | `-n` unsupported. [Wrong answers](#cp-sat-and-its-flatzinc-front-end) for some models with a float variable. Also for `inverse`, which [we patch](#cp-sat-and-inverse) **[T]** |
+| CP-SAT | Pushed 2026-12-22; won Fixed, Free, Parallel and Open in the [2026 Challenge](https://www.minizinc.org/challenge/2026/results) | FlatZinc, in the official bundle | `-n` unsupported. Gave wrong answers for some models with [a float variable](#cp-sat-and-float-variables) or [`inverse`](#cp-sat-and-inverse), which we patch **[T]** |
 | Gecode | 6.6.3 on 2026-12-14 | FlatZinc, in the official bundle (6.6.2) | None found |
 | Chuffed | 0.14.0, July 2026 | FlatZinc, in the official bundle | No GitHub Releases since 0.10.3 of 2018, only tags **[V]**. Gave wrong results for `div` and `mod` with negative numbers, which [we patch](#chuffed-division) **[T]** |
 | HiGHS | 1.16.1, December 2026 | Library loaded by MiniZinc | Overran a 5 s limit by about 3 s in one run of the official bundle. [Our build](#our-own-builds-phase-2) stopped within 0.7 s **[T]** |
@@ -302,22 +302,36 @@ Remove the patch when a release has a fix.
 
 ### CP-SAT and its FlatZinc front end
 
-CP-SAT 9.15 fails on some small models. Found on 2026-12-25. We patch only [`inverse`](#cp-sat-and-inverse). The table has the others. They are in the program that reads FlatZinc. None is in our build: upstream's binary of 9.15 does the same **[T]**.
+CP-SAT 9.15 fails on some small models. Found on 2026-12-25. We patch only [`inverse`](#cp-sat-and-inverse) and [float variables](#cp-sat-and-float-variables). The table has the others. They are in the program that reads FlatZinc. None is in our build: upstream's binary of 9.15 does the same **[T]**.
 
 | Model | What happens **[T]** | Cause **[V]** | Upstream on 2026-12-25 **[V]** |
 |---|---|---|---|
-| A float variable | **Wrong answers.** With `cost = 0.5 * x` and `cost` up to 3, `maximize x` gives `x = 10` instead of 6 (`float_bound_opt`). With `-a` it returns 1 invalid solution instead of 7 valid ones (`price_cap/capped`), and returns invalid solutions even when the model is unsatisfiable (`price_cap/over_budget_unsat`) | A float variable with one linear equation is [taken for the objective](https://github.com/google/or-tools/blob/551ad10d94835c99e5e1e684500d3db398c0e345/ortools/flatzinc/cp_model_fz_solver.cc#L3657), and its bounds are dropped. Two float variables stop the program | Same code on `main`. No report found |
 | `arg_max` or `arg_min` with a fixed position | The right solutions, then an error | The final check of a solution [expects a variable](https://github.com/google/or-tools/blob/551ad10d94835c99e5e1e684500d3db398c0e345/ortools/flatzinc/checker.cc#L304) | [Reported](https://github.com/google/or-tools/issues/5849), open |
 | A set variable without a possible element | An error | An [empty domain](https://github.com/google/or-tools/blob/551ad10d94835c99e5e1e684500d3db398c0e345/ortools/flatzinc/cp_model_fz_solver.cc#L543) stops the program | [Reported](https://github.com/google/or-tools/issues/5856), open |
 | `global_cardinality` without values | An error | An empty list of values is [refused](https://github.com/google/or-tools/blob/551ad10d94835c99e5e1e684500d3db398c0e345/ortools/flatzinc/cp_model_fz_solver.cc#L2315) | Same check on `main`. No report found |
 | `mod` with a divisor that can be 0 or less | `UNKNOWN` | CP-SAT [accepts only positive divisors](https://github.com/google/or-tools/blob/551ad10d94835c99e5e1e684500d3db398c0e345/ortools/sat/cp_model_checker.cc#L327). `div` is right | Same check on `main`. No report found |
 | `subcircuit` when a town has no possible next town | `UNKNOWN` instead of "unsatisfiable" | [The translation](https://github.com/google/or-tools/blob/551ad10d94835c99e5e1e684500d3db398c0e345/ortools/flatzinc/cp_model_fz_solver.cc#L1840) leaves an empty domain, which CP-SAT calls an invalid model | Same code on `main`. No report found |
 
-- **What users should do:** choose another solver for models with float variables. CP-SAT does not support them, but it does not always say so.
-- **Correctness:** besides these cases and `inverse` it gave the answers that we calculated by brute force on 4,593 small random models: all solutions of 2,333, the optimum of 1,605, and 655 with `-p 8` **[T]**.
+- **Correctness:** besides these cases, `inverse` and float variables it gave the answers that we calculated by brute force on 4,593 small random models: all solutions of 2,333, the optimum of 1,605, and 655 with `-p 8` **[T]**.
 - **`-a` can be slow.** MiniZinc leaves some helper variables free, and CP-SAT goes through all their values. For the 27 solutions of `exam_ranking/ties` it prints 55,164, of which MiniZinc drops the copies. That takes 4 s on the desktop and can take more than 10 s on GitHub's runners. Gecode, Chuffed and both Picat front ends need up to 0.2 s **[T]**.
 
 Update this table with each release of OR-Tools.
+
+### CP-SAT and float variables
+
+CP-SAT has no float variables, but 9.15 does not always say so. Found and patched on 2026-12-25. Upstream's binary gives the same wrong answers for the same FlatZinc. The first two cases need a recent MiniZinc: 2.9.7 writes the terms of the equation in another order, at which CP-SAT stops with an error **[T]**.
+
+- **A variable taken for the objective:** 9.15 takes a single float variable with one linear equation [for the objective](https://github.com/google/or-tools/blob/551ad10d94835c99e5e1e684500d3db398c0e345/ortools/flatzinc/cp_model_fz_solver.cc#L3657), also if the model has another objective or none. It drops the bounds of the variable, and the real objective. With `cost = 0.5 * x` and `cost` up to 3, `maximize x` gave `x = 10` instead of 6 (`float_bound_opt`). With `-a` it returned 1 invalid solution instead of 7 valid ones (`price_cap/capped`), and invalid ones for a model without a solution (`price_cap/over_budget_unsat`) **[T]**.
+- **A real float objective** lost its bounds in the same way: with a cost of at most 3 it returned 4.5 (`float_objective`) **[T]**.
+- **A float variable that is equal to an integer:** its bounds were [rounded towards zero](https://github.com/google/or-tools/blob/551ad10d94835c99e5e1e684500d3db398c0e345/ortools/flatzinc/cp_model_fz_solver.cc#L3667), so `0.5..3.5` let in 0 (`whole_price`). Bounds like `-1e19..1e19` overflowed, which gave `UNKNOWN` **[T]**.
+- **What we do:** [`02-float-variables.patch`](../components/or-tools/patches/02-float-variables.patch) refuses a float variable that is not the objective, and an objective with bounds that exclude a value. It rounds the bounds of the third case inwards. We chose this over adding the bounds as linear constraints. CP-SAT needs whole coefficients, so 0.1 would need scaling and a tolerance, and most other constraints on floats would still be refused.
+- **What still works:** a float objective without bounds, or with bounds that exclude nothing. MiniZinc writes such bounds itself and rounds them, so the patch allows a relative difference of 1e-9. Without that, it would refuse 43 of 400 random float objectives **[T]**. It looks only at the domains of the integer variables. So it also refuses harmless bounds if an integer variable has no bounds of its own and other constraints limit it **[T]**.
+- **What users should do:** choose another solver for models with float variables. In a model with only a float objective, limit the integer variables instead of the objective.
+- **Not patched:** two problems that give no wrong answer. CP-SAT finds the optimum of a float objective, but [does not report it as one](https://github.com/google/or-tools/blob/551ad10d94835c99e5e1e684500d3db398c0e345/ortools/flatzinc/cp_model_fz_solver.cc#L4033). It also stops with an error if the objective is not the last term of its equation, or has the coefficient 1 there, as in `cost = x - 0.5 * y` **[T]**.
+- **Upstream:** the same code on `main` on 2026-12-24 and in 10.0-rc.1 **[V]**. No report found, and we have not reported it yet.
+- **Correctness:** the models above and `tariff`. On 4,000 small random models with a float variable, our build gave the answers that we calculated by brute force for 1,568 and refused the others. Without the patch, 1,051 of the 4,000 got a wrong answer **[T]**.
+
+Remove the patch when a stable release has a fix.
 
 ### CP-SAT and inverse
 
@@ -527,7 +541,7 @@ Tested on 2026-12-23 in the same way, with MiniZinc 2.11.1, HiGHS 1.16.1, SCIP 1
 |---|---|---|---|---|---|---|---|
 | HiGHS | Yes | Yes | Yes | **1 only** | Rejected | Yes, proved | Yes |
 | SCIP | Yes | Yes | Yes | **1 only** | Rejected | Yes, proved | Yes |
-| CP-SAT | Yes | Yes | Yes | 15, complete | Rejected | No, an error or a [wrong answer](#cp-sat-and-its-flatzinc-front-end) | Yes |
+| CP-SAT | Yes | Yes | Yes | 15, complete | Rejected | No, an error, except for [some objectives](#cp-sat-and-float-variables) | Yes |
 | Picat SAT | Yes | Yes | Yes | 15, complete | 2 | No, `UNKNOWN` | Yes |
 | Picat CP | Yes | Yes | Yes | 15, complete | 2 | No, `UNKNOWN` | Yes |
 
@@ -551,14 +565,14 @@ On 2026-12-24 the [models](../tests/models/) with JSON instances directly includ
 
 The [Python reference](../tests/conformance/reference.py) enumerates the solutions independently. A JSON instance can also fix a decision variable. For example, fixing `opens` to false in [code_pair](../tests/models/code_pair/rejected.json) leaves exactly one pair, `[2, 1]`. All eight configurations reported it infeasible **[T]**.
 
-The [conformance tests](../tests/conformance/test_solvers.py) compare complete solution sets on Gecode, Chuffed, CP-SAT and both Picat front ends. CBC, HiGHS and SCIP must return one valid solution or prove infeasibility. The float models use quarter or half units. Solvers without float support must reject them or return `UNKNOWN` without a solution. The tests also check the diagnostic for a regular expression without built-in Gecode, unequal lengths in MIP `lex_lesseq`, and reified Gecode `cumulatives` **[T]**.
+The [conformance tests](../tests/conformance/test_solvers.py) compare complete solution sets on Gecode, Chuffed, CP-SAT and both Picat front ends. CBC, HiGHS and SCIP must return one valid solution or prove infeasibility. The float models use quarter or half units. Solvers without float support must reject them or return `UNKNOWN` without a solution. CP-SAT must solve `whole_price`, in which each float is equal to an integer. The tests also check the diagnostic for a regular expression without built-in Gecode, unequal lengths in MIP `lex_lesseq`, and reified Gecode `cumulatives` **[T]**.
 
-With the [pinned versions](#pins), 47 instances had [known failures](../tests/conformance/known_failures.py) in 81 solver and instance combinations on 2026-12-25, 17 of them on CP-SAT. Of the 81, 35 returned incorrect or incomplete answers, 11 reported false infeasibility, 13 returned `UNKNOWN`, 19 reported a solver error and 3 failed during flattening. Several solvers share the same MiniZinc translation: 4 of CP-SAT's 17 come from it **[T]**. Models without instance files are not counted here: CP-SAT returns `UNKNOWN` for three division models and an infeasible optimum for `float_bound_opt`, and the search-strategy models (`search_strategy` and `search_strategy_opt`, with 44 satisfaction and 11 optimisation strategies) have 9 known failures across Gecode, Chuffed and CP-SAT **[T]**.
+With the [pinned versions](#pins), 43 instances had [known failures](../tests/conformance/known_failures.py) in 77 solver and instance combinations on 2026-12-25, 13 of them on CP-SAT. Of the 77, 31 returned incorrect or incomplete answers, 11 reported false infeasibility, 13 returned `UNKNOWN`, 19 reported a solver error and 3 failed during flattening. Several solvers share the same MiniZinc translation: 4 of CP-SAT's 13 come from it **[T]**. Models without instance files are not counted here: CP-SAT returns `UNKNOWN` for three division models, and the search-strategy models (`search_strategy` and `search_strategy_opt`, with 44 satisfaction and 11 optimisation strategies) have 9 known failures across Gecode, Chuffed and CP-SAT **[T]**.
 
 | Configuration | Examples reproduced on 2026-12-24, and on 2026-12-25 for CP-SAT and the later regression cases **[T]** |
 |---|---|
 | All eight | A one-column orbitope accepts an empty row. |
-| CP-SAT | See the [table of its errors](#cp-sat-and-its-flatzinc-front-end). `price_cap` and `float_bound_opt` reproduce the dropped float bounds, `score_ranking/fixed_lowest` reproduces `arg_min` with a fixed position, `quotient/negative_mod` isolates `mod` while `quotient/mixed_div` passes, `reified_nvalue/three_items` and `reified_sets/partition` fail to flatten reified globals, and `restart_geometric(1.5, 10)` fails to parse in FlatZinc (`unexpected DVALUE`). |
+| CP-SAT | See the [table of its errors](#cp-sat-and-its-flatzinc-front-end). `score_ranking/fixed_lowest` reproduces `arg_min` with a fixed position, `quotient/negative_mod` isolates `mod` while `quotient/mixed_div` passes, `reified_nvalue/three_items` and `reified_sets/partition` fail to flatten reified globals, and `restart_geometric(1.5, 10)` fails to parse in FlatZinc (`unexpected DVALUE`). |
 | CBC, HiGHS, SCIP | A subcircuit accepts town 3 in a graph of two towns. MiniZinc aborted on the optional Boolean implication in `optional_switch` until the [patch](#minizinc-and-optional-values-sets-and-floats) of 2026-12-25. |
 | SCIP | `column_order/binary` returns columns in the wrong order. |
 | Picat SAT | `van_loads/zero_based` assigns both parcels to van 1 and reports the load in van 0. `optional_trip/two_towns` loses both solutions. `powers/positive` and `powers/signed` print `decomp_pow_vcv(...)` debug text to stdout, causing a MiniZinc syntax error. |

@@ -5,6 +5,7 @@ An undeclared capability is tested too: it must fail clearly, and never give a w
 
 import json
 import subprocess
+from itertools import product
 
 import checkers
 import pytest
@@ -34,6 +35,7 @@ FLOAT_MODELS: set[str] = {
     "float_trend/model.mzn",
     "price_cap/model.mzn",
     "tariff/model.mzn",
+    "whole_price/model.mzn",
 }
 
 SEARCH_STRATEGIES: tuple[str, ...] = (
@@ -137,7 +139,9 @@ def test_solution_set(component, solve, instance, request):
     # because it finds each solution about 2,000 times, and more than 10 s on GitHub's runners.
     result = solve(model, "--time-limit", "60000", *args, data=instance)
     problems = checkers.solution_set_problems(result, reference.stored(instance), complete)
-    if model in FLOAT_MODELS and not declares(component, "float_vars"):
+    # CP-SAT replaces a float variable that is equal to an integer, and must find all solutions.
+    replaced: bool = component.name == "or-tools" and model == "whole_price/model.mzn"
+    if model in FLOAT_MODELS and not declares(component, "float_vars") and not replaced:
         mark_known_failure(request, component.name, instance, result, problems)
         assert result.solutions == []
         assert result.status in ("ERROR", "UNKNOWN")
@@ -393,21 +397,18 @@ def test_floats(component, solve):
 def test_float_bound_optimisation(
     component,
     solve,
-    request,
     sign: int,
     low_cost: float,
     high_cost: float,
     expected_x: int,
     expected_cost: float,
 ):
-    """CP-SAT drops the bounds of a single float variable and reports an infeasible optimum."""
+    """CP-SAT must refuse the float variable, not take it for the objective and drop its bounds."""
     defs: str = f"sign = {sign}; low_cost = {low_cost}; high_cost = {high_cost};"
     result: Result = solve(
         "float_bound_opt/model.mzn", "--time-limit", "10000", "--output-objective", "-D", defs
     )
     if not declares(component, "float_vars"):
-        problems: list[str] = ["returned a solution"] if result.solutions else []
-        mark_known_failure(request, component.name, "float_bound_opt", result, problems)
         assert result.solutions == []
         assert result.status in ("ERROR", "UNKNOWN")
         return
@@ -417,6 +418,53 @@ def test_float_bound_optimisation(
     assert best["x"] == expected_x
     assert best["cost"] == pytest.approx(expected_cost, abs=checkers.TOLERANCE)
     assert best["_objective"] == sign * expected_x
+
+
+@pytest.mark.parametrize(
+    ("rate", "fee", "low_cost", "high_cost", "most", "excluding"),
+    [
+        (0.5, 0.0, 0.0, 3.0, 3, True),
+        (0.5, 0.0, 4.25, 1000.0, 2, True),  # no solution, because a is at most 2
+        (0.5, 0.0, -1000.0, 1000.0, 3, False),
+        (0.5, 0.0, 0.0, 4.0, 2, False),  # the bound excludes nothing, because a is at most 2
+        (1.1, 0.7, -1000.0, 1000.0, 3, False),  # MiniZinc rounds the bounds that it computes
+    ],
+    ids=["upper", "lower", "loose", "fewer", "rounded"],
+)
+def test_float_objective(
+    component,
+    solve,
+    rate: float,
+    fee: float,
+    low_cost: float,
+    high_cost: float,
+    most: int,
+    excluding: bool,
+):
+    """CP-SAT supports a float objective, but only if its bounds exclude nothing."""
+    bounds: str = f"low_cost = {low_cost}; high_cost = {high_cost};"
+    defs: str = f"rate = {rate}; fee = {fee}; {bounds} most = {most};"
+    result: Result = solve("float_objective/model.mzn", "--time-limit", "10000", "-D", defs)
+    cp_sat: bool = component.name == "or-tools"
+    if not declares(component, "float_vars") and (excluding or not cp_sat):
+        assert result.solutions == []
+        assert result.status in ("ERROR", "UNKNOWN")
+        return
+    assert (result.exit_code, result.errors) == (0, [])
+    costs: list[float] = [rate * a + rate * b + fee for a, b in product(range(most + 1), range(7))]
+    allowed: list[float] = [cost for cost in costs if low_cost <= cost <= high_cost]
+    if not allowed:
+        assert (result.status, result.solutions) == ("UNSATISFIABLE", [])
+        return
+    # CP-SAT 9.15 does not say that the optimum of a float objective is one.
+    assert result.status == (None if cp_sat else "OPTIMAL_SOLUTION")
+    best: float = max(allowed)
+    solution: dict = result.solutions[-1]
+    assert 0 <= solution["a"] <= most and 0 <= solution["b"] <= 6
+    assert rate * (solution["a"] + solution["b"]) + fee == pytest.approx(
+        best, abs=checkers.TOLERANCE
+    )
+    assert solution["cost"] == pytest.approx(best, abs=checkers.TOLERANCE)
 
 
 def test_cumulative(solve):

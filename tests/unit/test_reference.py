@@ -108,6 +108,10 @@ COUNTS = {
     "team_skills/no_skills.json": 1,
     "ticket_numbers/closed.json": 8,
     "van_loads/zero_based.json": 4,
+    "whole_price/exact.json": 5,
+    "whole_price/huge_bounds.json": 4,
+    "whole_price/negative.json": 3,
+    "whole_price/positive.json": 3,
     "word_order/prefix.json": 1,
 }
 

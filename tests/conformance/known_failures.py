@@ -25,14 +25,10 @@ WRONG_ANSWERS = {
     "marked_columns/one_column.json": (ALL | CP_SAT, 1, "orbitope ignores an empty row"),
     "phone_lines/steiner.json": ({"chuffed"}, 52, "invalid trees and costs"),
     "powers/positive.json": ({"chuffed"}, 8, "int_pow clamps base instead of exponent"),
-    "price_cap/capped.json": (CP_SAT, 1, "float variable taken for the objective"),
-    "price_cap/over_budget_unsat.json": (CP_SAT, 2, "float variable taken for the objective"),
-    "price_cap/signed.json": (CP_SAT, 1, "float variable taken for the objective"),
     "round_trip/extra_town_unsat.json": ({"picat"}, 1, "subcircuit leaves the graph"),
     "round_trip/outside_unsat.json": (MIP, 1, "subcircuit leaves the graph"),
     "seat_swap/outside.json": (ENUMERATING | CP_SAT, 9, "symmetric inverse outside the index set"),
     "set_order/singletons.json": ({"gecode"}, 16, "sets compared in bit order"),
-    "tariff/zero_units.json": (CP_SAT, 1, "float variable taken for the objective"),
     "van_loads/zero_based.json": ({"picat"}, 1, "loads shifted by one bin"),
     "water_supply/directed_tree.json": ({"chuffed"}, 2, "wrong root of directed tree"),
 }
@@ -100,8 +96,6 @@ LATE_ERRORS = {
 
 def known_failure(solver: str, instance: str) -> tuple[str, int, str | None, int] | None:
     """The reason, and the exit code, status and number of solutions that we observed."""
-    if instance == "float_bound_opt" and solver in CP_SAT:
-        return "float variable taken for the objective", 0, None, 1
     if instance in {"powers/positive.json", "powers/signed.json"} and solver == "picat":
         return "pow writes debug text to stdout", 1, "UNKNOWN", 0
     if (

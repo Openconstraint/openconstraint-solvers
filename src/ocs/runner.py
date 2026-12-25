@@ -22,6 +22,9 @@ ADDRESS_SPACE_KB = 4_000_000
 # ended, and when it started and ended. The same script runs in containers and on the host, so
 # leftover processes are counted in the same way everywhere. They are recognised by a variable
 # they inherit, and killed: they would hold the output open, and use up the test machine.
+# A process gets the variable only from its parent, so if none is left, none can follow. Then there
+# is no need to wait the whole second. It takes two counts, in case one missed a process that had
+# just started another one and ended.
 PROBE = r"""
 [ -n "$OCS_ADDRESS_SPACE_KB" ] && ulimit -v "$OCS_ADDRESS_SPACE_KB"
 start=$(date +%s.%N)
@@ -32,8 +35,13 @@ env OCS_MARK="$OCS_ID" "${OCS_MINIZINC:-minizinc}" "$@" & p=$!
 wait "$p"; code=$?
 end=$(date +%s.%N)
 kill "$watchdog"
-sleep 1; n=0
-for file in $(grep -lzx "OCS_MARK=$OCS_ID" /proc/[0-9]*/environ 2>/dev/null); do
+tries=0; empty=0
+while files=$(grep -lzx "OCS_MARK=$OCS_ID" /proc/[0-9]*/environ 2>/dev/null)
+  if [ -z "$files" ]; then empty=$((empty+1)); else empty=0; fi
+  [ "$empty" -lt 2 ] && [ "$tries" -lt 10 ]
+do sleep 0.1; tries=$((tries+1)); done
+n=0
+for file in $files; do
   pid=${file#/proc/}; n=$((n+1)); kill -KILL "${pid%/environ}"
 done
 echo "ocs-probe $code $n $start $end" >&2

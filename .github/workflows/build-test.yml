@@ -58,8 +58,14 @@ jobs:
         with:
           version: "0.14.0"
       - run: uv sync --locked
+      # `ocs build` pulls the components that are published, and GitHub's registry asks for a login.
+      # If this fails, it builds them.
+      - run: echo "$TOKEN" | ${{ matrix.engine }} login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+        env:
+          TOKEN: ${{ github.token }}
+        continue-on-error: true
       - run: uv run ocs build ${{ matrix.group.components }}
-      # The file has its group's name, because `package` unpacks all artifacts into one directory.
+      # The file has its group's name, because `test` unpacks all artifacts into one directory.
       - if: matrix.engine == 'docker'
         run: >-
           docker save --output component-images-${{ matrix.group.name }}.tar
@@ -77,19 +83,20 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
-  package:
+  test:
+    name: test (${{ matrix.target }})
     needs: component
-    # Without this, a failed build would skip this job, and GitHub counts a skipped required check
-    # as passed. The first step fails instead.
+    # Without this, a failed build would skip this job and `package`, and GitHub counts a skipped
+    # required check as passed. The first step fails instead.
     if: ${{ !cancelled() }}
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
-        engine: [docker, podman]
+        target: [docker, podman, archive]
     env:
-      OCS_ENGINE: ${{ matrix.engine }}
+      OCS_ENGINE: ${{ matrix.target == 'archive' && 'docker' || matrix.target }}
     steps:
       - run: test "${{ needs.component.result }}" = success
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -101,11 +108,21 @@ jobs:
       - run: uv sync --locked
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          pattern: component-images-${{ matrix.engine }}-*
+          pattern: component-images-${{ env.OCS_ENGINE }}-*
           path: component-images
           merge-multiple: true
-      - run: for file in component-images/*.tar; do ${{ matrix.engine }} load --input "$file"; done
+      - run: for file in component-images/*.tar; do "$OCS_ENGINE" load --input "$file"; done
       - run: uv run ocs assemble --no-build
-      - run: uv run ocs test
-      - if: matrix.engine == 'docker'
-        run: uv run ocs test --target archive
+      - run: uv run ocs test --target ${{ matrix.target }}
+
+  # The rules for `master` require these two checks by name. Each passes only if all tests did.
+  package:
+    needs: test
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    strategy:
+      matrix:
+        engine: [docker, podman]
+    steps:
+      - run: test "${{ needs.test.result }}" = success

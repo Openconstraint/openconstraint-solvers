@@ -5,6 +5,8 @@ on:
 
 permissions:
   contents: read
+  # To pull the published components instead of building them again
+  packages: read
 
 concurrency:
   group: pull-request-${{ github.ref }}

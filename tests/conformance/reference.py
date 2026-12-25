@@ -1882,6 +1882,18 @@ def glove_pairs(swap: bool) -> Iterator[dict]:
             yield {"glove": [a, b]}
 
 
+def parcel_price(lightest: int) -> Iterator[dict]:
+    for weight in range(lightest, 5):
+        yield {
+            "weight": weight,
+            "heavy": weight in (3, 4),
+            "cheap": weight <= 2,
+            "rounded": weight <= 0 or weight == 2,
+            "costly": weight in (2, 3, 4),
+            "exact": weight in (-2, -1, 0, 1, 3, 4),
+        }
+
+
 def partial_lookup(price: list[int]) -> Iterator[dict]:
     for item, divisor in product(range(len(price) + 2), range(3)):
         valid: bool = 1 <= item <= len(price)

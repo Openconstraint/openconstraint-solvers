@@ -186,7 +186,7 @@ Our tests found nine errors in MiniZinc 2.11.1 on 2026-12-25. We patched each in
 
 | Patch | What went wrong without it **[T]** | Cause **[T]** | Model |
 |---|---|---|---|
-| [`value-of-total-function`](../components/minizinc/patches/value-of-total-function.patch) | **Wrong answers.** `ok <-> x ~= y` accepted equal values with `ok = false`, and `not (x ~= y)` excluded nothing | The body of a Boolean function with the annotation `promise_total` was translated as if it were a constraint, also where the call was negated or in a condition. Functions in a model can have the annotation too | `optional_totals` |
+| [`value-of-total-function`](../components/minizinc/patches/value-of-total-function.patch) | **Wrong answers.** `ok <-> x ~= y` accepted equal values with `ok = false`, and `not (x ~= y)` excluded nothing | The body of a Boolean function with the annotation `promise_total` was translated as if it were a constraint, also where the call was negated or in a condition. Functions in a model can have the annotation too. See [below](#functions-that-promise-to-be-total) for local variables in them | `optional_totals`, `parcel_price` |
 | [`scip-order-of-rows`](../components/minizinc/patches/scip-order-of-rows.patch) | **Wrong answers** with SCIP: rows of Booleans in the wrong order | [`SCIPcreateConsBasicOrbisack`](https://github.com/scipopt/scip/blob/v10.1.0/src/scip/cons_orbisack.c) switches off the check of its constraint, even for a constraint of the model | `badge_grid` |
 | [`negated-exclusive-or`](../components/minizinc/patches/negated-exclusive-or.patch) | **Wrong answers.** `not (false xor p(x))` excluded nothing if `p` is a predicate with a body | MiniZinc rewrites it to `false <-> p(x)`, but kept the old context for the operands | `glove_pairs` |
 | [`float-domain-with-gaps`](../components/minizinc/patches/float-domain-with-gaps.patch) | A crash if the domain of a float variable is a set with gaps | It used `set_in`, which exists only for integers | `float_observations` |
@@ -204,6 +204,16 @@ Our tests found nine errors in MiniZinc 2.11.1 on 2026-12-25. We patched each in
 **Earlier checks** used random small models with optional values, sets, `~=`, `~!=`, `xorall`, `iffall` and functions of their own, on the Podman build. Chuffed and CP-SAT gave the solutions that we calculated by brute force on 880 of them, both Picat front ends on 480, and Gecode on 1,757 of 1,760. It refused the other three because of the optional branch error. CBC, HiGHS and SCIP gave a right answer on 558 of 560. The other two exposed the linear chain error. MiniZinc also wrote exactly the same FlatZinc as before for all 1,318 of its own test models, with Gecode and with Chuffed. These checks preceded `negated-exclusive-or`, `linear-chain-alias` and `optional-branch` **[T]**.
 
 Remove each patch when a release has a fix.
+
+#### Functions that promise to be total
+
+A Boolean function with `promise_total` can have a local variable without a value inside an operator, such as `x > 0 /\ let { var 0..9: y; constraint y = x + 1; } in y > 3`. If the call is negated or in a condition:
+
+- **Without the patch,** MiniZinc gave wrong answers for `/\`, `\/`, `->`, `forall`, `exists` and comparisons, but right ones for sums such as `x + (let ...) > 3` **[T]**.
+- **The first version of our patch** refused all of these with "free variable in non-positive context", also the sums. A review found this on 2026-12-25 **[T]**.
+- **Our build now** uses the promise where MiniZinc would refuse the variable. The constraints of the `let` hold unless the operands to its left decide the value: here only if `x > 0`. For `\/` and `->` it works in the same way.
+- **Limits:** if a function breaks its promise, so that nothing to the left of the `let` excludes an `x` without a `y`, that `x` is lost. An `if` with such a `let` in a branch is still refused, as without the patch. So is a `let` that is negated in the body if the call is not negated, for example when the function is posted as a constraint **[T]**.
+- **Correctness:** the `parcel_price` model. We also compared 27 forms of such functions, each with five kinds of call and with two constraints, with brute force on Gecode, Chuffed and CP-SAT. Apart from the limits above, all were right. For our 1,624 combinations of test instance and solver (Gecode, Chuffed, CP-SAT and HiGHS), MiniZinc wrote the same FlatZinc, or gave the same error, as with the first version **[T]**.
 
 ### MiniZinc and its library of global constraints
 

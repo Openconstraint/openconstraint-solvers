@@ -126,8 +126,8 @@ A component often needs several sources. CBC needs five. MiniZinc's own build do
 ### Toolchain
 
 - Build in `quay.io/pypa/manylinux_2_28_x86_64`, pinned by digest. It has [GCC 14 and a glibc 2.28 floor](https://github.com/pypa/manylinux) **[V]**, so binaries run on Debian 10+, Ubuntu 20.04+ and RHEL 8+ **[A]**. MiniZinc uses the same base **[V]**.
-- **Builds have no network.** `ocs` downloads and checks the sources first, then builds with `--network none`. All eight components so far build this way **[T]**.
-- Link libstdc++ and libgcc statically, and use `-Wl,--as-needed`. A finished binary may depend only on glibc and files in our own tree. CI checks every binary. A test build of `minizinc` without `--as-needed` asked for `libatomic` and `libz`. It ran on a desktop and failed in Debian slim **[T]**. With both flags, `minizinc`, `fzn-gecode`, `fzn-chuffed`, `libhighs.so`, `libscip.so`, `scip` and `picat` need only glibc libraries, and nothing newer than glibc 2.26 **[T]**.
+- **Builds have no network.** `ocs` downloads and checks the sources first, then builds with `--network none`. All nine components so far build this way **[T]**.
+- Link libstdc++ and libgcc statically, and use `-Wl,--as-needed`. A finished binary may depend only on glibc and files in our own tree. CI checks every binary. A test build of `minizinc` without `--as-needed` asked for `libatomic` and `libz`. It ran on a desktop and failed in Debian slim **[T]**. With both flags, `minizinc`, `fzn-gecode`, `fzn-chuffed`, `fzn-cp-sat`, `libhighs.so`, `libscip.so`, `scip` and `picat` need only glibc libraries, and nothing newer than glibc 2.26 **[T]**.
 - Never pull from Docker Hub. Anonymous pulls hit its rate limit during this research **[T]**. Use quay.io, gcr.io or the AWS public mirror.
 
 ### Component caching
@@ -170,7 +170,7 @@ Standard public runners have [4 CPUs, 16 GB RAM and 14 GB disk](https://docs.git
 |---|---|---|---|---|
 | 19–21 min | 18–22 min | 6–35 min | 6–27 min | 6–7 min |
 
-On a 20-core desktop Pumpkin and Huub each built in under a minute, and Picat in 5 seconds **[T]**. On the same machine Podman built Chuffed in 24 s, and then Gecode in 147 s while CBC and MiniZinc took 200 s together. Docker needed 118 s and 142 s for the last two **[T]**. SCIP, with SoPlex and PaPILO, took 141 s with Podman **[T]**.
+On a 20-core desktop Pumpkin and Huub each built in under a minute, and Picat in 5 seconds **[T]**. On the same machine Podman built Chuffed in 24 s, and then Gecode in 147 s while CBC and MiniZinc took 200 s together. Docker needed 118 s and 142 s for the last two **[T]**. SCIP, with SoPlex and PaPILO, took 141 s with Podman **[T]**. OR-Tools took 194 s with Podman and 159 s with Docker **[T]**.
 
 On GitHub's 4-core runners our own components took this long in the [first run](https://github.com/Openconstraint/openconstraint-solvers/actions/runs/51285057512) on 2026-12-23, one after the other **[T]**:
 

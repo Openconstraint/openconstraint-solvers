@@ -67,6 +67,7 @@ Notes on the pins:
 - **Picat 3.7** came out on 2024-08-26. The repository then held only a README **[V]**. The commit above is a later one, whose three files that we use are the same as in the archive, byte for byte **[T]**. The repository has not had them since 2026-10-24. The archives of 3.8, 3.9 and 4.0 do not have them either, so 3.7 is the last release with this front end **[V]**.
 - **Boost 1.93.0** has been out [since 2026-12-11](https://github.com/boostorg/boost/releases/tag/boost-1.93.0) **[V]**. We built and tested SCIP with 1.92.0, and use only its headers.
 - **PaPILO must not go below 3.0.** It is Apache-2.0 [from 3.0.0 on](https://github.com/scipopt/papilo/blob/v3.0.0/LICENSE), and was [LGPL-3.0 before](https://github.com/scipopt/papilo/blob/v2.4.4/COPYING.LESSER) **[V]**.
+- **OR-Tools** also needs Abseil, Protobuf, zlib and bzip2, all pinned in [`components/or-tools/component.toml`](../components/or-tools/component.toml). bzip2 is pinned to a commit of its branch `master`, because no release of it can be built with CMake. On 2026-12-25 the tags of the others still pointed at our pinned commits **[V]**.
 - CBC also needs Clp, Cgl, Osi and CoinUtils. Their pins are in [`components/cbc/component.toml`](../components/cbc/component.toml). On 2026-12-23 every tag used in Phase 1 still pointed at our pinned commit **[V]**.
 
 ### Licence and dependency detail
@@ -74,7 +75,7 @@ Notes on the pins:
 | Solver | Licence evidence | Bundled or linked third-party code | What we must do |
 |---|---|---|---|
 | MiniZinc | [MPL-2.0](https://github.com/MiniZinc/libminizinc/blob/2.11.1/LICENSE.txt) **[V]** | CBC is linked in. HiGHS and SCIP are loaded at run time **[V]** | Ship licence, say where to get source |
-| CP-SAT | [Apache-2.0](https://github.com/google/or-tools/blob/v9.15/LICENSE) **[V]** | [abseil, protobuf, Eigen, RE2, zlib and others](https://github.com/google/or-tools/blob/v9.15/Dependencies.txt). GLPK is optional and [off by default](https://github.com/google/or-tools/blob/v9.15/CMakeLists.txt) **[V]** | Ship licences. Keep GLPK off: it is GPL **[A]** |
+| CP-SAT | [Apache-2.0](https://github.com/google/or-tools/blob/v9.15/LICENSE) **[V]** | [Abseil, Protobuf, zlib, bzip2, fast-hash and code from randutils](#or-tools-third-party-code) are compiled in **[T]**. GLPK is optional and [off by default](https://github.com/google/or-tools/blob/v9.15/CMakeLists.txt) **[V]** | Ship licences and our `NOTICE`. Keep GLPK off: it is GPL **[A]** |
 | Gecode | [MIT](https://github.com/Gecode/gecode/blob/release-6.6.3/LICENSE) **[V]** | Boost headers (BSL-1.0); [cp-profiler integration](#cp-profiler-integration) (MIT) **[V]**; MPFR optional; upstream's MiniZinc build [disables it](https://github.com/MiniZinc/minizinc-vendor/blob/main/recipes/gecode.sh) **[V]** | Ship licence, keep MPFR off |
 | Chuffed | [MIT](https://github.com/chuffed/chuffed/blob/0.14.0/LICENSE) **[V]** | MiniSat (MIT text) and MurmurHash3 (public domain), with notices only in the source files; the [cp-profiler integration](#cp-profiler-integration) is left out **[V]** | Ship licence and our `NOTICE`, which also says what we [changed](#chuffed-division) |
 | HiGHS | [MIT](https://github.com/ERGO-Code/HiGHS/blob/v1.16.1/LICENSE.txt) **[V]** | [Listed notices](https://github.com/ERGO-Code/HiGHS/blob/v1.16.1/THIRD_PARTY_NOTICES.md): pdqsort (Zlib) and [cuPDLP-C](https://github.com/ERGO-Code/HiGHS/blob/v1.16.1/highs/pdlp/cupdlp/LICENSE) (MIT) are compiled in. AMD, METIS and QDLDL only if HiPO is on (off by default) **[V]** | Ship licences and notices, keep HiPO off. The recipe fails if a symbol of theirs is in the library |
@@ -121,11 +122,29 @@ Checked on 2026-12-23 in the pinned sources, and in the dependency files that th
 - **GAOL:** one line of inline assembly in [`intervalarith.c`](https://github.com/scipopt/scip/blob/v10.1.0/src/scip/intervalarith.c), which negates a number, is "taken from GAOL". GAOL is under the [LGPL 2.0](https://github.com/goualard-f/GAOL/blob/master/COPYING.LIB) **[V]**. Section 5 of that licence does not restrict object files that use only inline functions of up to ten lines, so we ship it under SCIP's licence **[A]**.
 - **Nauty's random numbers:** [`naurng.c`](https://github.com/scipopt/scip/blob/v10.1.0/src/nauty/naurng.c) is by George Marsaglia, who published it in a forum without a licence. Nauty's authors say so, and include it under their own **[V]**.
 
+#### OR-Tools third-party code
+
+Checked on 2026-12-25 in the pinned sources, in the linker's map of `fzn-cp-sat`, and in the dependency files that the compiler wrote during our build. Together they list every object in the program and every file that was read for it.
+
+| Compiled in | Licence **[V]** | Used for |
+|---|---|---|
+| [Abseil](https://github.com/abseil/abseil-cpp/blob/20250814.1/LICENSE) 20250814.1 | Apache-2.0 | Basic data structures |
+| [Protobuf](https://github.com/protocolbuffers/protobuf/blob/v33.1/LICENSE) 33.1 | BSD-3-Clause | Models and parameters |
+| [utf8_range](https://github.com/protocolbuffers/protobuf/blob/v33.1/third_party/utf8_range/LICENSE), part of Protobuf | MIT | Checking text |
+| [zlib](https://github.com/madler/zlib/blob/v1.3.1/LICENSE) 1.3.1 | Zlib | Compressed files |
+| [bzip2](https://gitlab.com/bzip2/bzip2/-/blob/66c46b8c9436613fd81bc5d03f63a61933a4dcc3/COPYING), commit `66c46b8c` | bzip2-1.0.6 | Compressed files |
+| [fast-hash](https://github.com/ztanml/fast-hash), copied into [`hash.cc`](https://github.com/google/or-tools/blob/551ad10d94835c99e5e1e684500d3db398c0e345/ortools/base/hash.cc) | MIT | Hashing |
+| Code after [randutils](https://gist.github.com/imneme/540829265469e673d045), in Abseil's [`seed_material.cc`](https://github.com/abseil/abseil-cpp/blob/20250814.1/absl/random/internal/seed_material.cc) | MIT | Random seeds |
+
+- **Missing notices:** neither OR-Tools nor Abseil ships the notice of the last two **[V]**. Our `NOTICE` has them.
+- **Left out:** RE2 and Eigen. OR-Tools' build asks for both, but the program needs neither **[T]**. Only parsers for other file formats use RE2, and only PDLP and MathOpt use Eigen. The recipe removes those parsers, switches the other two off, and puts empty targets in the place of both libraries. If a later version needs one of them, the build fails.
+- **Other solvers** that OR-Tools can include, such as GLPK, HiGHS and SCIP, are all switched off.
+
 ### Maintenance and integration
 
 | Solver | Activity **[V]** | MiniZinc integration | Known issues to handle |
 |---|---|---|---|
-| CP-SAT | Pushed 2026-12-22; won Fixed, Free, Parallel and Open in the [2026 Challenge](https://www.minizinc.org/challenge/2026/results) | FlatZinc, in the official bundle | `-n` unsupported **[T]** |
+| CP-SAT | Pushed 2026-12-22; won Fixed, Free, Parallel and Open in the [2026 Challenge](https://www.minizinc.org/challenge/2026/results) | FlatZinc, in the official bundle | `-n` unsupported. [Wrong answers](#cp-sat-and-its-flatzinc-front-end) for `inverse` with negative indexes, and for some models with a float variable **[T]** |
 | Gecode | 6.6.3 on 2026-12-14 | FlatZinc, in the official bundle (6.6.2) | None found |
 | Chuffed | 0.14.0, July 2026 | FlatZinc, in the official bundle | No GitHub Releases since 0.10.3 of 2018, only tags **[V]**. Gave wrong results for `div` and `mod` with negative numbers, which [we patch](#chuffed-division) **[T]** |
 | HiGHS | 1.16.1, December 2026 | Library loaded by MiniZinc | Overran a 5 s limit by about 3 s in one run of the official bundle. [Our build](#our-own-builds-phase-2) stopped within 0.7 s **[T]** |
@@ -214,6 +233,26 @@ Gecode 6.6.3 accepts wrong solutions of `link_set_to_booleans` when some element
 - **Limit:** Gecode refuses `inverse`, `arg_max` and `arg_min` for arrays with negative indexes, with the error "Number out of limits" **[T]**.
 
 Remove the patch when a release has a fix.
+
+### CP-SAT and its FlatZinc front end
+
+CP-SAT 9.15 fails on some small models. Found on 2026-12-25, and not patched. The errors are in the program that reads FlatZinc, not in our build: upstream's binary of 9.15 does the same **[T]**.
+
+| Model | What happens **[T]** | Cause **[V]** | Upstream on 2026-12-25 **[V]** |
+|---|---|---|---|
+| A float variable | **Wrong answers.** With `cost = 0.5 * x` and `cost` up to 3, `maximize x` gives `x = 10` instead of 6. With `-a` it finds 1 solution of 7 | A float variable with one linear equation is [taken for the objective](https://github.com/google/or-tools/blob/551ad10d94835c99e5e1e684500d3db398c0e345/ortools/flatzinc/cp_model_fz_solver.cc#L3657), and its bounds are dropped. Two float variables stop the program | Same code on `main`. No report found |
+| `inverse` with negative indexes | **Wrong answers.** Indexes from -1 give 18 solutions instead of 6, and no error. Other indexes give a false "unsatisfiable", or 729 solutions and then an error | [The translation](https://github.com/google/or-tools/blob/551ad10d94835c99e5e1e684500d3db398c0e345/ortools/flatzinc/cp_model_fz_solver.cc#L1874) expects indexes from 0 up | [Reported](https://github.com/google/or-tools/issues/5758) and [fixed](https://github.com/google/or-tools/pull/5776) on 2026-12-08, but in no release |
+| `arg_max` or `arg_min` with a fixed position | The right solutions, then an error | The final check of a solution [expects a variable](https://github.com/google/or-tools/blob/551ad10d94835c99e5e1e684500d3db398c0e345/ortools/flatzinc/checker.cc#L304) | [Reported](https://github.com/google/or-tools/issues/5849), open |
+| A set variable without a possible element | An error | An [empty domain](https://github.com/google/or-tools/blob/551ad10d94835c99e5e1e684500d3db398c0e345/ortools/flatzinc/cp_model_fz_solver.cc#L543) stops the program | [Reported](https://github.com/google/or-tools/issues/5856), open |
+| `global_cardinality` without values | An error | An empty list of values is [refused](https://github.com/google/or-tools/blob/551ad10d94835c99e5e1e684500d3db398c0e345/ortools/flatzinc/cp_model_fz_solver.cc#L2315) | Same check on `main`. No report found |
+| `mod` with a divisor that can be 0 or less | `UNKNOWN` | CP-SAT [accepts only positive divisors](https://github.com/google/or-tools/blob/551ad10d94835c99e5e1e684500d3db398c0e345/ortools/sat/cp_model_checker.cc#L327). `div` is right | Same check on `main`. No report found |
+| `subcircuit` when a town has no possible next town | `UNKNOWN` instead of "unsatisfiable" | [The translation](https://github.com/google/or-tools/blob/551ad10d94835c99e5e1e684500d3db398c0e345/ortools/flatzinc/cp_model_fz_solver.cc#L1840) leaves an empty domain, which CP-SAT calls an invalid model | Same code on `main`. No report found |
+
+- **What users should do:** choose another solver for models with float variables. CP-SAT does not support them, but it does not always say so.
+- **Correctness:** besides these cases it gave the answers that we calculated by brute force on 4,593 small random models: all solutions of 2,333, the optimum of 1,605, and 655 with `-p 8` **[T]**.
+- **`-a` can be slow.** MiniZinc leaves some helper variables free, and CP-SAT goes through all their values. For the 27 solutions of `exam_ranking/ties` it prints 55,164, of which MiniZinc drops the copies. That takes 4 s on the desktop and can take more than 10 s on GitHub's runners. Gecode, Chuffed and both Picat front ends need up to 0.2 s **[T]**.
+
+Update this table with each release of OR-Tools.
 
 ## Picat SAT
 
@@ -388,11 +427,13 @@ Tested on 2026-12-23 in the same way, with MiniZinc 2.11.1, HiGHS 1.16.1, SCIP 1
 |---|---|---|---|---|---|---|---|
 | HiGHS | Yes | Yes | Yes | **1 only** | Rejected | Yes, proved | Yes |
 | SCIP | Yes | Yes | Yes | **1 only** | Rejected | Yes, proved | Yes |
+| CP-SAT | Yes | Yes | Yes | 15, complete | Rejected | No, an error or a [wrong answer](#cp-sat-and-its-flatzinc-front-end) | Yes |
 | Picat SAT | Yes | Yes | Yes | 15, complete | 2 | No, `UNKNOWN` | Yes |
 | Picat CP | Yes | Yes | Yes | 15, complete | 2 | No, `UNKNOWN` | Yes |
 
-- **Time limit:** on the 14-mark Golomb model HiGHS stopped 0.6 s after a 3 s limit and 0.3 to 0.4 s after a 5 s limit, in 8 runs on the desktop, with one thread and with `-p 2` **[T]**. SCIP stopped within 0.1 s in 16 such runs, before it had found a solution **[T]**. Picat SAT stopped within 0.1 s in 10 runs, and had found a solution each time **[T]**. Picat CP stopped within 0.1 s in 10 runs **[T]**.
-- **Threads:** the time limit and `SIGTERM` are now tested with `-p 2` too. Gecode, Chuffed, CBC, HiGHS, SCIP, Picat SAT and Picat CP all accept the flag and leave no process behind **[T]**. Picat SAT still uses one core with `-p 4`, and so does Picat CP, to which MiniZinc does not pass the flag **[T]**. So does SCIP with `-p 4` **[T]**: MiniZinc sets SCIP's `lp/threads`, which the interface to SoPlex does not support **[V]** ([MiniZinc](https://github.com/MiniZinc/libminizinc/blob/2.11.1/solvers/MIP/MIP_scip_wrap.cpp#L817), [SCIP](https://github.com/scipopt/scip/blob/v10.1.0/src/lpi/lpi_spx.cpp)).
+- **Time limit:** on the 14-mark Golomb model HiGHS stopped 0.6 s after a 3 s limit and 0.3 to 0.4 s after a 5 s limit, in 8 runs on the desktop, with one thread and with `-p 2` **[T]**. SCIP stopped within 0.1 s in 16 such runs, before it had found a solution **[T]**. CP-SAT stopped 0.02 to 0.03 s after a 3 s limit in 10 runs, 5 of them with `-p 2`, also before it had found a solution **[T]**. Picat SAT stopped within 0.1 s in 10 runs, and had found a solution each time **[T]**. Picat CP stopped within 0.1 s in 10 runs **[T]**.
+- **Threads:** the time limit and `SIGTERM` are now tested with `-p 2` too. Gecode, Chuffed, CBC, HiGHS, SCIP, CP-SAT, Picat SAT and Picat CP all accept the flag and leave no process behind **[T]**. CP-SAT [starts 8 workers](https://github.com/google/or-tools/blob/551ad10d94835c99e5e1e684500d3db398c0e345/ortools/flatzinc/cp_model_fz_solver.cc#L3914) for `-p 2` to `-p 7`, and as many as asked for from 8 on **[T]**. With `-a` on a model without an objective it always uses one **[T]**. Picat SAT still uses one core with `-p 4`, and so does Picat CP, to which MiniZinc does not pass the flag **[T]**. So does SCIP with `-p 4` **[T]**: MiniZinc sets SCIP's `lp/threads`, which the interface to SoPlex does not support **[V]** ([MiniZinc](https://github.com/MiniZinc/libminizinc/blob/2.11.1/solvers/MIP/MIP_scip_wrap.cpp#L817), [SCIP](https://github.com/scipopt/scip/blob/v10.1.0/src/lpi/lpi_spx.cpp)).
+- **CP-SAT's memory:** on two small models it needed up to 31 MB with one worker, and up to 96 MB with 8 **[T]**.
 - **PaPILO makes SCIP faster**, so we include it. These are medians of 5 seeds on the desktop, on two [minizinc-benchmarks](https://github.com/MiniZinc/minizinc-benchmarks) problems. "Without" means that the presolver is switched off with a parameter **[T]**. Upstream's binary uses TBB in PaPILO and ours does not, which made no difference here.
 
   | Problem | Ours | Ours without PaPILO | Upstream's binary | Upstream's without PaPILO |
@@ -408,15 +449,17 @@ Tested on 2026-12-23 in the same way, with MiniZinc 2.11.1, HiGHS 1.16.1, SCIP 1
 
 On 2026-12-24 the [models](../tests/models/) with JSON instances directly included all 118 files listed in MiniZinc 2.11.1's `globals.mzn`, plus `path.mzn`. This measures library coverage. A global can have several overloads and each solver can translate it differently **[T]**.
 
-The [Python reference](../tests/conformance/reference.py) enumerates the solutions independently. A JSON instance can also fix a decision variable. For example, fixing `opens` to false in [code_pair](../tests/models/code_pair/rejected.json) leaves exactly one pair, `[2, 1]`. All seven configurations reported it infeasible **[T]**.
+The [Python reference](../tests/conformance/reference.py) enumerates the solutions independently. A JSON instance can also fix a decision variable. For example, fixing `opens` to false in [code_pair](../tests/models/code_pair/rejected.json) leaves exactly one pair, `[2, 1]`. All eight configurations reported it infeasible **[T]**.
 
-The [conformance tests](../tests/conformance/test_solvers.py) compare complete solution sets on Gecode, Chuffed and both Picat front ends. CBC, HiGHS and SCIP must return one valid solution or prove infeasibility. The float models use quarter or half units. Solvers without float support must reject them or return `UNKNOWN` without a solution. The tests also check the diagnostic for a regular expression without built-in Gecode, unequal lengths in MIP `lex_lesseq`, and reified Gecode `cumulatives` **[T]**.
+The [conformance tests](../tests/conformance/test_solvers.py) compare complete solution sets on Gecode, Chuffed, CP-SAT and both Picat front ends. CBC, HiGHS and SCIP must return one valid solution or prove infeasibility. The float models use quarter or half units. Solvers without float support must reject them or return `UNKNOWN` without a solution. The tests also check the diagnostic for a regular expression without built-in Gecode, unequal lengths in MIP `lex_lesseq`, and reified Gecode `cumulatives` **[T]**.
 
-With the [pinned versions](#pins), 35 instances had [known failures](../tests/conformance/known_failures.py) in 83 solver and instance combinations. Of these, 44 returned incorrect or incomplete answers, 21 reported false infeasibility, 6 returned `UNKNOWN`, 9 reported an error and 3 aborted during flattening. Several solvers share the same MiniZinc translation **[T]**.
+With the [pinned versions](#pins), 41 instances had [known failures](../tests/conformance/known_failures.py) in 100 solver and instance combinations on 2026-12-25, 15 of them on CP-SAT. Of the 100, 51 returned incorrect or incomplete answers, 23 reported false infeasibility, 8 returned `UNKNOWN`, 15 reported an error and 3 aborted during flattening. Several solvers share the same MiniZinc translation: 7 of CP-SAT's 15 come from it **[T]**. CP-SAT also returns `UNKNOWN` for three division models, which have no instance files and are not counted here **[T]**.
 
-| Configuration | Examples reproduced on 2026-12-24 **[T]** |
+| Configuration | Examples reproduced on 2026-12-24, and on 2026-12-25 for CP-SAT **[T]** |
 |---|---|
-| All seven | A zero-duration task consumes capacity in `kitchen_power/sparse`. The reified `span` and `alternative` reject an absent phase with no tasks. A one-column orbitope accepts an empty row. |
+| All eight | A zero-duration task consumes capacity in `kitchen_power/sparse`. The reified `span` and `alternative` reject an absent phase with no tasks. A one-column orbitope accepts an empty row. |
+| All but CP-SAT | A task that may be absent, with a duration of zero, consumes capacity in `optional_power/zero_duration`. CP-SAT has its own `cumulative` for optional tasks. |
+| CP-SAT | See the [table of its errors](#cp-sat-and-its-flatzinc-front-end). |
 | CBC, HiGHS, SCIP | A proper prefix fails `lex_less`. A subcircuit accepts town 3 in a graph of two towns. MiniZinc aborts on the optional Boolean implication in `optional_switch`. |
 | SCIP | `column_order/binary` returns columns in the wrong order. |
 | Picat SAT | `van_loads/zero_based` assigns both parcels to van 1 and reports the load in van 0. `optional_trip/two_towns` loses both solutions. |

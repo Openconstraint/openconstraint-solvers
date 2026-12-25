@@ -59,7 +59,9 @@ def test_solution_set(component, solve, instance, request):
     complete = declares(component, "all_solutions")
     args = ("-a",) if complete else ()
     model = instance.partition("/")[0] + "/model.mzn"
-    result = solve(model, "--time-limit", "10000", *args, data=instance)
+    # The limit only stops runs that never end. CP-SAT needs 4 s for exam_ranking on a fast machine,
+    # because it finds each solution about 2,000 times, and more than 10 s on GitHub's runners.
+    result = solve(model, "--time-limit", "60000", *args, data=instance)
     problems = checkers.solution_set_problems(result, reference.stored(instance), complete)
     if model in {"tariff/model.mzn", "bulk_order/model.mzn"} and not declares(
         component, "float_vars"

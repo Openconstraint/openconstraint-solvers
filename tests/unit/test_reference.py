@@ -20,6 +20,8 @@ COUNTS = {
     "chuffed_powers/tight_value.json": 7,
     "chuffed_powers/wide_value.json": 1,
     "chuffed_priority/three.json": 8,
+    "chuffed_tree/equal_costs.json": 3,  # the cheapest edge and two of three equal ones
+    "chuffed_tree/one_node.json": 1,
     "chuffed_tree/triangle.json": 1,
     "club_quorum/majority.json": 4,
     "code_pair/rejected.json": 1,
@@ -58,6 +60,7 @@ COUNTS = {
     "guest_numbers/tables.json": 15,  # partitions of four guests
     "island_bridges/no_circle.json": 17,  # 8 edgeless, 6 with one edge, 3 with two
     "knight_moves/two_on_3x3.json": 16,
+    "lamp_rows/two.json": 1,  # only the first lamp of each row
     "light_parity/none.json": 1,
     "light_parity/one_on.json": 1,
     "light_parity/three.json": 8,
@@ -84,6 +87,7 @@ COUNTS = {
     "powers/positive.json": 9,
     "powers/signed.json": 20,
     "price_cap/capped.json": 7,
+    "price_cap/loose.json": 3,
     "price_cap/signed.json": 7,
     "prize_tour/four_nodes.json": 13,
     "quotient/mixed_div.json": 28,

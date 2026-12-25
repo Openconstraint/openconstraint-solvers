@@ -12,7 +12,7 @@ these are still what the functions find. After adding an instance, store its sol
 import json
 from collections.abc import Callable, Iterable, Iterator, Sequence
 from inspect import signature
-from itertools import combinations, pairwise, permutations, product
+from itertools import combinations, compress, pairwise, permutations, product
 from math import gcd, prod
 from pathlib import Path
 
@@ -1882,8 +1882,29 @@ def glove_pairs(swap: bool) -> Iterator[dict]:
             yield {"glove": [a, b]}
 
 
-def parcel_price(lightest: int) -> Iterator[dict]:
+def parcel_price(lightest: int, rejected: set[int]) -> Iterator[dict]:
     for weight in range(lightest, 5):
+        # A price that is needed must fit into 0..8. No rule needs one that does not.
+        dear: bool = weight + 1 > 3
+        rule: list[bool] = [
+            weight > 0 and dear,
+            weight > 0 and dear,
+            0 < weight < 4 and weight + 1 > 2 and 3 - weight < 2,
+            0 < weight < 4 and 3 - weight > 0,
+            all(weight - i < 3 for i in (1, 2) if weight > i),
+            weight <= 0 or dear,
+            weight <= 0 or dear,
+            weight > 0 and (weight > 3 or 3 - weight > 1),
+            weight <= 0 or dear,
+            weight <= 0 or not (weight < 4 and 3 - weight > 1),
+            weight <= 0 or not (weight > 3 and weight + 1 > 3),
+            weight > 0 and dear,
+            weight <= 0 or dear,
+            weight > 0 and not dear,
+            weight <= 0 or not dear,
+        ]
+        if any(rule[i - 1] for i in rejected):
+            continue
         yield {
             "weight": weight,
             "heavy": weight in (3, 4),
@@ -1891,6 +1912,7 @@ def parcel_price(lightest: int) -> Iterator[dict]:
             "rounded": weight <= 0 or weight == 2,
             "costly": weight in (2, 3, 4),
             "exact": weight in (-2, -1, 0, 1, 3, 4),
+            "rule": rule,
         }
 
 
@@ -1915,6 +1937,16 @@ def badge_grid(width: int) -> Iterator[dict]:
             "in_order": top <= bottom,
             "columns": columns == sorted(columns),
         }
+
+
+def lamp_rows(
+    lamps: int, max_power: int, min_light: int, power: list[list[int]], light: list[list[int]]
+) -> Iterator[dict]:
+    for top, bottom in product(product((False, True), repeat=lamps), repeat=2):
+        used: int = sum(sum(compress(p, row)) for p, row in zip(power, (top, bottom), strict=True))
+        seen: int = sum(sum(compress(b, row)) for b, row in zip(light, (top, bottom), strict=True))
+        if top <= bottom and used <= max_power and seen >= min_light:
+            yield {"on": [top, bottom]}
 
 
 def badge_numbers(people: int) -> Iterator[dict]:
@@ -2084,11 +2116,26 @@ def chuffed_pattern(greedy: bool) -> Iterator[dict]:
             yield {"shift": shift}
 
 
-def chuffed_tree(weight: list[int]) -> Iterator[dict]:
-    # Any two edges span the triangle.
-    for omitted, cost in enumerate(weight):
-        if cost == max(weight):
-            yield {"edge": [i != omitted for i in range(3)], "total": sum(weight) - cost}
+def chuffed_tree(
+    nodes: int, from_node: list[int], to_node: list[int], weight: list[int]
+) -> Iterator[dict]:
+    trees: list[tuple[int, tuple[int, ...]]] = []
+    for chosen in combinations(range(len(weight)), nodes - 1):
+        # Without a cycle, each edge joins two parts that were separate until then.
+        part: list[int] = list(range(nodes + 1))
+        for edge in chosen:
+            old: int = part[from_node[edge]]
+            new: int = part[to_node[edge]]
+            if old == new:
+                break
+            part = [new if number == old else number for number in part]
+        else:
+            trees.append((sum(weight[edge] for edge in chosen), chosen))
+    lowest: int = min((cost for cost, _ in trees), default=0)
+    for cost, chosen in trees:
+        if cost == lowest:
+            edges: list[bool] = [edge in chosen for edge in range(len(weight))]
+            yield {"node": [True] * nodes, "edge": edges, "total": cost}
 
 
 def chuffed_powers(

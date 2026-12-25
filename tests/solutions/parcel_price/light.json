@@ -1,7 +1,7 @@
 [
-{"cheap": true, "costly": false, "exact": false, "heavy": false, "rounded": true, "weight": -3},
-{"cheap": true, "costly": false, "exact": true, "heavy": false, "rounded": false, "weight": 1},
-{"cheap": true, "costly": false, "exact": true, "heavy": false, "rounded": true, "weight": -1},
-{"cheap": true, "costly": false, "exact": true, "heavy": false, "rounded": true, "weight": -2},
-{"cheap": true, "costly": false, "exact": true, "heavy": false, "rounded": true, "weight": 0}
+{"cheap": true, "costly": false, "exact": false, "heavy": false, "rounded": true, "rule": [false, false, false, false, true, true, true, false, true, true, true, false, true, false, true], "weight": -3},
+{"cheap": true, "costly": false, "exact": true, "heavy": false, "rounded": false, "rule": [false, false, false, true, true, false, false, true, false, false, true, false, false, true, true], "weight": 1},
+{"cheap": true, "costly": false, "exact": true, "heavy": false, "rounded": true, "rule": [false, false, false, false, true, true, true, false, true, true, true, false, true, false, true], "weight": -1},
+{"cheap": true, "costly": false, "exact": true, "heavy": false, "rounded": true, "rule": [false, false, false, false, true, true, true, false, true, true, true, false, true, false, true], "weight": -2},
+{"cheap": true, "costly": false, "exact": true, "heavy": false, "rounded": true, "rule": [false, false, false, false, true, true, true, false, true, true, true, false, true, false, true], "weight": 0}
 ]

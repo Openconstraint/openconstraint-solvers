@@ -1,8 +1,10 @@
-Do not crash on a float variable whose domain is a set with gaps.
+Do not crash on an optional float variable whose domain is a set with gaps.
 
-MiniZinc wrote set_in for it, which exists only for integers, and var_dom if the variable is
-optional, which does not exist for floats either. It then used the missing function. Write the
-constraint that it already uses for such a domain elsewhere.
+MiniZinc wrote var_dom for it, which the library does not have for optional floats, and then used
+the missing function. Write the constraint that it already uses for such a domain elsewhere.
+
+If the variable is not optional, use this constraint too. MiniZinc comes there only in its
+debugging mode, -g, where set_in also works.
 
 --- a/lib/flatten.cpp
 +++ b/lib/flatten.cpp
@@ -32,7 +34,7 @@ constraint that it already uses for such a domain elsewhere.
 +      } else if (fsv->empty()) {
 +        envi.fail();
        } else {
-+        // set_in is only for integers
++        // The same constraint as for an optional variable
          auto sl = make<SetLit>(iloc, fsv);
 -        calls.emplace_back(Call::a(iloc, envi.constants.ids.set_.in, {vd->id(), sl}));
 +        calls.emplace_back(

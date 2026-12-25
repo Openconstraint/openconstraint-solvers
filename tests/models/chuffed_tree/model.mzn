@@ -1,8 +1,13 @@
-% A triangle with distinct weights has exactly one minimum spanning tree.
+% A minimum spanning tree has all nodes, and no other tree costs less. Edges can cost less than
+% nothing.
 include "chuffed.mzn";
-array[1..3] of int: weight;
-array[1..3] of var bool: edge;
-var 0..sum(weight): total;
-constraint chuffed_minimal_spanning_tree(3, 3, [1,2,1], [2,3,3], weight,
-                                          [true,true,true], edge, total);
+int: nodes;
+array[int] of int: from_node;
+array[index_set(from_node)] of int: to_node;
+array[index_set(from_node)] of int: weight;
+array[1..nodes] of var bool: node;
+array[index_set(from_node)] of var bool: edge;
+var sum(w in weight)(min(w, 0))..sum(w in weight)(max(w, 0)): total;
+constraint chuffed_minimal_spanning_tree(nodes, length(weight), from_node, to_node, weight,
+                                          node, edge, total);
 solve satisfy;

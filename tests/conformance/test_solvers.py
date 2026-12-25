@@ -489,6 +489,63 @@ def test_large_float_bound(component, solve, high_cost: float, expected_x: int):
     assert result.solutions[-1]["x"] == expected_x
 
 
+@pytest.mark.parametrize(
+    "form",
+    [
+        "xorall",
+        "iffall",
+        "bool2int",
+        "sum",
+        "count",
+        "predicate",
+        "predicate_array",
+        "index",
+        "tuple",
+        "concatenation",
+        "array1d",
+        "equal_arrays",
+        "order_of_arrays",
+        "local_array",
+        "nested_local_array",
+        "branch",
+    ],
+)
+def test_unneeded_local_variable(solve, form: str):
+    """MiniZinc must refuse a local variable that may be unneeded, and not lose weights silently."""
+    result: Result = solve("unneeded_price/model.mzn", "-D", f'form = "{form}";')
+    assert (result.solutions, result.status, result.exit_code) == ([], None, 1)
+    assert len(result.errors) == 1
+    assert "free variable in non-positive context" in result.errors[0]
+
+
+@pytest.mark.parametrize("bound", ["lowest", "highest"])
+def test_chuffed_zero_divisor(make_target, project, pytestconfig, bound: str):
+    """In FlatZinc the divisor can still be 0. MiniZinc excludes it before it calls the solver."""
+    if pytestconfig.getoption("--solver") not in (None, "chuffed"):
+        pytest.skip("another solver was chosen")
+    solver: str = project.components["chuffed"].solver.id
+    result: Result = make_target().solve(solver, f"chuffed_zero_divisor/{bound}.fzn")
+    assert (result.status, result.solutions, result.bad_lines) == ("UNSATISFIABLE", [], [])
+    assert (result.errors, result.exit_code) == ([], 0)
+
+
+@pytest.mark.parametrize(
+    ("from_node", "to_node"),
+    [([1, 2, 1], [2, 3, 2]), ([1, 2, 2], [2, 3, 1]), ([1, 2, 3], [2, 3, 3])],
+    ids=["same", "reversed", "loop"],
+)
+def test_chuffed_tree_refuses(
+    make_target, project, pytestconfig, from_node: list[int], to_node: list[int]
+):
+    """Chuffed finds an edge by its nodes, so it would lose trees or crash for these graphs."""
+    if pytestconfig.getoption("--solver") not in (None, "chuffed"):
+        pytest.skip("another solver was chosen")
+    solver: str = project.components["chuffed"].solver.id
+    graph: str = f"nodes = 3; from_node = {from_node}; to_node = {to_node}; weight = [2, 1, 2];"
+    result: Result = make_target().solve(solver, "chuffed_tree/model.mzn", "-a", "-D", graph)
+    assert (result.solutions, result.status) == ([], "ERROR")
+
+
 def test_cumulative(solve):
     result = solve("cumulative01/model.mzn")
     assert len(result.solutions) == 1

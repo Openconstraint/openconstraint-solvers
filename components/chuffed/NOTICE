@@ -9,10 +9,13 @@ positive and negative values instead of failing with "Cannot handle non-sign-fix
 solutions.
 04-power-bounds.patch: int_pow with a variable exponent does not lose solutions, accept wrong ones
 or crash on large powers.
+05-value-choice-is-a-hint.patch: indomain_middle and indomain_random are ignored with a warning
+instead of stopping the solver.
 06-minimum-spanning-tree.patch: chuffed_minimal_spanning_tree does not crash, and accepts only
 minimum spanning trees with their cost.
 07-implied-all-different.patch: all_different does not crash or lose solutions in a condition, as in
 "b -> all_different(x)".
+08-int-pow-signs.patch: int_pow accepts a negative base and an exponent of 0 or less.
 
 Chuffed contains code from other projects. Their notices are only in the source files, so they
 are repeated here.

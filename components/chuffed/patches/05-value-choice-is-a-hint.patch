@@ -1,0 +1,29 @@
+Do not stop at indomain_middle and indomain_random.
+
+A search annotation is only advice. Chuffed already ignores other value choices that it does not
+know, with a warning. Do the same for these two.
+
+--- a/chuffed/flatzinc/flatzinc.cpp
++++ b/chuffed/flatzinc/flatzinc.cpp
+@@ -110,10 +110,6 @@ ValBranch ann2ivalsel(AST::Node* ann) {
+ 		if (s->id == "indomain_max") {
+ 			return VAL_MAX;
+ 		}
+-		// if (s->id == "indomain_middle") return VAL_MIDDLE;
+-		if (s->id == "indomain_middle") {
+-			CHUFFED_ERROR("The value choice annotation 'indomain_middle' is not supported yet!\n");
+-		}
+ 		if (s->id == "indomain_median") {
+ 			return VAL_MEDIAN;
+ 		}
+@@ -123,10 +119,6 @@ ValBranch ann2ivalsel(AST::Node* ann) {
+ 		if (s->id == "indomain_reverse_split") {
+ 			return VAL_SPLIT_MAX;
+ 		}
+-		// if (s->id == "indomain_random") return VAL_RANDOM;
+-		if (s->id == "indomain_random") {
+-			CHUFFED_ERROR("The value choice annotation 'indomain_random' is not supported yet!\n");
+-		}
+ 	}
+ 	std::cerr << "% Warning, ignored search annotation: ";
+ 	ann->print(std::cerr);

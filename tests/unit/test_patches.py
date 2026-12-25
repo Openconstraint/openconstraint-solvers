@@ -50,6 +50,11 @@ DETECTED_BY: dict[str, tuple[str, ...]] = {
     # Without the check for a graph in two parts, Chuffed finds the same answer later. The last two
     # tests need only the check for two edges between the same nodes. Without the whole patch,
     # Chuffed crashes on every graph, which they cannot tell from an error message.
+    "chuffed/patches/05-value-choice-is-a-hint.patch": (
+        "test_search_strategy[chuffed-indomain_middle]",
+        "test_search_strategy[chuffed-indomain_random]",
+        "test_search_strategy[chuffed-bool_search_random]",
+    ),
     "chuffed/patches/06-minimum-spanning-tree.patch": (
         "test_solution_set[chuffed-chuffed_tree/equal_costs.json]",
         "test_solution_set[chuffed-chuffed_tree/one_node.json]",
@@ -68,6 +73,7 @@ DETECTED_BY: dict[str, tuple[str, ...]] = {
         "test_solution_set[chuffed-separate_rooms/two_groups.json]",
         "test_chuffed_without_explanations",
     ),
+    "chuffed/patches/08-int-pow-signs.patch": ("test_solution_set[chuffed-powers/signed.json]",),
     "gecode/patches/01-channel-set-to-booleans.patch": (
         "test_solution_set[gecode-prize_tour/little_time.json]",
     ),

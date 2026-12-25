@@ -1,0 +1,47 @@
+Let int_pow take a negative base, and an exponent of 0 or less.
+
+Chuffed can raise only a non-negative base to a positive exponent, and stops with an error
+otherwise. For other signs, the library now takes the power of the absolute value, and adds the
+sign. The propagator is registered a second time, as chuffed_int_pow, so that int_pow can use it.
+04-power-bounds.patch corrects the propagator itself.
+
+--- a/chuffed/flatzinc/mznlib/redefinitions.mzn
++++ b/chuffed/flatzinc/mznlib/redefinitions.mzn
+@@ -89,6 +89,27 @@ predicate array_bool_xor(array[int] of var bool: bs) =
+ predicate int_mod(var int: x, var int: y, var int: z) =
+   x=(x div y)*y+z;
+ 
++% Chuffed can raise only a non-negative base to a positive exponent. Otherwise, let it raise the
++% absolute value of the base, and add the sign and the cases y = 0 and y < 0. MiniZinc defines
++% pow(x, y) as 1 div pow(x, -y) for y < 0, and excludes x = 0 there itself.
++predicate chuffed_int_pow(var int: x, var int: y, var int: z);
++predicate int_pow(var int: x, var int: y, var int: z) =
++  if lb(x) >= 0 /\ lb(y) > 0 then
++    chuffed_int_pow(x, y, z)
++  else
++    let {
++      var int: base = abs(x);
++      var int: exponent = max(y, 1);
++      var 0..max([ub(base), abs(lb(z)), abs(ub(z))]): power;
++      var bool: negative = (x < 0 /\ y mod 2 != 0);
++      constraint chuffed_int_pow(base, exponent, power);
++    } in
++      z = if y > 0 then if negative then -power else power endif
++        elseif y = 0 \/ x = 1 then 1
++        elseif x = -1 then if negative then -1 else 1 endif
++        else 0 endif
++  endif;
++
+ predicate bool_eq_imp(var bool: a, var bool: b, var bool: r);
+ predicate int_eq_imp(var int: a, var int: b, var bool: r);
+ predicate int_ne_imp(var int: a, var int: b, var bool: r);
+--- a/chuffed/flatzinc/registry.cpp
++++ b/chuffed/flatzinc/registry.cpp
+@@ -1995,6 +1995,7 @@ public:
+ 		registry().add("int_plus", &p_int_plus);
+ 		registry().add("int_minus", &p_int_minus);
+ 		registry().add("int_pow", &p_int_pow);
++		registry().add("chuffed_int_pow", &p_int_pow);
+ 		registry().add("int_times", &p_int_times);
+ 		registry().add("int_div", &p_int_div);
+ 		registry().add("int_mod", &p_int_mod);

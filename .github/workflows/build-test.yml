@@ -114,6 +114,11 @@ jobs:
           path: component-images
           merge-multiple: true
       - run: for file in component-images/*.tar; do "$OCS_ENGINE" load --input "$file"; done
+      # Our copy of the base image needs a login. If this fails, `ocs assemble` uses the upstream one.
+      - run: echo "$TOKEN" | "$OCS_ENGINE" login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+        env:
+          TOKEN: ${{ github.token }}
+        continue-on-error: true
       - run: uv run ocs assemble --no-build
       - run: uv run ocs test --target ${{ matrix.target }}
 

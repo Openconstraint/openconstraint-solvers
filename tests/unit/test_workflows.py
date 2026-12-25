@@ -26,6 +26,7 @@ def inputs_of(job: dict, action: str) -> list[dict]:
 
 def test_workflows_are_there():
     assert set(WORKFLOWS) == {
+        "base-image.yml",
         "build-test.yml",
         "full-tests.yml",
         "master.yml",
@@ -66,7 +67,7 @@ def test_only_pull_requests_skip_the_builds_and_the_conformance_tests():
     full: dict[str, bool] = {
         name: workflow["jobs"]["build-test"]["with"]["full"]
         for name, workflow in WORKFLOWS.items()
-        if name != "build-test.yml"
+        if name not in ("base-image.yml", "build-test.yml")
     }
     assert full.pop("pull-request.yml") is False
     assert set(full.values()) == {True}
@@ -82,6 +83,35 @@ def test_each_workflow_has_its_own_trigger():
     assert WORKFLOWS["pull-request.yml"][True] == {"pull_request": None}
     assert WORKFLOWS["merge-queue.yml"][True] == {"merge_group": None}
     assert WORKFLOWS["full-tests.yml"][True] == {"workflow_dispatch": None}
+
+
+def test_the_base_image_is_updated_on_sundays_through_a_pull_request():
+    workflow: dict = WORKFLOWS["base-image.yml"]
+    schedule: list[dict[str, str]] = workflow[True]["schedule"]
+    assert [entry["cron"].split()[2:] for entry in schedule] == [["*", "*", "0"]]
+    assert set(workflow[True]) == {"schedule", "workflow_dispatch"}
+    # Only this job may write, and only when it runs the code on `master`.
+    assert workflow["permissions"] == {}
+    (job,) = workflow["jobs"].values()
+    assert job["if"] == "github.ref == 'refs/heads/master'"
+    assert job["permissions"] == {
+        "contents": "write",
+        "packages": "write",
+        "pull-requests": "write",
+    }
+    runs: str = "\n".join(str(step.get("run")) for step in job["steps"])
+    assert "uv run ocs update-base-image" in runs
+    assert "gh pr create" in runs
+    assert "gh pr merge" not in runs
+
+
+def test_the_base_image_is_pulled_with_a_login():
+    # Without it our copy cannot be read, and `ocs assemble` uses the upstream registry.
+    steps: list[dict] = WORKFLOWS["build-test.yml"]["jobs"]["test"]["steps"]
+    commands: list[str] = [str(step.get("run")) for step in steps]
+    (login,) = [i for i, command in enumerate(commands) if " login ghcr.io " in command]
+    assert login < commands.index("uv run ocs assemble --no-build")
+    assert steps[login]["continue-on-error"] is True
 
 
 def test_the_required_checks_stand_for_all_tests():

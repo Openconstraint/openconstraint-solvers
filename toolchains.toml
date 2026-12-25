@@ -1,4 +1,5 @@
-# Quay.io and the AWS public mirror, because Docker Hub limits anonymous pulls.
+# Quay.io and the AWS public mirror, because Docker Hub limits anonymous pulls. A workflow updates
+# base_image every Sunday, and `ocs assemble` prefers our own copy of it.
 build_image  = "quay.io/pypa/manylinux_2_28_x86_64@sha256:70ef1f19865cfe172f19bc340a8937d119f29a00822803ae3f1880a6e5ae4de7"
 base_image   = "public.ecr.aws/docker/library/debian@sha256:faa19aad47c2bab02ff384beff2e98af8a452d6a089015a639b502e123d48979"
 platform     = "linux-amd64"

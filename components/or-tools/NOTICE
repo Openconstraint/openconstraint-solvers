@@ -1,3 +1,9 @@
+This build of OR-Tools is modified. The changes are the files in components/or-tools/patches/ of
+https://github.com/Openconstraint/openconstraint-solvers, under the same licence as OR-Tools:
+
+01-inverse-with-negative-indexes.patch: inverse is right for arrays whose indexes start below 0,
+instead of accepting wrong solutions or finding none.
+
 OR-Tools and Abseil contain code from other projects. Their notices are not in these sources, so
 they are repeated here.
 

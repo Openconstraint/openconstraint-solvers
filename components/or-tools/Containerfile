@@ -4,6 +4,7 @@ FROM ${BUILD_IMAGE} AS build
 ARG JOBS=4
 COPY sources/ /sources/
 COPY files/ /files/
+COPY patches/ /patches/
 # OR-Tools downloads its dependencies, patches them and links them as shared libraries. With our own
 # copies CMake skips the patches, so they are applied here. The two options that ask for shared
 # libraries cannot be set from outside. Without the grep, sed would not notice a changed name.
@@ -17,6 +18,9 @@ RUN for name in or-tools abseil bzip2 protobuf zlib; do \
       zlib:ZLIB-v1.3.1; do \
       patch -d "/src/${patch%%:*}" -p1 --fuzz=0 \
         < "/src/or-tools/patches/${patch#*:}.patch" || exit 1; \
+    done \
+ && for patch in /patches/*.patch; do \
+      patch -d /src/or-tools -p1 --fuzz=0 < "${patch}" || exit 1; \
     done \
  && for option in BUILD_SHARED_LIBS protobuf_BUILD_SHARED_LIBS; do \
       grep -q "set(${option} ON)" /src/or-tools/cmake/dependencies/CMakeLists.txt \

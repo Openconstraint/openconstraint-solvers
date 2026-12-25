@@ -41,10 +41,10 @@ WRONG_ANSWERS = {
 # Each of these has at least one solution.
 FALSE_UNSAT = {
     "code_pair/rejected.json": (ALL | CP_SAT, "negated nondeterministic MDD"),
-    "gift_exchange/negative.json": (CP_SAT, "inverse with negative indexes"),
     "guest_numbers/negative.json": ({"picat"}, "negative seq_precede_chain"),
     "kitchen_power/zero_duration.json": ({"picat"}, "zero duration consumes power"),
     "meeting_room/both_empty.json": ({"chuffed"}, "strict disjunction of empty tasks"),
+    "new_numbers/three_rooms.json": (CP_SAT, "presolve of inverse with shifted copies"),
     "optional_power/zero_duration.json": (ALL, "zero duration consumes power"),
     "optional_trip/two_towns.json": ({"picat"}, "optional circuit loses both tours"),
     "word_order/prefix.json": (MIP, "lex_less rejects a proper prefix"),
@@ -82,7 +82,6 @@ ERRORS = {
 # These print solutions before the error. Counts include invalid solutions.
 LATE_ERRORS = {
     "first_index/fixed_place.json": (CP_SAT, 2, "fixed position in arg_max"),
-    "first_index/negative.json": (CP_SAT, 729, "inverse with negative indexes"),
 }
 
 

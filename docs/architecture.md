@@ -404,7 +404,7 @@ Two GitHub behaviours matter here **[V]**:
 Two things are still open **[O]**:
 
 - The first copy is made when the workflow first runs, on a Sunday or by hand with `gh workflow run base-image.yml`. Until then AWS is used, and a pull from our copy is untested.
-- The workflow can open a pull request only if the repository allows it: Settings > Actions > General > "Allow GitHub Actions to create and approve pull requests". On 2026-12-25 this was off **[T]**. Without it the last step fails, after the copy is made.
+- The workflow has not opened a pull request yet. It needs the setting "Allow GitHub Actions to create and approve pull requests" under Settings > Actions > General, first in the organization and then in the repository. Both have been on since 2026-12-25 **[T]**. Without it the last step would fail, after the copy is made.
 
 ## Releases
 

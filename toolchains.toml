@@ -7,4 +7,4 @@ cpu_baseline = "x86-64"
 # Licences that we may redistribute, by SPDX id. AGPL is left out on purpose, see AGENTS.md.
 # SPDX has no id for two of them: Espresso's asks only for its notice, and CMPL-1.1 is Cisco's
 # version of the MPL-1.1.
-allowed_licenses = ["Apache-2.0", "BSD-2-Clause", "BSD-3-Clause", "BSL-1.0", "EPL-1.0", "EPL-2.0", "HPND", "LicenseRef-CMPL-1.1", "LicenseRef-Espresso", "MIT", "MPL-2.0", "Unicode-DFS-2016", "Zlib"]
+allowed_licenses = ["Apache-2.0", "BSD-2-Clause", "BSD-3-Clause", "BSL-1.0", "EPL-1.0", "EPL-2.0", "HPND", "LicenseRef-CMPL-1.1", "LicenseRef-Espresso", "MIT", "MPL-2.0", "Unicode-DFS-2016", "Zlib", "bzip2-1.0.6"]

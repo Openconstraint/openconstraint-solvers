@@ -1,0 +1,49 @@
+# check=skip=InvalidDefaultArgInFrom
+ARG BUILD_IMAGE
+FROM ${BUILD_IMAGE} AS build
+ARG JOBS=4
+COPY sources/ /sources/
+COPY files/ /files/
+# OR-Tools downloads its dependencies, patches them and links them as shared libraries. With our own
+# copies CMake skips the patches, so they are applied here. The two options that ask for shared
+# libraries cannot be set from outside. Without the grep, sed would not notice a changed name.
+# Only parsers of other file formats use RE2. The program does not need them, so both are left out.
+# Without CMAKE_SKIP_RPATH the program would look for libraries in lib/, which solvers do not share.
+RUN for name in or-tools abseil bzip2 protobuf zlib; do \
+      mkdir -p "/src/${name}" \
+      && tar -xzf "/sources/${name}.tar.gz" -C "/src/${name}" --strip-components=1 || exit 1; \
+    done \
+ && for patch in abseil:abseil-cpp-20250814.1 bzip2:bzip2 protobuf:protobuf-v33.1 \
+      zlib:ZLIB-v1.3.1; do \
+      patch -d "/src/${patch%%:*}" -p1 --fuzz=0 \
+        < "/src/or-tools/patches/${patch#*:}.patch" || exit 1; \
+    done \
+ && for option in BUILD_SHARED_LIBS protobuf_BUILD_SHARED_LIBS; do \
+      grep -q "set(${option} ON)" /src/or-tools/cmake/dependencies/CMakeLists.txt \
+      && sed -i "s/set(${option} ON)/set(${option} OFF)/" \
+           /src/or-tools/cmake/dependencies/CMakeLists.txt || exit 1; \
+    done \
+ && rm $(grep -rl --include='*.cc' 're2/re2.h' /src/or-tools/ortools) \
+ && OR_TOOLS_PATCH=0 cmake -S /src/or-tools -B /build -DCMAKE_BUILD_TYPE=Release \
+      -DCMAKE_INSTALL_PREFIX=/install -DCMAKE_INSTALL_LIBDIR=lib -DCMAKE_SKIP_RPATH=ON \
+      -DCMAKE_EXE_LINKER_FLAGS="-static-libstdc++ -static-libgcc -Wl,--as-needed" \
+      -DBUILD_SHARED_LIBS=OFF -DENABLE_SHARED_LIB=OFF -DENABLE_STATIC_LIB=ON \
+      -DBUILD_CXX=ON -DBUILD_FLATZINC=ON -DBUILD_MATH_OPT=OFF \
+      -DBUILD_SAMPLES=OFF -DBUILD_EXAMPLES=OFF -DBUILD_TESTING=OFF \
+      -DUSE_COINOR=OFF -DUSE_CPLEX=OFF -DUSE_GLPK=OFF -DUSE_GUROBI=OFF -DUSE_HIGHS=OFF \
+      -DUSE_PDLP=OFF -DUSE_SCIP=OFF -DUSE_XPRESS=OFF \
+      -DBUILD_DEPS=ON -DFETCHCONTENT_FULLY_DISCONNECTED=ON \
+      -DFETCHCONTENT_SOURCE_DIR_ABSL=/src/abseil \
+      -DFETCHCONTENT_SOURCE_DIR_BZIP2=/src/bzip2 \
+      -DFETCHCONTENT_SOURCE_DIR_EIGEN3=/files/eigen \
+      -DFETCHCONTENT_SOURCE_DIR_PROTOBUF=/src/protobuf \
+      -DFETCHCONTENT_SOURCE_DIR_RE2=/files/re2 \
+      -DFETCHCONTENT_SOURCE_DIR_ZLIB=/src/zlib \
+ && cmake --build /build -j "${JOBS}" --target fzn \
+ && install -D -t /tree/bin /build/bin/fzn-cp-sat && strip /tree/bin/fzn-cp-sat \
+ && install -D -m 644 -t /tree/share/minizinc/solvers /build/cp-sat.msc \
+ && install -D -m 644 -t /tree/share/minizinc/cp-sat /src/or-tools/ortools/flatzinc/mznlib/*.mzn
+
+FROM scratch
+COPY --from=build /tree/ /tree/
+COPY licenses/ /tree/licenses/

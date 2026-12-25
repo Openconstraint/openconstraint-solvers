@@ -62,6 +62,7 @@ COUNTS = {
     "memberships/two.json": 16,
     "nonogram/diamond.json": 1,
     "nurse_rostering/five_days.json": 20,
+    "optional_branch/default.json": 6,
     "optional_division/missing.json": 18,
     "optional_globals/small.json": 10,
     "optional_groups/singleton.json": 9,
@@ -85,6 +86,9 @@ COUNTS = {
     "reified_sets/basic.json": 16,
     "reified_sets/partition.json": 16,
     "repair_schedule/short_or_long.json": 16,
+    "repeated_sets/intersect_unsat.json": 0,
+    "repeated_sets/singleton.json": 4,
+    "repeated_sets/union_unsat.json": 0,
     "round_trip/circuit.json": 6,  # fix one town, permute the other three
     "score_ranking/around_zero.json": 19,
     "score_ranking/fixed_lowest.json": 2,

@@ -1,0 +1,19 @@
+Keep an equality with an optional value in its branch when the result cannot be absent.
+
+MiniZinc can turn "if b then z = 1 else z = y endif" into a conditional defining z.
+It gives the array of branch values the type of z. If only y is optional, this loses
+its presence flag and can leave an undeclared name in FlatZinc. Flatten the equality
+as a condition instead, so y has to be present only when that branch is taken.
+
+--- a/lib/flatten/flatten_ite.cpp
++++ b/lib/flatten/flatten_ite.cpp
+@@ -61,6 +61,9 @@
+         other = bo->lhs();
+       }
+       if (ident != nullptr && ident != env.constants.absent &&
++          // The branch array has the type of the result. Keep an optional value
++          // in its equality if the result cannot represent absence.
++          (ident->type().isOpt() || Expression::type(other).isPresent()) &&
+           eq_branches.find(ident) == eq_branches.end()) {
+         auto it = eq_occurrences.find(ident);
+         if (it == eq_occurrences.end()) {

@@ -1,0 +1,97 @@
+Keep inequalities that involve an alias of a set membership variable.
+
+For x = y, VarOccurrences counts an inequality on x as a use of x, and the declaration of x
+as a use of y. The linear chain compressor followed the alias and counted the inequality as a
+use of y instead. It could then mistake another use of y for part of the chain and remove a
+necessary inequality. This let t intersect s contain elements missing from t.
+
+Use the declaration named in each term throughout chain compression. Id::decl still follows
+redirects from unification. The existing check for a definition now protects x.
+
+--- a/lib/chain_compressor.cpp
++++ b/lib/chain_compressor.cpp
+@@ -359,6 +359,14 @@
+   return nullptr;
+ }
+ 
++// Count uses of the same declaration as VarOccurrences. For x = y, an inequality
++// mentioning x is not a direct use of y. Following the alias can hide other uses
++// of y and the output annotation on x.
++static VarDecl* linearVar(Expression* e) {
++  auto* id = Expression::dynamicCast<Id>(e);
++  return id == nullptr ? nullptr : id->decl();
++}
++
+ bool LECompressor::trackItem(Item* i) {
+   if (i->removed()) {
+     return false;
+@@ -377,7 +385,7 @@
+           if (as->type().isIntArray()) {
+             if (eval_int(_env, (*as)[j]) > IntVal(0)) {
+               // Check if left hand side is a variable (could be constant)
+-              if (auto* decl = Expression::dynamicCast<VarDecl>(follow_id_to_decl((*bs)[j]))) {
++              if (auto* decl = linearVar((*bs)[j])) {
+                 storeItem(decl, i);
+                 added = true;
+               }
+@@ -385,7 +393,7 @@
+           } else {
+             if (eval_float(_env, (*as)[j]) > FloatVal(0)) {
+               // Check if left hand side is a variable (could be constant)
+-              if (auto* decl = Expression::dynamicCast<VarDecl>(follow_id_to_decl((*bs)[j]))) {
++              if (auto* decl = linearVar((*bs)[j])) {
+                 storeItem(decl, i);
+                 added = true;
+               }
+@@ -400,11 +408,8 @@
+     if (Expression* vde = vdi->e()->e()) {
+       if (auto* call = Expression::dynamicCast<Call>(vde)) {
+         if (call->id() == _env.constants.ids.int2float) {
+-          if (auto* vd = Expression::dynamicCast<VarDecl>(follow_id_to_decl(call->arg(0)))) {
+-            auto* alias = Expression::dynamicCast<VarDecl>(follow_id_to_decl(vdi->e()));
+-            if (alias != nullptr) {
+-              _aliasMap[vd] = alias;
+-            }
++          if (auto* vd = linearVar(call->arg(0))) {
++            _aliasMap[vd] = vdi->e();
+           }
+         }
+       }
+@@ -435,7 +440,7 @@
+             if (!Expression::isa<Id>((*bs)[i])) {
+               break;
+             }
+-            auto* neg = Expression::dynamicCast<VarDecl>(follow_id_to_decl((*bs)[i]));
++            auto* neg = linearVar((*bs)[i]);
+             if (neg == nullptr || neg->e() != nullptr) {
+               ++it;
+               continue;
+@@ -467,7 +472,7 @@
+               compress = compress && (lhs_occurences > 0) && (occurrences == lhs_occurences + 1);
+             }
+ 
+-            auto* pos = Expression::dynamicCast<VarDecl>(follow_id_to_decl((*bs)[1 - i]));
++            auto* pos = linearVar((*bs)[1 - i]);
+             if ((pos != nullptr) && compress) {
+               rhs = neg;
+               lhs = pos;
+@@ -559,8 +564,7 @@
+   Ref<ArrayLit> al_x = eval_array_lit(_env, call->arg(1));
+   std::vector<Ref<Expression>> x(al_x->size());
+   for (unsigned int j = 0; j < al_x->size(); j++) {
+-    Expression* decl = Expression::dynamicCast<VarDecl>(follow_id_to_decl((*al_x)[j]));
+-    if (decl && decl == oldVar) {
++    if (linearVar((*al_x)[j]) == oldVar) {
+       x[j] = newVar->id();
+     } else {
+       x[j] = (*al_x)[j];
+@@ -585,8 +589,7 @@
+   for (unsigned int j = 0; j < coeffs.size(); j++) {
+     coeffs_e[j] = Lit::a(coeffs[j]);
+     x_e[j] = x[j];
+-    Expression* decl = Expression::dynamicCast<VarDecl>(follow_id_to_decl(x_e[j]));
+-    if (decl && Expression::cast<VarDecl>(decl) == newVar) {
++    if (linearVar(x_e[j]) == newVar) {
+       storeItem(newVar, i);
+     }
+   }

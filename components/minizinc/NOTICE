@@ -8,7 +8,12 @@ float-domain-with-gaps.patch: float variables can have a set with gaps as their 
 
 intersection-that-never-ends.patch: array_intersect always ends. It could use up all memory.
 
+linear-chain-alias.patch: the optimiser keeps required inequalities on aliases of set membership
+variables.
+
 negated-exclusive-or.patch: "not (a xor b)" and "not (a <-> b)" are right if a or b is constant.
+
+optional-branch.patch: a conditional equality can compare a required value with an optional one.
 
 reified-iffall.patch: iffall works in a condition and with optional values.
 

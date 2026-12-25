@@ -2073,6 +2073,24 @@ def grid_lookup(data: list[list[int]]) -> Iterator[dict]:
             yield {"row": row, "column": index - 1, "value": value, "diagonal": row == index}
 
 
+def repeated_sets(use_union: bool, shared: int, size: int) -> Iterator[dict]:
+    # Both t union t and t intersect t equal t.
+    s: set[int]
+    t: set[int]
+    for s, t in product(subsets((1, 2)), repeat=2):
+        if len(t & s) == shared and len(t) == size:
+            yield {"s": s, "t": t}
+
+
+def optional_branch(fallback: int) -> Iterator[dict]:
+    y: int | None
+    z: int
+    b: bool
+    for y, z, b in product((None, 1, 2, 3), (1, 2), (False, True)):
+        if z == (fallback if b else y):
+            yield {"y": y, "z": z, "b": b}
+
+
 def optional_division(high: int) -> Iterator[dict]:
     for amount, divisor in product((None, *range(-2, 3)), (None, *range(1, high + 1))):
         share: int | None = None

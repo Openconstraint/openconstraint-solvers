@@ -182,7 +182,7 @@ Remove the patch when a release has a fix.
 
 ### MiniZinc and optional values, sets and floats
 
-MiniZinc 2.11.1 has seven smaller errors that our tests found on 2026-12-25. Each is patched in our build since the same day. We have not reported them upstream yet.
+Our tests found nine errors in MiniZinc 2.11.1 on 2026-12-25. We patched each in our build that day. We have not reported them upstream yet.
 
 | Patch | What went wrong without it **[T]** | Cause **[T]** | Model |
 |---|---|---|---|
@@ -193,13 +193,15 @@ MiniZinc 2.11.1 has seven smaller errors that our tests found on 2026-12-25. Eac
 | [`condition-decomposed-later`](../components/minizinc/patches/condition-decomposed-later.patch) | A crash with a filter such as `where occurs(x) /\ x in chosen`, for solvers without set variables | It evaluated a condition that it had yet to decompose | `filtered_items` |
 | [`set-operation-on-absent-sets`](../components/minizinc/patches/set-operation-on-absent-sets.patch) | "invalid set literal type" for `union` or `symdiff` of two absent sets | The type of the elements is not known | `optional_groups` |
 | [`reified-iffall`](../components/minizinc/patches/reified-iffall.patch) | MiniZinc refused `iffall` in a condition or with optional values | `xorall` has a reified form, but `iffall` did not | `optional_votes`, `light_parity` |
+| [`linear-chain-alias`](../components/minizinc/patches/linear-chain-alias.patch) | **Wrong answers** with CBC, HiGHS, SCIP and Gecode with `-G linear`. They accepted an empty `t` with `card(t intersect s) = 2` and `card(t intersect t) = 0`. Replacing the second `intersect` with `union` gave the same error | When counting uses of a membership variable, the linear chain compressor followed an alias that the optimiser's occurrence records kept separate. It then removed a required inequality | `repeated_sets` |
+| [`optional-branch`](../components/minizinc/patches/optional-branch.patch) | Gecode stopped with "undefined identifier y" for `if b then z = 1 else z = y endif` when only `y` was optional | MiniZinc treated the equality as a definition of `z`. It gave both branch values the type of `z`, losing the optional type of `y` | `optional_branch` |
 
-**Correctness:** random small models with optional values, sets, `~=`, `~!=`, `xorall`, `iffall` and functions of their own, on the Podman build. Chuffed and CP-SAT gave the solutions that we calculated by brute force on 880 of them, both Picat front ends on 480, and Gecode on 1,757 of 1,760. It refused the other three because of the first error below. CBC, HiGHS and SCIP gave a right answer on 558 of 560. The other two are the second error below. MiniZinc also wrote exactly the same FlatZinc as before for all 1,318 of its own test models, with Gecode and with Chuffed. This was before we added `negated-exclusive-or` **[T]**.
+**After both fixes**, we checked the Podman archive against brute force on 2026-12-25 **[T]**.
 
-Not patched, and not in the tests yet:
+- On 400 random set models with repeated operands, Gecode with `-G linear -a` found exactly the expected solutions. CBC, HiGHS and SCIP each gave a valid solution for all 327 feasible models and rejected all 73 infeasible ones.
+- Gecode, Chuffed and CP-SAT found exactly the expected solutions on 400 small conditionals with optional integers, Booleans and sets. Gecode also passed 40 float cases. We tried both orders of the equality, the absent value `<>` and two optional operands.
 
-- `if b then z = 1 else z = y endif`, with an optional `y` and a `z` that is not, gives FlatZinc without a declaration of `y`. Gecode then stops with "undefined identifier". With `y = z` instead it works **[T]**.
-- **Wrong answers** with CBC, HiGHS and SCIP for some models with a set operation on a set and itself, next to another operation on the same set. An example is `card(t intersect s) = 2` with `card(t intersect t) = 0`, which has no solution. The translation for linear solvers causes this: Gecode gives the same wrong answer with `-G linear`, but not with `-O0` or `--no-half-reification` too **[T]**.
+**Earlier checks** used random small models with optional values, sets, `~=`, `~!=`, `xorall`, `iffall` and functions of their own, on the Podman build. Chuffed and CP-SAT gave the solutions that we calculated by brute force on 880 of them, both Picat front ends on 480, and Gecode on 1,757 of 1,760. It refused the other three because of the optional branch error. CBC, HiGHS and SCIP gave a right answer on 558 of 560. The other two exposed the linear chain error. MiniZinc also wrote exactly the same FlatZinc as before for all 1,318 of its own test models, with Gecode and with Chuffed. These checks preceded `negated-exclusive-or`, `linear-chain-alias` and `optional-branch` **[T]**.
 
 Remove each patch when a release has a fix.
 

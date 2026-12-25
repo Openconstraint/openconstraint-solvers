@@ -1,8 +1,13 @@
-# Shared by pull-request.yml and master.yml. It sets no permissions: it gets those of its caller.
+# Shared by the other workflows. It sets no permissions: it gets those of its caller.
 name: Build and test
 
 on:
   workflow_call:
+    inputs:
+      full:
+        description: Also build the components and run the conformance tests
+        type: boolean
+        required: true
 
 env:
   UV_LOCKED: "1"
@@ -25,6 +30,7 @@ jobs:
 
   component:
     name: component (${{ matrix.engine }}, ${{ matrix.group.name }})
+    if: inputs.full
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     strategy:
@@ -86,9 +92,6 @@ jobs:
   test:
     name: test (${{ matrix.target }})
     needs: component
-    # Without this, a failed build would skip this job and `package`, and GitHub counts a skipped
-    # required check as passed. The first step fails instead.
-    if: ${{ !cancelled() }}
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     strategy:
@@ -98,7 +101,6 @@ jobs:
     env:
       OCS_ENGINE: ${{ matrix.target == 'archive' && 'docker' || matrix.target }}
     steps:
-      - run: test "${{ needs.component.result }}" = success
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -115,9 +117,11 @@ jobs:
       - run: uv run ocs assemble --no-build
       - run: uv run ocs test --target ${{ matrix.target }}
 
-  # The rules for `master` require these two checks by name. Each passes only if all tests did.
+  # The rules for `master` require these two checks by name. In the merge queue each passes only if
+  # all tests did. A pull request can enter the queue only if they pass before, without the tests.
   package:
     needs: test
+    # Without this, a failed test would skip this job, and GitHub counts a skipped check as passed.
     if: ${{ !cancelled() }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -125,4 +129,7 @@ jobs:
       matrix:
         engine: [docker, podman]
     steps:
-      - run: test "${{ needs.test.result }}" = success
+      - if: inputs.full
+        run: test "${{ needs.test.result }}" = success
+      - if: ${{ !inputs.full }}
+        run: echo "Nothing was built or tested. The merge queue does that before it merges."

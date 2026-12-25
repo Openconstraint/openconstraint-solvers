@@ -25,7 +25,13 @@ def inputs_of(job: dict, action: str) -> list[dict]:
 
 
 def test_workflows_are_there():
-    assert set(WORKFLOWS) == {"build-test.yml", "pull-request.yml", "master.yml"}
+    assert set(WORKFLOWS) == {
+        "build-test.yml",
+        "full-tests.yml",
+        "master.yml",
+        "merge-queue.yml",
+        "pull-request.yml",
+    }
 
 
 @pytest.mark.parametrize("name", WORKFLOWS)
@@ -41,11 +47,57 @@ def test_no_workflow_runs_foreign_code_with_our_token(name):
     assert "pull_request_target" not in WORKFLOWS[name][True]
 
 
-def test_pull_requests_cannot_write():
-    workflow = WORKFLOWS["pull-request.yml"]
+@pytest.mark.parametrize(
+    ("name", "permissions"),
+    [
+        ("pull-request.yml", {"contents": "read"}),
+        ("full-tests.yml", {"contents": "read", "packages": "read"}),
+        ("merge-queue.yml", {"contents": "read", "packages": "read"}),
+    ],
+)
+def test_branches_cannot_write(name, permissions):
+    workflow: dict = WORKFLOWS[name]
     # Without this block GitHub uses the repository's default, which may include writing.
-    assert workflow["permissions"] == {"contents": "read", "packages": "read"}
+    assert workflow["permissions"] == permissions
     assert [job for job in workflow["jobs"].values() if "permissions" in job] == []
+
+
+def test_only_pull_requests_skip_the_builds_and_the_conformance_tests():
+    full: dict[str, bool] = {
+        name: workflow["jobs"]["build-test"]["with"]["full"]
+        for name, workflow in WORKFLOWS.items()
+        if name != "build-test.yml"
+    }
+    assert full.pop("pull-request.yml") is False
+    assert set(full.values()) == {True}
+    # GitHub skips `test` when it skips `component`, which it needs.
+    jobs: dict = WORKFLOWS["build-test.yml"]["jobs"]
+    assert jobs["component"]["if"] == "inputs.full"
+    assert jobs["test"]["needs"] == "component"
+    assert "if" not in jobs["test"]
+
+
+def test_each_workflow_has_its_own_trigger():
+    # YAML 1.1 reads the key `on` as True.
+    assert WORKFLOWS["pull-request.yml"][True] == {"pull_request": None}
+    assert WORKFLOWS["merge-queue.yml"][True] == {"merge_group": None}
+    assert WORKFLOWS["full-tests.yml"][True] == {"workflow_dispatch": None}
+
+
+def test_the_required_checks_stand_for_all_tests():
+    # The rules for `master` require `package (docker)` and `package (podman)`. GitHub counts a
+    # skipped job as passed, so `package` has to run and fail if a build or a test did.
+    package: dict = WORKFLOWS["build-test.yml"]["jobs"]["package"]
+    assert package["needs"] == "test"
+    assert package["if"] == "${{ !cancelled() }}"
+    assert package["strategy"]["matrix"]["engine"] == ["docker", "podman"]
+    gate: dict
+    note: dict
+    gate, note = package["steps"]
+    assert gate == {"if": "inputs.full", "run": 'test "${{ needs.test.result }}" = success'}
+    # A pull request can enter the queue only if they pass there too, but nothing is tested then.
+    assert note["if"] == "${{ !inputs.full }}"
+    assert note["run"].startswith("echo ")
 
 
 def test_shared_workflow_leaves_permissions_to_its_caller():
@@ -109,17 +161,6 @@ def test_every_target_is_tested():
     test = WORKFLOWS["build-test.yml"]["jobs"]["test"]
     assert test["strategy"]["matrix"]["target"] == ["docker", "podman", "archive"]
     assert "uv run ocs test --target ${{ matrix.target }}" in [s.get("run") for s in test["steps"]]
-
-
-def test_a_failed_build_or_test_fails_the_required_checks():
-    # GitHub counts a skipped required check as passed. `package (docker)` and `package (podman)`
-    # are the required ones, so each stands for all jobs before it.
-    jobs = WORKFLOWS["build-test.yml"]["jobs"]
-    for name, needed in (("test", "component"), ("package", "test")):
-        assert jobs[name]["needs"] == needed
-        assert jobs[name]["if"] == "${{ !cancelled() }}"
-        assert jobs[name]["steps"][0]["run"] == f'test "${{{{ needs.{needed}.result }}}}" = success'
-    assert jobs["package"]["strategy"]["matrix"]["engine"] == ["docker", "podman"]
 
 
 def test_only_built_images_are_tested():

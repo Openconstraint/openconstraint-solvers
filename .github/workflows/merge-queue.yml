@@ -1,0 +1,17 @@
+# Runs when a pull request enters the merge queue, on its changes together with the latest `master`.
+# GitHub merges it only if the required checks pass.
+name: Merge queue
+
+on:
+  merge_group:
+
+permissions:
+  contents: read
+  # To pull the published components instead of building them again
+  packages: read
+
+jobs:
+  build-test:
+    uses: ./.github/workflows/build-test.yml
+    with:
+      full: true

@@ -12,6 +12,8 @@ permissions:
 jobs:
   build-test:
     uses: ./.github/workflows/build-test.yml
+    with:
+      full: true
 
   # Runs only if every job above has passed, on both engines.
   publish:

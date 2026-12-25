@@ -5,13 +5,15 @@ on:
 
 permissions:
   contents: read
-  # To pull the published components instead of building them again
-  packages: read
 
 concurrency:
   group: pull-request-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
+  # Only lint, unit tests and licences. The builds and the conformance tests take much longer, so
+  # they run in the merge queue. To run them before, use `just test-all` or start full-tests.yml.
   build-test:
     uses: ./.github/workflows/build-test.yml
+    with:
+      full: false

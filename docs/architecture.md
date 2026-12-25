@@ -143,7 +143,7 @@ If an image with that key exists in GHCR, the build is skipped. No other cache i
 
 We use GHCR instead of the GitHub Actions cache because the latter is [limited to 10 GB per repository and evicts entries](https://docs.github.com/en/actions/reference/workflows-and-actions/dependency-caching) **[V]**. [Container storage for public packages is free](https://docs.github.com/en/billing/concepts/product-billing/github-packages) today; GitHub promises a month's notice of changes **[V]**.
 
-Only one job, on `master`, pushes component images. It runs after every check has passed on both engines, and pushes the images that were tested. An image that is already published is never replaced. A pull request builds its changed components locally and pulls the rest, so forks never need write access.
+Only one job, on `master`, pushes component images. It runs after every check has passed on both engines, and pushes the images that were tested. An image that is already published is never replaced. Pull requests build and push no images, so forks never need write access.
 
 ### Files inside a component image
 
@@ -202,13 +202,22 @@ OR-Tools has its own group, and is the slowest to build. In its [first run](http
 
 Since the same day, three changes make the runs shorter:
 
-- **Published components are pulled.** Pull requests built all components, also those that they do not change, because the published images cannot be read without a login. Now the workflow logs in with read access to packages. If that fails, `ocs build` builds them as before. In the [first run with it](https://github.com/Openconstraint/openconstraint-solvers/actions/runs/51754575030) the jobs for unchanged components took 15 to 20 s, for example 18 s for Gecode **[T]**. A component that a pull request changes is still built, on both engines.
+- **Published components are pulled.** Pull requests built all components, also those that they do not change, because the published images cannot be read without a login. Now the workflow logs in with read access to packages. If that fails, `ocs build` builds them as before. In the [first run with it](https://github.com/Openconstraint/openconstraint-solvers/actions/runs/51754575030) the jobs for unchanged components took 15 to 20 s, for example 18 s for Gecode **[T]**. A changed component is still built, on both engines.
 - **Each target has its own job.** `test` runs for Docker, Podman and the archive at the same time. The archive is made with Docker. Before, its tests waited for the Docker tests in the same job.
 - **The tests wait less.** After each run they count the leftover processes. They waited a second first, and now stop as soon as two counts find none.
 
-In the [first complete run](https://github.com/Openconstraint/openconstraint-solvers/actions/runs/51756087543) `test` took 7.7 min for Docker, 8.2 min for Podman and 5.0 min for the archive. The whole run took 22.2 minutes, 13.5 of them to build OR-Tools, which that pull request changes. The [last run before](https://github.com/Openconstraint/openconstraint-solvers/actions/runs/51689673080) took 30.6 minutes without OR-Tools **[T]**. A pull request that changes no component should need about 10 minutes **[A]**.
+In the [first complete run](https://github.com/Openconstraint/openconstraint-solvers/actions/runs/51756087543) `test` took 7.7 min for Docker, 8.2 min for Podman and 5.0 min for the archive. The whole run took 22.2 minutes, 13.5 of them to build OR-Tools, which that pull request changes. The [last run before](https://github.com/Openconstraint/openconstraint-solvers/actions/runs/51689673080) took 30.6 minutes without OR-Tools **[T]**. A run without a changed component should need about 10 minutes **[A]**.
 
-GitHub counts a skipped required check as passed, and skips a job when the job it needs has failed. So `test` and `package` always run. The first step of `test` fails if a build did, and `package` fails if a test did. The rules for `master` require only `package` and `check`, so `package` kept its name and its two engines. We tried this, when `package` still ran the tests itself, with a [commit that broke Chuffed's recipe](https://github.com/Openconstraint/openconstraint-solvers/actions/runs/51337710501): both `package` checks failed and the pull request was blocked. A cancelled run blocks it too **[T]**.
+**When the full run happens.** The maintainer decided on 2026-12-25 that a push to a pull request runs only lint, unit tests and licences, which take about 40 s **[T]**. The builds and the conformance tests, for Docker, Podman and the archive, run:
+
+- **in the [merge queue](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/configuring-pull-request-merges/managing-a-merge-queue)**, on the changes together with the latest `master`. GitHub merges a pull request only if they pass.
+- on `master` after the merge. Only this run can publish components, and it publishes the images that it tested.
+- on any branch, when someone starts the workflow `Full tests`: Actions > Full tests > Run workflow, or `gh workflow run full-tests.yml --ref <branch>`. GitHub offers it only [once the file is on `master`](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#workflow_dispatch) **[V]**.
+- locally, with `just test-all`.
+
+The rules for `master` require `check`, `package (docker)` and `package (podman)`, both to enter the queue and to leave it. In the queue each `package` passes only if all three test jobs did. In a pull request it passes at once and says that it tested nothing. GitHub counts a skipped check as passed, so `package` always runs, and fails if a build or a test did not succeed.
+
+The queue is a setting of the repository, and needs these workflows on `master` first. Until the first pull request has gone through it, that part is untested **[O]**. Before this change, a [commit that broke Chuffed's recipe](https://github.com/Openconstraint/openconstraint-solvers/actions/runs/51337710501) made both `package` checks fail and blocked the pull request **[T]**.
 
 ### Optimisation
 
@@ -345,8 +354,8 @@ $ podman run --rm --read-only --tmpfs /tmp -v "$PWD:/work:ro,Z" \
 |---|---|---|
 | Manifest | Schema, pins present, licence hashes, key calculation | Every pull request |
 | Component | Binary starts, version matches the pin, library allowlist, licence files present | Changed components |
-| Conformance | The matrix below, through `minizinc --json-stream` | Every pull request, all solvers |
-| Runtime | Conformance subset under Docker **and** Podman with restricted settings; archive unpacked to a random path | Every pull request |
+| Conformance | The matrix below, through `minizinc --json-stream` | Merge queue, `master` and on demand, all solvers |
+| Runtime | Conformance subset under Docker **and** Podman with restricted settings; archive unpacked to a random path | Merge queue, `master` and on demand |
 | Benchmark | Speed against upstream binaries and the previous release | On demand and before release |
 
 Conformance cases for each solver, filtered by its declared capabilities:
@@ -369,7 +378,7 @@ Docker 28 and Podman 4.9 are both [preinstalled on the `ubuntu-24.04` runner](ht
 
 ## Updates
 
-A daily workflow runs `ocs update`, which checks each `[update]` rule and opens one pull request per component. CI tests it and a maintainer merges it. Nothing merges automatically.
+A daily workflow runs `ocs update`, which checks each `[update]` rule and opens one pull request per component. A maintainer adds it to the merge queue, which tests it. Nothing merges automatically.
 
 - **Stable only.** Pre-releases are skipped by pattern and by GitHub's pre-release flag. OR-Tools 10.0-rc.1 is a live example.
 - **Commit exceptions.** `kind = "commit"` is allowed only with a written reason. Picat's front end is the one current case, because it has no releases.

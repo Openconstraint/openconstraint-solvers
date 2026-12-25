@@ -84,6 +84,8 @@ just ocs build gecode         # any other ocs command
 
 - The default branch is `master`.
 - `master` changes only through pull requests, for the maintainer too. A pull request needs passing checks and a branch based on the latest `master`.
+- A push to a pull request runs only lint, unit tests and licences. There, `package (docker)` and `package (podman)` pass without testing anything, so do not report them as a test result.
+- The merge queue builds and tests with Docker and Podman, and merges only if that passes. For an earlier result, run `just test-all`, or start the full tests on GitHub: `gh workflow run full-tests.yml --ref <branch>`.
 - A pull request is squashed into one commit, so keep each one to one solver or one concern.
 - Do not commit build output, downloaded sources or binaries.
 - Update pins, matrix and tests together.

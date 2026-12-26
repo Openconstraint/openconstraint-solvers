@@ -19,8 +19,6 @@ CP_SAT = {"or-tools"}
 # These runs finish normally but return the wrong set. Counts include invalid solutions.
 WRONG_ANSWERS = {
     "column_order/binary.json": ({"scip"}, 1, "columns out of order"),
-    "float_ranking/two_scores.json": ({"gecode"}, 18, "reified float bound accepts ties"),
-    "float_trend/half_units.json": ({"gecode"}, 54, "reified float bound accepts ties"),
     "mailing_list/outside.json": ({"gecode"}, 4, "roots drops values above the image"),
     "marked_columns/one_column.json": (ALL | CP_SAT, 1, "orbitope ignores an empty row"),
     "phone_lines/steiner.json": ({"chuffed"}, 52, "invalid trees and costs"),

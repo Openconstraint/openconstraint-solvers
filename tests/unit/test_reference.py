@@ -72,6 +72,13 @@ COUNTS = {
     "light_parity/none.json": 1,
     "light_parity/one_on.json": 1,
     "light_parity/three.json": 8,
+    "load_alarm/at_most_other.json": 9,  # one alarm for each pair of loads
+    "load_alarm/below_other.json": 9,
+    "load_alarm/below_other_if_on.json": 12,  # 9 with the alarm off, 3 with it on
+    "load_alarm/first_at_most.json": 9,
+    "load_alarm/first_below.json": 9,
+    "load_alarm/total_at_most.json": 9,
+    "load_alarm/total_below.json": 9,
     "logic_gates/enabled.json": 1,
     "long_jump/negative.json": 8,
     "machine_assignment/five_jobs.json": 5,

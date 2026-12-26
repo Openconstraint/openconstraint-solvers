@@ -1,5 +1,5 @@
 % Rank half-unit float scores with arg_max, arg_min and arg_sort.
-% Gecode 6.6.3 accepts wrong tie-breaking answers because of its reified float bound propagator.
+% Without our patch, Gecode 6.6.3 can choose the second of two equal scores.
 include "arg_max.mzn";
 include "arg_min.mzn";
 include "arg_sort.mzn";

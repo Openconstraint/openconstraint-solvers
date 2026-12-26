@@ -1,0 +1,31 @@
+Fix b <-> x <= c and b <-> x < c for a float variable x and a constant c.
+
+If b is false for x <= c, x must be greater than c. The propagator can only set the bound of x to c,
+which leaves c itself in the domain. It then removed itself, unless x had a value already, so x = c
+was accepted. The same happened if b is true for x < c. Now the propagator stays until c is excluded.
+
+Conditions on a sum, and on two variables, had the same error: Gecode compares a helper variable for
+the sum with c.
+
+--- a/gecode/float/rel/lq-le.hpp
++++ b/gecode/float/rel/lq-le.hpp
+@@ -286,6 +286,9 @@ namespace Gecode { namespace Float { namespace Rel {
+         if (x0.assigned()) {
+           return (x0.min() <= c.max()) ? ES_FAILED : home.ES_SUBSUMED(*this);
+         }
++        // The bound c itself is still in the domain, but not allowed
++        if (x0.min() <= c.max())
++          return ES_FIX;
+       }
+     } else {
+       switch (rtest_lq(x0,c)) {
+@@ -371,6 +374,9 @@ namespace Gecode { namespace Float { namespace Rel {
+         if (x0.assigned()) {
+           return (x0.max() >= c.min()) ? ES_FAILED : home.ES_SUBSUMED(*this);
+         }
++        // The bound c itself is still in the domain, but not allowed
++        if (x0.max() >= c.min())
++          return ES_FIX;
+       }
+     } else if (b.zero()) {
+       if (rm != RM_IMP)

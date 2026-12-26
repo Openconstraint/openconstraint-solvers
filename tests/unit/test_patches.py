@@ -71,6 +71,18 @@ DETECTED_BY: dict[str, tuple[str, ...]] = {
     "gecode/patches/01-channel-set-to-booleans.patch": (
         "test_solution_set[gecode-prize_tour/little_time.json]",
     ),
+    # The three at_most instances need the change for <=. The four below instances need the other.
+    "gecode/patches/02-strict-float-bounds.patch": (
+        "test_solution_set[gecode-float_ranking/two_scores.json]",
+        "test_solution_set[gecode-float_trend/half_units.json]",
+        "test_solution_set[gecode-load_alarm/at_most_other.json]",
+        "test_solution_set[gecode-load_alarm/below_other.json]",
+        "test_solution_set[gecode-load_alarm/below_other_if_on.json]",
+        "test_solution_set[gecode-load_alarm/first_at_most.json]",
+        "test_solution_set[gecode-load_alarm/first_below.json]",
+        "test_solution_set[gecode-load_alarm/total_at_most.json]",
+        "test_solution_set[gecode-load_alarm/total_below.json]",
+    ),
     "minizinc/patches/condition-decomposed-later.patch": (
         "test_solution_set[chuffed-filtered_items/zero.json]",
         "test_solution_set[highs-filtered_items/zero.json]",

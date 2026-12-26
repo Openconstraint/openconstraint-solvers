@@ -2411,6 +2411,16 @@ def lift_stops(
             yield {"floor": floor, "wait": wait, "rest": seconds - stops * wait if with_rest else 0}
 
 
+def load_alarm(
+    high: int, weight: list[float], limit: float, strict: bool, one_way: bool
+) -> Iterator[dict]:
+    for a, b, alarm in product(range(high + 1), range(high + 1), (False, True)):
+        total: float = (weight[0] * a + weight[1] * b) / 2
+        met: bool = total < limit if strict else total <= limit
+        if alarm == met or one_way and met:
+            yield {"units": [a, b], "alarm": alarm}
+
+
 if __name__ == "__main__":
     for name in INSTANCES:
         store(name)

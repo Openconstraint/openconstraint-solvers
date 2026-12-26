@@ -5,4 +5,5 @@ https://github.com/Openconstraint/openconstraint-solvers, under the same licence
 known from the start, instead of accepting wrong solutions.
 
 02-strict-float-bounds.patch: b <-> x <= c and b <-> x < c for a float variable x no longer accept
-x = c when x must be above or below c.
+x = c when x must be above or below c. If rounding gives x an interval that contains c, x counts as
+equal to c.

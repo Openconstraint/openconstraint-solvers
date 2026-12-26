@@ -34,6 +34,8 @@ FLOAT_MODELS: set[str] = {
     "float_ranking/model.mzn",
     "float_trend/model.mzn",
     "load_alarm/model.mzn",
+    "load_order/model.mzn",
+    "price_alerts/model.mzn",
     "price_cap/model.mzn",
     "tariff/model.mzn",
     "whole_price/model.mzn",

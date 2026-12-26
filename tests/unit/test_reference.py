@@ -79,6 +79,7 @@ COUNTS = {
     "load_alarm/first_below.json": 9,
     "load_alarm/total_at_most.json": 9,
     "load_alarm/total_below.json": 9,
+    "load_order/two.json": 9,  # one answer for each pair of loads
     "logic_gates/enabled.json": 1,
     "long_jump/negative.json": 8,
     "machine_assignment/five_jobs.json": 5,
@@ -103,6 +104,9 @@ COUNTS = {
     "powers/fixed_exponent_unsat.json": 0,
     "powers/positive.json": 9,
     "powers/signed.json": 20,
+    "price_alerts/above.json": 9,  # one alert for each pair of counts
+    "price_alerts/at_most.json": 9,
+    "price_alerts/below.json": 9,
     "price_cap/capped.json": 7,
     "price_cap/loose.json": 3,
     "price_cap/signed.json": 7,

@@ -71,7 +71,10 @@ DETECTED_BY: dict[str, tuple[str, ...]] = {
     "gecode/patches/01-channel-set-to-booleans.patch": (
         "test_solution_set[gecode-prize_tour/little_time.json]",
     ),
-    # The three at_most instances need the change for <=. The four below instances need the other.
+    # The three at_most instances of load_alarm need the propagator for <= to stay until the limit
+    # is excluded. Its four below instances need the other one. price_alerts needs the room for
+    # rounding on the side that includes the limit: for <= in above and at_most, for < in below.
+    # load_order fails if that room is only one float.
     "gecode/patches/02-strict-float-bounds.patch": (
         "test_solution_set[gecode-float_ranking/two_scores.json]",
         "test_solution_set[gecode-float_trend/half_units.json]",
@@ -82,6 +85,10 @@ DETECTED_BY: dict[str, tuple[str, ...]] = {
         "test_solution_set[gecode-load_alarm/first_below.json]",
         "test_solution_set[gecode-load_alarm/total_at_most.json]",
         "test_solution_set[gecode-load_alarm/total_below.json]",
+        "test_solution_set[gecode-load_order/two.json]",
+        "test_solution_set[gecode-price_alerts/above.json]",
+        "test_solution_set[gecode-price_alerts/at_most.json]",
+        "test_solution_set[gecode-price_alerts/below.json]",
     ),
     "minizinc/patches/condition-decomposed-later.patch": (
         "test_solution_set[chuffed-filtered_items/zero.json]",

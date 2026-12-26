@@ -1,6 +1,8 @@
 % Does the total load stay within a limit so large that the next float is 1.0 higher? The search
 % decides it first. All totals are exact. Gecode 6.6.3 finds no answer for both items together, or
-% two. A patch that leaves room for rounding accepted a total that is 1.0 above the limit.
+% two. A patch that leaves room for rounding accepted a total that is 1.0 above the limit. Loads can
+% also be negative and cancel out, so the total is small. Patches lost the 1.0 in 1e16 + 1.0 - 1e16
+% by rounding too early, or lost a total because the value of an item was one float below 1.
 % Only for Gecode: such a limit is too large for the tolerances of CBC, HiGHS and SCIP.
 array[int] of float: load;
 float: limit;

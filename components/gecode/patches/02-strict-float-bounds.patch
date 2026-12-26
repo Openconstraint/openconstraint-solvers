@@ -8,11 +8,12 @@ The helper variable cannot give the right answer in all cases. Its value is an i
 counts as assigned if its bounds are neighbouring floats. Above 4.5e15 these are 1.0 or more apart,
 so the sum can count as assigned while some terms are still open. It also hides the rounding errors.
 
-The new propagator has no helper variable. It adds up the terms in a fixed order, always rounded
-down, and compares the result with c. So a sum that is equal to c on paper is also equal to c here,
-and not greater because of a rounding error. If a term increases, this sum never decreases. So the
-same sum shows which values of a term are impossible, if all other terms are as small as possible.
-This needs no fixed tolerance, and the bounds are exact if nothing is rounded.
+The new propagator has no helper variable. It rounds every term down, adds the terms exactly, and
+rounds only the total down before it compares it with c. So a sum that is equal to c on paper mostly
+counts as equal to c, and not as greater because of a rounding error. Rounding after every step
+would be wrong: in 1e16 + 1 - 1e16 it loses the 1. If a term increases, the total never decreases.
+So the same sum shows which values of a term are impossible, if all other terms are as small as
+possible. This needs no fixed tolerance.
 
 The code that joins the terms of one variable moved to its own function without other changes.
 
@@ -84,20 +85,73 @@ The code that joins the terms of one variable moved to its own function without 
  
      Term *t_p, *t_n;
      int n_p, n_n;
-@@ -250,9 +250,221 @@
+@@ -250,9 +250,267 @@
      dopost(home, t, n, frt, c);
    }
  
++  /**
++   * \brief Exact sum of floats
++   *
++   * Only whole numbers are added, so the rounding mode does not matter.
++   */
++  class ExactSum {
++  protected:
++    /// Digit \a i counts for 2^(BITS*(i-ZERO)). This covers all floats.
++    static const int BITS = 26, ZERO = 45, SIZE = 88;
++    /// Digits, which can be negative or too large until value() carries them
++    long long int d[SIZE];
++  public:
++    /// Initialize with zero
++    ExactSum(void) {
++      std::fill(d,d+SIZE,0);
++    }
++    /// Add \a v
++    void add(FloatNum v) {
++      int e;
++      v = std::frexp(v,&e);
++      int i = ZERO + static_cast<int>(std::floor(e / static_cast<double>(BITS)));
++      v = std::ldexp(v,e-BITS*(i-ZERO));
++      for ( ; v != 0.0; i--) {
++        const long long int digit = static_cast<long long int>(v);
++        d[i] += digit;
++        v = std::ldexp(v-static_cast<FloatNum>(digit),BITS);
++      }
++    }
++    /// Return bounds for the sum that are at most a few floats apart and have its sign
++    FloatVal value(Rounding& r) const {
++      const long long int base = 1LL << BITS;
++      long long int c[SIZE];
++      std::copy(d,d+SIZE,c);
++      int n = SIZE-1;
++      while ((n > 0) && (c[n] == 0))
++        n--;
++      for (int i = 0; i < n; i++) {
++        long long int carry = c[i] / base;
++        if (c[i] % base < 0)
++          carry--;
++        c[i] -= carry*base; c[i+1] += carry;
++      }
++      FloatNum l = 0.0, u = 0.0;
++      for (int i = n; i >= 0; i--)
++        if (c[i] != 0) {
++          const FloatNum v = std::ldexp(static_cast<FloatNum>(c[i]),BITS*(i-ZERO));
++          l = r.add_down(l,v); u = r.add_up(u,v);
++        }
++      return FloatVal(std::min(l,Limits::max),std::max(u,Limits::min));
++    }
++  };
++
 +  /**
 +   * \brief Propagator for \f$b\Leftrightarrow\sum_i a_i\cdot x_i\leq c\f$
 +   *
 +   * It compares the terms themselves with c. A variable for the sum is not enough: it counts as
 +   * assigned if its bounds are neighbouring floats, even if some terms are still open.
 +   *
-+   * The sum counts as at most c if it is so when it is added up in the order of the terms, always
-+   * rounded down. A sum that is equal to c on paper is then equal to c despite rounding errors.
-+   * This sum never decreases if a term increases. So if it is more than c for a value of a term,
-+   * with all other terms as small as possible, no solution has that value.
++   * Every term is rounded down, the terms are added exactly, and the sum counts as at most c if it
++   * is so when it is rounded down. A sum that is equal to c on paper is then mostly equal to c
++   * despite rounding errors. The sum must not be rounded earlier: if large terms cancel out, the
++   * error can be larger than the sum. In other words, the exact sum must be less than the float
++   * after c. It never decreases if a term increases, which gives the bounds.
 +   */
 +  template<class CtrlView, ReifyMode rm>
 +  class ReLqSum : public Propagator {
@@ -123,21 +177,21 @@ The code that joins the terms of one variable moved to its own function without 
 +        return lowest(i);
 +      return (x[i].scale().min() > 0.0) ? x[i].base().max() : x[i].base().min();
 +    }
-+    /// Test whether the sum of \a t is at most c if term \a i has the value \a v
-+    bool fits(Rounding& r, const FloatNum* t, int i, FloatNum v) const {
-+      FloatNum s = 0.0;
-+      for (int j = 0; j < x.size(); j++)
-+        s = r.add_down(s, (i == j) ? term(i,v) : t[j]);
-+      return s <= c;
++    /// Return the exact value of the float after c minus the sum of \a t
++    ExactSum room(const FloatNum* t) const {
++      ExactSum s;
++      s.add(nextafter(c,Limits::max));
++      for (int i = x.size(); i--; )
++        s.add(-t[i]);
++      return s;
 +    }
-+    /// Move \a v towards \a end by \a d, but at least to the next float
-+    static FloatNum move(FloatNum v, FloatNum end, FloatNum d) {
-+      if (end > v)
-+        return std::min(end, std::max(v+d, nextafter(v,end)));
-+      return std::max(end, std::min(v-d, nextafter(v,end)));
++    /// Test whether a term \a t fits into the room \a s
++    static bool fits(Rounding& r, ExactSum s, FloatNum t) {
++      s.add(-t);
++      return s.value(r).min() > 0.0;
 +    }
-+    /// Make the sum at most c, or more than c, if the other terms are \a t
-+    ExecStatus prune(Space& home, Rounding& r, const FloatNum* t, bool more);
++    /// Make the sum at most c, or more than c, if the terms are at best \a t with room \a s
++    ExecStatus prune(Space& home, Rounding& r, const FloatNum* t, const ExactSum& s, bool more);
 +
 +    /// Constructor for cloning \a p
 +    ReLqSum(Space& home, ReLqSum& p)
@@ -177,44 +231,38 @@ The code that joins the terms of one variable moved to its own function without 
 +
 +  template<class CtrlView, ReifyMode rm>
 +  ExecStatus
-+  ReLqSum<CtrlView,rm>::prune(Space& home, Rounding& r, const FloatNum* t, bool more) {
++  ReLqSum<CtrlView,rm>::prune(Space& home, Rounding& r, const FloatNum* t, const ExactSum& s,
++                              bool more) {
 +    ExecStatus es = ES_FIX;
-+    FloatNum size = std::fabs(c);
-+    for (int i = x.size(); i--; )
-+      size += std::fabs(t[i]);
++    // If the smallest sum is c, only the lowest values are left. The room up to the next float
++    // would let the search halve a domain about 1,000 times if its lowest value is zero.
++    ExactSum left = s;
++    left.add(-nextafter(c,Limits::max)); left.add(c);
++    const bool single = !more && (left.value(r).max() <= 0.0);
 +    for (int i = x.size(); i--; ) {
 +      if (x[i].assigned())
 +        continue;
 +      FloatView y = x[i].base();
-+      // The end of the domain that is lost first
-+      const FloatNum end = more ? lowest(i) : highest(i);
-+      if (fits(r,t,i,end) != more)
-+        continue;
-+      const FloatVal a = x[i].scale();
-+      const bool upper = (end == y.max());
-+      FloatVal rest = c;
-+      for (int j = x.size(); j--; )
-+        if (i != j)
-+          rest -= t[j];
-+      rest /= a;
-+      // The bound if the sum had no rounding errors. A sum equal to c must fail for "more than c",
-+      // so that bound stays in the domain, and there is nothing else to do.
-+      FloatNum v = upper ? std::min(rest.max(),end) : std::max(rest.min(),end);
-+      if (!more) {
-+        if (upper ? (v <= lowest(i)) : (v >= lowest(i))) {
-+          // Only the lowest value is left. With room for rounding, the search would halve the
-+          // domain again and again, about 1,000 times if this value is zero.
-+          v = lowest(i);
-+        } else if (fits(r,t,i,nextafter(v,end))) {
-+          // Rounding allows more. Find a value that it does not allow, in steps that start at
-+          // about the rounding error of the sum.
-+          FloatNum step = std::numeric_limits<FloatNum>::epsilon() * size / std::fabs(a.med());
-+          do {
-+            v = move(v,end,step); step *= 2.0;
-+          } while (fits(r,t,i,v));
-+        }
++      ModEvent me;
++      if (single) {
++        me = y.eq(home,lowest(i));
++      } else {
++        // Term i must be less than the room that the other terms leave, or at least that for more
++        ExactSum rest = s;
++        rest.add(t[i]);
++        const FloatVal q = rest.value(r) / x[i].scale();
++        const bool upper = ((x[i].scale().min() > 0.0) != more);
++        const FloatNum end = upper ? y.min() : y.max();
++        FloatNum v = upper ? std::min(q.max(),y.max()) : std::max(q.min(),y.min());
++        // This bound can be impossible itself, because the next float is the first possible one
++        for (int j = 0; (j < 4) && (v != end) && (fits(r,rest,term(i,v)) == more); j++)
++          v = nextafter(v,end);
++        // Two neighbouring floats count as assigned, and then nothing can change them. An integer
++        // that is equal to y could not choose between them, so leave a third float in the domain.
++        if ((v != end) && (nextafter(v,end) == end))
++          v = nextafter(v, upper ? Limits::max : Limits::min);
++        me = upper ? y.lq(home,v) : y.gq(home,v);
 +      }
-+      ModEvent me = upper ? y.lq(home,v) : y.gq(home,v);
 +      if (me_failed(me))
 +        return ES_FAILED;
 +      if (me_modified(me))
@@ -230,21 +278,20 @@ The code that joins the terms of one variable moved to its own function without 
 +    Rounding r;
 +    FloatNum* low = re.alloc<FloatNum>(x.size());
 +    FloatNum* high = re.alloc<FloatNum>(x.size());
-+    FloatNum min = 0.0, max = 0.0;
 +    for (int i = 0; i < x.size(); i++) {
 +      low[i] = term(i,lowest(i)); high[i] = term(i,highest(i));
-+      min = r.add_down(min,low[i]); max = r.add_down(max,high[i]);
 +    }
-+    if (max <= c) {
++    const ExactSum most = room(low), least = room(high);
++    if (least.value(r).min() > 0.0) {
 +      if (rm != RM_IMP)
 +        GECODE_ME_CHECK(b.one(home));
-+    } else if (min > c) {
++    } else if (most.value(r).max() <= 0.0) {
 +      if (rm != RM_PMI)
 +        GECODE_ME_CHECK(b.zero(home));
 +    } else if (b.one() && (rm != RM_PMI)) {
-+      return prune(home,r,low,false);
++      return prune(home,r,low,most,false);
 +    } else if (b.zero() && (rm != RM_IMP)) {
-+      return prune(home,r,high,true);
++      return prune(home,r,high,least,true);
 +    } else if (b.none()) {
 +      return ES_FIX;
 +    }

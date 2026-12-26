@@ -75,7 +75,9 @@ DETECTED_BY: dict[str, tuple[str, ...]] = {
     # price_alerts and gecode_large_loads also fail if the patch keeps the variable for the sum and
     # puts its bound at the limit. gecode_large_loads and test_gecode_bound_that_leaves_one_value
     # fail if that bound is 1e-9 beyond the limit. The last one passes without the patch, and fails
-    # without the check for a single value.
+    # without the check for a single value. gecode_large_loads/cancelled also passes without the
+    # patch, and fails if the patch rounds the sum after every step. one_float does too, and fails
+    # if a bound leaves two neighbouring floats.
     "gecode/patches/02-strict-float-bounds.patch": (
         "test_solution_set[gecode-float_ranking/two_scores.json]",
         "test_solution_set[gecode-float_trend/half_units.json]",

@@ -49,6 +49,8 @@ COUNTS = {
     "gecode_jobs/optional.json": 11,
     "gecode_large_loads/at_most.json": 4,  # one answer for each choice of the two items
     "gecode_large_loads/below.json": 4,
+    "gecode_large_loads/cancelled.json": 32,
+    "gecode_large_loads/one_float.json": 8,
     "gecode_pairs/three.json": 6,
     "gecode_ranking/ties.json": 18,  # eight ways per tie and two unequal scores
     "gecode_rectangles/flexible.json": 11,

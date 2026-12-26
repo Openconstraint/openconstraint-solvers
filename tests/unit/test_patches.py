@@ -75,10 +75,12 @@ DETECTED_BY: dict[str, tuple[str, ...]] = {
     # price_alerts and gecode_large_loads also fail if the patch keeps the variable for the sum and
     # puts its bound at the limit. gecode_large_loads and test_gecode_bound_that_leaves_one_value
     # fail if that bound is 1e-9 beyond the limit. The last one passes without the patch, and fails
-    # without the check for a single value. gecode_large_loads/cancelled also passes without the
-    # patch, and fails if the patch rounds the sum after every step. one_float does too, and fails
-    # if a bound leaves two neighbouring floats. largest and lowest pass without the patch as well,
-    # and fail without the check for the largest float.
+    # without the rule for small terms. gecode_large_loads/cancelled also passes without the patch,
+    # and fails if the patch rounds the sum after every step. one_float does too, and fails if a
+    # bound leaves two neighbouring floats. largest and lowest pass without the patch as well, and
+    # fail without the check for the largest float. small_loads fails without the rule for small
+    # terms, and also if each small term is rounded up on its own. Gecode without the patch refuses
+    # opposite_loads. It fails if a large negative sum turns into -inf.
     "gecode/patches/02-strict-float-bounds.patch": (
         "test_solution_set[gecode-float_ranking/two_scores.json]",
         "test_solution_set[gecode-float_trend/half_units.json]",
@@ -86,6 +88,8 @@ DETECTED_BY: dict[str, tuple[str, ...]] = {
         "test_solution_set[gecode-gecode_large_loads/below.json]",
         "test_solution_set[gecode-gecode_large_loads/largest.json]",
         "test_solution_set[gecode-gecode_large_loads/lowest.json]",
+        "test_solution_set[gecode-gecode_large_loads/opposite_loads.json]",
+        "test_solution_set[gecode-gecode_large_loads/small_loads.json]",
         "test_solution_set[gecode-load_alarm/at_most_other.json]",
         "test_solution_set[gecode-load_alarm/below_other.json]",
         "test_solution_set[gecode-load_alarm/below_other_if_on.json]",

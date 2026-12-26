@@ -53,6 +53,8 @@ COUNTS = {
     "gecode_large_loads/largest.json": 2,
     "gecode_large_loads/lowest.json": 2,
     "gecode_large_loads/one_float.json": 8,
+    "gecode_large_loads/opposite_loads.json": 4,
+    "gecode_large_loads/small_loads.json": 16,
     "gecode_pairs/three.json": 6,
     "gecode_ranking/ties.json": 18,  # eight ways per tie and two unequal scores
     "gecode_rectangles/flexible.json": 11,

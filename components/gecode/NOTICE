@@ -6,4 +6,4 @@ known from the start, instead of accepting wrong solutions.
 
 02-strict-float-bounds.patch: b <-> x <= c and b <-> x < c for a sum x of float variables no longer
 accept x = c when x must be above or below c. A sum that is equal to c on paper mostly counts as
-equal to c despite rounding errors.
+equal to c despite rounding errors. A term too small to be such an error is not rounded away.

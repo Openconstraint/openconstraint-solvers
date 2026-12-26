@@ -8,12 +8,20 @@ The helper variable cannot give the right answer in all cases. Its value is an i
 counts as assigned if its bounds are neighbouring floats. Above 4.5e15 these are 1.0 or more apart,
 so the sum can count as assigned while some terms are still open. It also hides the rounding errors.
 
-The new propagator has no helper variable. It rounds every term down, adds the terms exactly, and
-rounds only the total down before it compares it with c. So a sum that is equal to c on paper mostly
-counts as equal to c, and not as greater because of a rounding error. Rounding after every step
-would be wrong: in 1e16 + 1 - 1e16 it loses the 1. If a term increases, the total never decreases.
-So the same sum shows which values of a term are impossible, if all other terms are as small as
-possible. This needs no fixed tolerance.
+The new propagator has no helper variable. It rounds every term down and adds the terms exactly.
+The sum counts as at most c if it is less than the float after c. So a sum that is equal to c on
+paper mostly counts as equal to c, and not as greater because of a rounding error. Rounding after
+every step would be wrong: in 1e16 + 1 - 1e16 it loses the 1.
+
+A positive term that is smaller than the gap between c and the float after c cannot use this room:
+with such terms, the other terms must be less than c. So a small term next to large ones is not
+rounded away. If the large ones reach c already, it must be 0, and the search does not have to halve
+its domain about 1,000 times to find that out.
+
+Whether a sum counts as at most c depends on its terms only, and if it does for some terms, it does
+for smaller terms too. So the same rule shows which values of a term are impossible, if all other
+terms are as small as possible, and the solutions do not depend on the search order. This needs no
+fixed tolerance.
 
 The code that joins the terms of one variable moved to its own function without other changes.
 
@@ -85,7 +93,7 @@ The code that joins the terms of one variable moved to its own function without 
  
      Term *t_p, *t_n;
      int n_p, n_n;
-@@ -250,9 +250,267 @@
+@@ -250,9 +250,335 @@
      dopost(home, t, n, frt, c);
    }
  
@@ -100,6 +108,16 @@ The code that joins the terms of one variable moved to its own function without 
 +    static const int BITS = 26, ZERO = 45, SIZE = 88;
 +    /// Digits, which can be negative or too large until value() carries them
 +    long long int d[SIZE];
++    /// Make the digits of \a c below \a n non-negative and less than 2^BITS
++    static void carry(long long int* c, int n) {
++      const long long int base = 1LL << BITS;
++      for (int i = 0; i < n; i++) {
++        long long int q = c[i] / base;
++        if (c[i] % base < 0)
++          q--;
++        c[i] -= q*base; c[i+1] += q;
++      }
++    }
 +  public:
 +    /// Initialize with zero
 +    ExactSum(void) {
@@ -117,19 +135,27 @@ The code that joins the terms of one variable moved to its own function without 
 +        v = std::ldexp(v-static_cast<FloatNum>(digit),BITS);
 +      }
 +    }
++    /// Add the sum \a s
++    void add(const ExactSum& s) {
++      for (int i = SIZE; i--; )
++        d[i] += s.d[i];
++    }
 +    /// Return bounds for the sum that are at most a few floats apart and have its sign
 +    FloatVal value(Rounding& r) const {
-+      const long long int base = 1LL << BITS;
 +      long long int c[SIZE];
 +      std::copy(d,d+SIZE,c);
 +      int n = SIZE-1;
 +      while ((n > 0) && (c[n] == 0))
 +        n--;
-+      for (int i = 0; i < n; i++) {
-+        long long int carry = c[i] / base;
-+        if (c[i] % base < 0)
-+          carry--;
-+        c[i] -= carry*base; c[i+1] += carry;
++      carry(c,n);
++      // The top digit now has the sign. A negative one can be too large for a float although the
++      // sum is not, such as for 1 minus the largest float. Then take the digits of |sum| instead.
++      // This cannot happen if the top digit counts for less than 2^900.
++      const bool negative = (c[n] < 0) && (BITS*(n-ZERO) > 900);
++      if (negative) {
++        for (int i = n; i >= 0; i--)
++          c[i] = -c[i];
++        carry(c,n);
 +      }
 +      FloatNum l = 0.0, u = 0.0;
 +      for (int i = n; i >= 0; i--)
@@ -137,7 +163,68 @@ The code that joins the terms of one variable moved to its own function without 
 +          const FloatNum v = std::ldexp(static_cast<FloatNum>(c[i]),BITS*(i-ZERO));
 +          l = r.add_down(l,v); u = r.add_up(u,v);
 +        }
++      if (negative) {
++        const FloatNum m = l; l = -u; u = -m;
++      }
 +      return FloatVal(std::min(l,Limits::max),std::max(u,Limits::min));
++    }
++  };
++
++  /**
++   * \brief Exact sums that show whether terms count as at most c
++   *
++   * They count as at most c if their sum is less than the float after c. This room above c is for
++   * rounding errors. A positive term that is smaller than the room is no rounding error, so it
++   * cannot use the room: with such small terms, the other terms must be less than c. If the other
++   * terms reach c, no further term can be positive and small. It has to be zero or less.
++   */
++  class SumLq {
++  protected:
++    /// The float after c minus all terms
++    ExactSum after;
++    /// The sum of the small terms: positive, and less than the gap
++    ExactSum part;
++    /// The room above c
++    FloatNum gap;
++    /// Number of small terms
++    int small;
++    /// Return what c is above the terms that are not small
++    FloatVal large(Rounding& r) const {
++      ExactSum s = after;
++      s.add(-gap); s.add(part);
++      return s.value(r);
++    }
++  public:
++    /// Initialize with no terms
++    SumLq(FloatNum c)
++      : gap(nextafter(c,Limits::max) - c), small(0) {
++      after.add(nextafter(c,Limits::max));
++    }
++    /// Add the term \a t, or take it away again if \a sign is -1
++    void add(FloatNum t, int sign=1) {
++      after.add(-sign*t);
++      if ((t > 0.0) && (t < gap)) {
++        part.add(sign*t); small += sign;
++      }
++    }
++    /// Test whether the terms count as at most c
++    bool fits(Rounding& r) const {
++      return (after.value(r).min() > 0.0) && ((small == 0) || (large(r).min() > 0.0));
++    }
++    /// Return what one more term must be less than, so that the terms still fit
++    FloatVal limit(Rounding& r) const {
++      const FloatVal a = after.value(r);
++      // Without small terms and with the sum well below c, only the float after c counts
++      if ((small == 0) && (a.min() > gap))
++        return a;
++      const FloatVal l = large(r);
++      // With a small term, a new large term must also leave the large ones below c
++      const FloatVal q = (small == 0) ? a : l;
++      // If the large terms reach c already, the new term must not be positive
++      if (l.max() <= 0.0)
++        return min(a, min(q, std::numeric_limits<FloatNum>::denorm_min()));
++      // Else a new small term only needs to fit below the float after c
++      return min(a, max(q, gap));
 +    }
 +  };
 +
@@ -147,11 +234,11 @@ The code that joins the terms of one variable moved to its own function without 
 +   * It compares the terms themselves with c. A variable for the sum is not enough: it counts as
 +   * assigned if its bounds are neighbouring floats, even if some terms are still open.
 +   *
-+   * Every term is rounded down, the terms are added exactly, and the sum counts as at most c if it
-+   * is so when it is rounded down. A sum that is equal to c on paper is then mostly equal to c
-+   * despite rounding errors. The sum must not be rounded earlier: if large terms cancel out, the
-+   * error can be larger than the sum. In other words, the exact sum must be less than the float
-+   * after c. It never decreases if a term increases, which gives the bounds.
++   * Every term is rounded down and the terms are added exactly. The sum must not be rounded early:
++   * if large terms cancel out, the error can be larger than the sum. SumLq says when the sum
++   * counts as at most c. This depends only on the terms, and if it is so for some terms, it is so
++   * for smaller terms too. So the same rule gives the bounds, and the search order cannot change
++   * the solutions.
 +   */
 +  template<class CtrlView, ReifyMode rm>
 +  class ReLqSum : public Propagator {
@@ -177,21 +264,20 @@ The code that joins the terms of one variable moved to its own function without 
 +        return lowest(i);
 +      return (x[i].scale().min() > 0.0) ? x[i].base().max() : x[i].base().min();
 +    }
-+    /// Return the exact value of the float after c minus the sum of \a t
-+    ExactSum room(const FloatNum* t) const {
-+      ExactSum s;
-+      s.add(nextafter(c,Limits::max));
++    /// Return the sum of the terms \a t
++    SumLq sum(const FloatNum* t) const {
++      SumLq s(c);
 +      for (int i = x.size(); i--; )
-+        s.add(-t[i]);
++        s.add(t[i]);
 +      return s;
 +    }
-+    /// Test whether a term \a t fits into the room \a s
-+    static bool fits(Rounding& r, ExactSum s, FloatNum t) {
-+      s.add(-t);
-+      return s.value(r).min() > 0.0;
++    /// Test whether the term \a t fits to the terms in \a s
++    static bool fits(Rounding& r, SumLq s, FloatNum t) {
++      s.add(t);
++      return s.fits(r);
 +    }
-+    /// Make the sum at most c, or more than c, if the terms are at best \a t with room \a s
-+    ExecStatus prune(Space& home, Rounding& r, const FloatNum* t, const ExactSum& s, bool more);
++    /// Make the sum at most c, or more than c, if the terms are at best \a t with sum \a s
++    ExecStatus prune(Space& home, Rounding& r, const FloatNum* t, const SumLq& s, bool more);
 +
 +    /// Constructor for cloning \a p
 +    ReLqSum(Space& home, ReLqSum& p)
@@ -231,38 +317,28 @@ The code that joins the terms of one variable moved to its own function without 
 +
 +  template<class CtrlView, ReifyMode rm>
 +  ExecStatus
-+  ReLqSum<CtrlView,rm>::prune(Space& home, Rounding& r, const FloatNum* t, const ExactSum& s,
++  ReLqSum<CtrlView,rm>::prune(Space& home, Rounding& r, const FloatNum* t, const SumLq& s,
 +                              bool more) {
 +    ExecStatus es = ES_FIX;
-+    // If the smallest sum is c, only the lowest values are left. The room up to the next float
-+    // would let the search halve a domain about 1,000 times if its lowest value is zero.
-+    ExactSum left = s;
-+    left.add(-nextafter(c,Limits::max)); left.add(c);
-+    const bool single = !more && (left.value(r).max() <= 0.0);
 +    for (int i = x.size(); i--; ) {
 +      if (x[i].assigned())
 +        continue;
 +      FloatView y = x[i].base();
-+      ModEvent me;
-+      if (single) {
-+        me = y.eq(home,lowest(i));
-+      } else {
-+        // Term i must be less than the room that the other terms leave, or at least that for more
-+        ExactSum rest = s;
-+        rest.add(t[i]);
-+        const FloatVal q = rest.value(r) / x[i].scale();
-+        const bool upper = ((x[i].scale().min() > 0.0) != more);
-+        const FloatNum end = upper ? y.min() : y.max();
-+        FloatNum v = upper ? std::min(q.max(),y.max()) : std::max(q.min(),y.min());
-+        // This bound can be impossible itself, because the next float is the first possible one
-+        for (int j = 0; (j < 4) && (v != end) && (fits(r,rest,term(i,v)) == more); j++)
-+          v = nextafter(v,end);
-+        // Two neighbouring floats count as assigned, and then nothing can change them. An integer
-+        // that is equal to y could not choose between them, so leave a third float in the domain.
-+        if ((v != end) && (nextafter(v,end) == end))
-+          v = nextafter(v, upper ? Limits::max : Limits::min);
-+        me = upper ? y.lq(home,v) : y.gq(home,v);
-+      }
++      // Term i must be less than the limit that the other terms leave, or at least that for more
++      SumLq rest = s;
++      rest.add(t[i],-1);
++      const FloatVal q = rest.limit(r) / x[i].scale();
++      const bool upper = ((x[i].scale().min() > 0.0) != more);
++      const FloatNum end = upper ? y.min() : y.max();
++      FloatNum v = upper ? std::min(q.max(),y.max()) : std::max(q.min(),y.min());
++      // This bound can be impossible itself, because the next float is the first possible one
++      for (int j = 0; (j < 4) && (v != end) && (fits(r,rest,term(i,v)) == more); j++)
++        v = nextafter(v,end);
++      // Two neighbouring floats count as assigned, and then nothing can change them. An integer
++      // that is equal to y could not choose between them, so leave a third float in the domain.
++      if ((v != end) && (nextafter(v,end) == end))
++        v = nextafter(v, upper ? Limits::max : Limits::min);
++      const ModEvent me = upper ? y.lq(home,v) : y.gq(home,v);
 +      if (me_failed(me))
 +        return ES_FAILED;
 +      if (me_modified(me))
@@ -281,17 +357,17 @@ The code that joins the terms of one variable moved to its own function without 
 +    for (int i = 0; i < x.size(); i++) {
 +      low[i] = term(i,lowest(i)); high[i] = term(i,highest(i));
 +    }
-+    const ExactSum most = room(low), least = room(high);
-+    if (least.value(r).min() > 0.0) {
++    const SumLq least = sum(low), most = sum(high);
++    if (most.fits(r)) {
 +      if (rm != RM_IMP)
 +        GECODE_ME_CHECK(b.one(home));
-+    } else if (most.value(r).max() <= 0.0) {
++    } else if (!least.fits(r)) {
 +      if (rm != RM_PMI)
 +        GECODE_ME_CHECK(b.zero(home));
 +    } else if (b.one() && (rm != RM_PMI)) {
-+      return prune(home,r,low,most,false);
++      return prune(home,r,low,least,false);
 +    } else if (b.zero() && (rm != RM_IMP)) {
-+      return prune(home,r,high,least,true);
++      return prune(home,r,high,most,true);
 +    } else if (b.none()) {
 +      return ES_FIX;
 +    }

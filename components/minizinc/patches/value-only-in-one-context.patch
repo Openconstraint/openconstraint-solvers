@@ -160,7 +160,6 @@ This patch needs value-of-total-function.patch.
          }
  
          // Restore previous mapping
-Only in b/lib/flatten: flatten_call.cpp.orig
 --- a/lib/flatten/flatten_let.cpp
 +++ b/lib/flatten/flatten_let.cpp
 @@ -150,6 +150,10 @@ EE flatten_let(EnvI& env, const Ctx& ctx

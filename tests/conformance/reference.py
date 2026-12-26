@@ -2304,6 +2304,49 @@ def guarded_logic(limit: int) -> Iterator[dict]:
         }
 
 
+def defined_price(special: bool) -> Iterator[dict]:
+    for weight, insured, discounted in product(range(-3, 5), (False, True), (False, True)):
+        price: int = weight + 1
+        unusual: bool = weight in (-1, 0, 1)
+        if weight > 3 and not discounted or unusual and not insured or special and not unusual:
+            continue
+        yield {
+            "weight": weight,
+            "insured": insured,
+            "accepted": [
+                weight in (3, 4),  # the price is above 3 and adds 3
+                price not in range(4, 9),
+                2 * price > 5,
+                weight in (1, 2),
+                discounted,
+                unusual,
+            ],
+        }
+
+
+def separate_rooms(
+    rooms: list[set[int]], booking: list[int], group: list[set[int]]
+) -> Iterator[dict]:
+    for room in product(*rooms):
+        used: list[list[int]] = [[room[booking[p - 1] - 1] for p in people] for people in group]
+        apart: list[bool] = [len(set(numbers)) == len(numbers) for numbers in used]
+        for separate in product((False, True), repeat=len(group)):
+            if not any(s and not a for s, a in zip(separate, apart, strict=True)):
+                yield {"room": room, "separate": separate}
+
+
+def lift_stops(
+    seconds: int, lowest: int, highest: int, least: int, with_rest: bool
+) -> Iterator[dict]:
+    for floor in range(lowest, highest + 1):
+        stops: int = abs(floor) - 1
+        if stops == 0:
+            continue
+        wait: int = seconds // stops if stops > 0 else -(seconds // -stops)
+        if wait >= least:
+            yield {"floor": floor, "wait": wait, "rest": seconds - stops * wait if with_rest else 0}
+
+
 if __name__ == "__main__":
     for name in INSTANCES:
         store(name)

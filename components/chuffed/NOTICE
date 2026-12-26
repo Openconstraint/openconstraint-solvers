@@ -11,6 +11,8 @@ solutions.
 or crash on large powers.
 06-minimum-spanning-tree.patch: chuffed_minimal_spanning_tree does not crash, and accepts only
 minimum spanning trees with their cost.
+07-implied-all-different.patch: all_different does not crash or lose solutions in a condition, as in
+"b -> all_different(x)".
 
 Chuffed contains code from other projects. Their notices are only in the source files, so they
 are repeated here.

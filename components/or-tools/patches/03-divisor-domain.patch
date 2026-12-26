@@ -1,0 +1,55 @@
+Exclude 0 from the domain of a divisor.
+
+int_div and int_mod imply that the divisor is not 0, but CP-SAT refuses the whole model as invalid
+if the domain of the divisor contains 0. MiniZinc can exclude 0 in another variable. For
+"6 div (abs(x) - 1)" with x in -4..4, it takes 1 out of the domain of abs(x), and declares the
+divisor as -1..3. So the answer was UNKNOWN.
+
+Now 0 is taken out of the domain of each divisor. This comes before the translation of the
+constraints, because that depends on the domains. If 0 is the only value, the constraint is false.
+CP-SAT still refuses a divisor of mod that can be negative.
+
+Upstream had the same code on 2026-12-26, on its main branch.
+Remove the patch when a stable release has a fix.
+
+--- a/ortools/flatzinc/cp_model_fz_solver.cc
++++ b/ortools/flatzinc/cp_model_fz_solver.cc
+@@ -1534,6 +1534,10 @@ void CpModelProtoWithMapping::IntPlusConstraint(const fz::Constraint& fz_ct,
+ 
+ void CpModelProtoWithMapping::IntDivConstraint(const fz::Constraint& fz_ct,
+                                                ConstraintProto* ct) {
++  if (fz_ct.arguments[1].HasOneValue() && fz_ct.arguments[1].Value() == 0) {
++    AlwaysFalseConstraint(fz_ct, ct);
++    return;
++  }
+   auto* arg = ct->mutable_int_div();
+   *arg->add_exprs() = LookupExpr(fz_ct.arguments[0]);
+   *arg->add_exprs() = LookupExpr(fz_ct.arguments[1]);
+@@ -1542,6 +1546,10 @@ void CpModelProtoWithMapping::IntDivConstraint(const fz::Constraint& fz_ct,
+ 
+ void CpModelProtoWithMapping::IntModConstraint(const fz::Constraint& fz_ct,
+                                                ConstraintProto* ct) {
++  if (fz_ct.arguments[1].HasOneValue() && fz_ct.arguments[1].Value() == 0) {
++    AlwaysFalseConstraint(fz_ct, ct);
++    return;
++  }
+   auto* arg = ct->mutable_int_mod();
+   *arg->add_exprs() = LookupExpr(fz_ct.arguments[0]);
+   *arg->add_exprs() = LookupExpr(fz_ct.arguments[1]);
+@@ -2511,6 +2519,16 @@ void CpModelProtoWithMapping::FirstPass(const fz::Constraint& fz_ct) {
+     std::shared_ptr<SetVariable> set_var = LookupSetVar(fz_ct.arguments[0]);
+     const int64_t fixed_card = fz_ct.arguments[1].Value();
+     set_var->fixed_card = fixed_card;
++  } else if ((fz_ct.type == "int_div" || fz_ct.type == "int_mod") &&
++             fz_ct.active && !fz_ct.arguments[1].HasOneValue()) {
++    // The divisor is never 0, and CP-SAT refuses a model whose domains allow
++    // it. MiniZinc can exclude it in another variable. This comes before the
++    // translation of the constraints, which depends on the domains.
++    IntegerVariableProto* divisor =
++        proto.mutable_variables(LookupVar(fz_ct.arguments[1]));
++    FillDomainInProto(ReadDomainFromProto(*divisor).IntersectionWith(
++                          Domain(0).Complement()),
++                      divisor);
+   }
+ }
+ 

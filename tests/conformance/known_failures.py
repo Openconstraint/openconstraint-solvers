@@ -66,7 +66,6 @@ ERRORS = {
     "last_shift/paid.json": ({"chuffed"}, "cost_regular"),
     "long_jump/negative.json": ({"gecode"}, "negative index in arg_min/arg_max"),
     "mailing_list/no_club.json": (CP_SAT, "set variable without a possible element"),
-    "parts_order/signed.json": ({"chuffed"}, "conditional order with signed quantities"),
     "pen_pals/outside.json": (CP_SAT, "global_cardinality without values"),
     "power_lines/spanning.json": ({"chuffed"}, "variable root in directed spanning tree"),
     "power_lines/steiner.json": ({"chuffed"}, "variable root in directed Steiner tree"),

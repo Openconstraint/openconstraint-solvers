@@ -15,9 +15,10 @@ function var int: costly_parcels(var int: w) = bool2int(costly(w));
 function var int: heavy_parcels(var int: w) = bool2int(w + abs(w) > 2);
 function var bool: '<'(Box: a, Box: b) :: promise_total =
   a.1 + (let { var 0..8: price; constraint price = abs(b.1) + 1; } in price) > 3;
-% This function promises nothing, so MiniZinc must refuse the second use.
+% This function promises nothing, and MiniZinc cannot tell the price from the constraint. So it must
+% refuse the second use.
 function var bool: unpromised(var int: w) =
-  let { var 0..8: price; constraint price = abs(w) + 1; } in w + price > 3;
+  let { var 0..8: price; constraint price - abs(w) = 1; } in w + price > 3;
 constraint
   if form = 1 then (insured -> costly(weight)) /\ (costly(weight) -> signed)
   elseif form = 2 then (insured -> dear(weight)) /\ (dear(weight) -> signed)

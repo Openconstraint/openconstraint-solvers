@@ -10,9 +10,8 @@ from pathlib import Path
 
 ROOT: Path = Path(__file__).parents[2]
 
-# We saw each of these tests fail on 2026-12-25 on a build without the patch, or without one of its
-# changes where a comment says so. If a patch has several independent changes, we also removed them
-# one at a time. A comment names those that no test of ours can notice.
+# We saw each of these tests fail on 2026-12-25 or 2026-12-26 on a build without the patch,
+# or without one of its changes where a comment says so.
 DETECTED_BY: dict[str, tuple[str, ...]] = {
     # Which of these limits ends during pre-processing depends on the machine and its load, so
     # usually only some of them fail. No test reaches the lines that keep an earlier solution.
@@ -26,8 +25,8 @@ DETECTED_BY: dict[str, tuple[str, ...]] = {
         "test_solution_set[chuffed-quotient/negative_mod.json]",
         "test_negative_division[chuffed-division_neg_divisor-fixed]",
         "test_negative_division[chuffed-division_neg_var_divisor-free]",
-        "test_chuffed_zero_divisor[lowest]",
-        "test_chuffed_zero_divisor[highest]",
+        "test_zero_divisor[chuffed-lowest]",
+        "test_zero_divisor[chuffed-highest]",
     ),
     "chuffed/patches/02-non-sign-fixed-division.patch": (
         "test_solution_set[chuffed-quotient/mixed_div.json]",
@@ -58,6 +57,16 @@ DETECTED_BY: dict[str, tuple[str, ...]] = {
         "test_solution_set[chuffed-chuffed_tree/two_parts_unsat.json]",
         "test_chuffed_tree_refuses[reversed]",
         "test_chuffed_tree_refuses[same]",
+    ),
+    # one_group detects the upper-bound fix, shared_booking the repeated variable and nobody
+    # the empty array. The explanation test detects writes when --lazy is off.
+    "chuffed/patches/07-implied-all-different.patch": (
+        "test_solution_set[chuffed-parts_order/signed.json]",
+        "test_solution_set[chuffed-separate_rooms/nobody.json]",
+        "test_solution_set[chuffed-separate_rooms/one_group.json]",
+        "test_solution_set[chuffed-separate_rooms/shared_booking.json]",
+        "test_solution_set[chuffed-separate_rooms/two_groups.json]",
+        "test_chuffed_without_explanations",
     ),
     "gecode/patches/01-channel-set-to-booleans.patch": (
         "test_solution_set[gecode-prize_tour/little_time.json]",
@@ -135,10 +144,10 @@ DETECTED_BY: dict[str, tuple[str, ...]] = {
         "test_solution_set[gecode-package_deal/signed_items.json]",
         "test_solution_set[gecode-package_deal/wrong_total.json]",
     ),
-    # MiniZinc itself also refuses bool2int and equal_arrays. These two fail without the parts of
-    # the patch that refuse calls and operators. The parcel_quote tests fail without the part for
-    # functions that such a function calls. The forms function and function_bool2int fail if these
-    # always keep the promise. We saw both on 2026-12-26.
+    # bool2int and equal_arrays fail when the checks for calls and operators are removed,
+    # respectively. With variable-defined-by-constraint in place, parcel_quote passes even if
+    # nctx.promised = ctx.needed is removed. function and function_bool2int fail if the line is
+    # removed (inheriting ctx.promised) or if the promise is always kept.
     "minizinc/patches/value-of-total-function.patch": (
         "test_solution_set[gecode-optional_totals/different.json]",
         "test_solution_set[chuffed-parcel_quote/all_rules.json]",
@@ -158,8 +167,8 @@ DETECTED_BY: dict[str, tuple[str, ...]] = {
         "test_unneeded_local_variable[gecode-nested_local_array]",
         "test_unneeded_local_variable[gecode-tuple]",
     ),
-    # Seen on 2026-12-26. Only number.json notices the part for bool2int alone, and operator.json
-    # the check for operators of the model. No test reaches that check for operators on numbers.
+    # number.json, total_number.json and medium_parcel/numbers.json notice the bool2int change.
+    # operator.json was the only failure when both operator reuse checks were removed.
     "minizinc/patches/value-only-in-one-context.patch": (
         "test_solution_set[chuffed-insured_parcel/total.json]",
         "test_solution_set[gecode-insured_parcel/guarded.json]",
@@ -171,6 +180,12 @@ DETECTED_BY: dict[str, tuple[str, ...]] = {
         "test_solution_set[highs-insured_parcel/heavy_unsat.json]",
         "test_solution_set[or-tools-insured_parcel/total.json]",
         "test_reused_local_variable[gecode]",
+    ),
+    # Both cases need declaration ordering and the reversed equality. every_weight also needs
+    # mixed integer context, and special needs the definition to be flattened without deferral.
+    "minizinc/patches/variable-defined-by-constraint.patch": (
+        "test_solution_set[gecode-defined_price/every_weight.json]",
+        "test_solution_set[gecode-defined_price/special.json]",
     ),
     "minizinc/patches/variable-without-occurrences.patch": (
         "test_solution_set[chuffed-parcel_price/light.json]",
@@ -190,6 +205,15 @@ DETECTED_BY: dict[str, tuple[str, ...]] = {
         "test_float_objective[or-tools-upper]",
         "test_float_objective[or-tools-lower]",
         "test_large_float_bound[or-tools-excluding]",
+    ),
+    # always needs the fixed-zero check. The other cases need zero removed from a variable domain.
+    "or-tools/patches/03-divisor-domain.patch": (
+        "test_solution_set[or-tools-lift_stops/long_stops.json]",
+        "test_solution_set[or-tools-lift_stops/negative.json]",
+        "test_solution_set[or-tools-lift_stops/with_rest.json]",
+        "test_zero_divisor[or-tools-lowest]",
+        "test_zero_divisor[or-tools-highest]",
+        "test_zero_divisor[or-tools-always]",
     ),
     "picat/patches/double-in-condition.sed": (
         "test_solution_set[picat-exact_multiple/double.json]",

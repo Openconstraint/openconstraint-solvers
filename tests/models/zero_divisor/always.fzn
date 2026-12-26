@@ -1,0 +1,7 @@
+% The divisor is always 0, so there is no quotient and no remainder.
+var 0..4: x;
+var 0..4: q;
+var 0..4: r;
+constraint int_div(x, 0, q);
+constraint int_mod(x, 0, r);
+solve satisfy;

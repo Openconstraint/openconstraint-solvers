@@ -529,14 +529,27 @@ def test_reused_local_variable(solve):
     assert "free variable in non-positive context" in result.errors[0]
 
 
-@pytest.mark.parametrize("bound", ["lowest", "highest"])
-def test_chuffed_zero_divisor(make_target, project, pytestconfig, bound: str):
-    """In FlatZinc the divisor can still be 0. MiniZinc excludes it before it calls the solver."""
+@pytest.mark.parametrize("divisor", ["lowest", "highest", "always"])
+@pytest.mark.parametrize("name", ["chuffed", "or-tools"])
+def test_zero_divisor(make_target, project, pytestconfig, name: str, divisor: str):
+    """FlatZinc in which 0 is the only divisor left. MiniZinc excludes it in most models."""
+    if pytestconfig.getoption("--solver") not in (None, name):
+        pytest.skip("another solver was chosen")
+    solver: str = project.components[name].solver.id
+    result: Result = make_target().solve(solver, f"zero_divisor/{divisor}.fzn")
+    assert (result.status, result.solutions, result.bad_lines) == ("UNSATISFIABLE", [], [])
+    assert (result.errors, result.exit_code) == ([], 0)
+
+
+def test_chuffed_without_explanations(make_target, project, pytestconfig):
+    """With --lazy off, all_different in a condition must not write explanations."""
     if pytestconfig.getoption("--solver") not in (None, "chuffed"):
         pytest.skip("another solver was chosen")
     solver: str = project.components["chuffed"].solver.id
-    result: Result = make_target().solve(solver, f"chuffed_zero_divisor/{bound}.fzn")
-    assert (result.status, result.solutions, result.bad_lines) == ("UNSATISFIABLE", [], [])
+    model: str = "separate_rooms/model.mzn"
+    instance: str = "separate_rooms/one_group.json"
+    result: Result = make_target().solve(solver, model, "-a", "--lazy", "off", data=instance)
+    assert checkers.solution_set_problems(result, reference.stored(instance), True) == []
     assert (result.errors, result.exit_code) == ([], 0)
 
 

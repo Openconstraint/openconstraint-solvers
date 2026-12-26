@@ -594,6 +594,28 @@ def test_gecode_bound_that_leaves_one_value(make_target, project, pytestconfig):
     assert result.solutions == [full]
 
 
+@pytest.mark.parametrize("decide_first", [False, True], ids=["price_first", "condition_first"])
+@pytest.mark.parametrize("negative", [False, True], ids=["above_zero", "below_zero"])
+def test_gecode_neighbouring_floats(
+    make_target, project, pytestconfig, negative: bool, decide_first: bool
+):
+    """A condition holds for the printed float. Stored solutions would round the floats away."""
+    if pytestconfig.getoption("--solver") not in (None, "gecode"):
+        pytest.skip("another solver was chosen")
+    solver: str = project.components["gecode"].solver.id
+    data: str = f"negative = {json.dumps(negative)}; decide_first = {json.dumps(decide_first)};"
+    model: str = "gecode_neighbouring_floats/model.mzn"
+    result: Result = make_target().solve(solver, model, "-a", "-D", data)
+    assert (result.status, result.errors, result.exit_code) == ("ALL_SOLUTIONS", [], 0)
+    sign: float = -1.0 if negative else 1.0
+    assert sorted((sign * s["price"], s["within"]) for s in result.solutions) == [
+        (0.9999999999999998, True),
+        (0.9999999999999999, True),
+        (1.0, True),
+        (1.0000000000000002, False),
+    ]
+
+
 def test_cumulative(solve):
     result = solve("cumulative01/model.mzn")
     assert len(result.solutions) == 1

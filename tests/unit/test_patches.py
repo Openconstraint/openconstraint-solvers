@@ -80,7 +80,10 @@ DETECTED_BY: dict[str, tuple[str, ...]] = {
     # bound leaves two neighbouring floats. largest and lowest pass without the patch as well, and
     # fail without the check for the largest float. small_loads fails without the rule for small
     # terms, and also if each small term is rounded up on its own. Gecode without the patch refuses
-    # opposite_loads. It fails if a large negative sum turns into -inf.
+    # opposite_loads. It fails if a large negative sum turns into -inf. The price_first cases of
+    # test_gecode_neighbouring_floats fail without the patch, and if it compares the float that
+    # is not printed. The condition_first cases pass without the patch. below_zero fails if a
+    # bound keeps no extra float.
     "gecode/patches/02-strict-float-bounds.patch": (
         "test_solution_set[gecode-float_ranking/two_scores.json]",
         "test_solution_set[gecode-float_trend/half_units.json]",
@@ -103,6 +106,8 @@ DETECTED_BY: dict[str, tuple[str, ...]] = {
         "test_solution_set[gecode-price_alerts/at_most.json]",
         "test_solution_set[gecode-price_alerts/below.json]",
         "test_gecode_bound_that_leaves_one_value",
+        "test_gecode_neighbouring_floats[above_zero-price_first]",
+        "test_gecode_neighbouring_floats[below_zero-price_first]",
     ),
     "minizinc/patches/condition-decomposed-later.patch": (
         "test_solution_set[chuffed-filtered_items/zero.json]",

@@ -23,6 +23,14 @@ for smaller terms too. So the same rule shows which values of a term are impossi
 terms are as small as possible, and the solutions do not depend on the search order. This needs no
 fixed tolerance.
 
+A variable also counts as assigned if its bounds are neighbouring floats, and fzn-gecode then
+prints the one nearer to zero. So the propagator compares that value. An earlier version compared
+the end that makes the term smallest. It gave b = false for x = 1.0 in b <-> 2.0*x <
+2.0000000000000004, and both values of b if the search decided b first. A bound also keeps one float
+beyond the last possible value if that float is farther from zero, because otherwise the value
+could not be printed. Search alone never prints the float of a domain that is farthest from zero,
+but a bound can leave only that float, and then it is printed.
+
 The code that joins the terms of one variable moved to its own function without other changes.
 
 --- a/gecode/float/linear/post.cpp
@@ -93,7 +101,7 @@ The code that joins the terms of one variable moved to its own function without 
  
      Term *t_p, *t_n;
      int n_p, n_n;
-@@ -250,9 +250,335 @@
+@@ -250,9 +250,348 @@
      dopost(home, t, n, frt, c);
    }
  
@@ -239,6 +247,9 @@ The code that joins the terms of one variable moved to its own function without 
 +   * counts as at most c. This depends only on the terms, and if it is so for some terms, it is so
 +   * for smaller terms too. So the same rule gives the bounds, and the search order cannot change
 +   * the solutions.
++   *
++   * A variable is assigned if it has one value, or two neighbouring floats. Two floats stand for
++   * the one that fzn-gecode prints, which is the one nearer to zero, so its term is compared.
 +   */
 +  template<class CtrlView, ReifyMode rm>
 +  class ReLqSum : public Propagator {
@@ -254,14 +265,21 @@ The code that joins the terms of one variable moved to its own function without 
 +    FloatNum term(int i, FloatNum v) const {
 +      return (x[i].scale() * v).min();
 +    }
++    /// Return the value that fzn-gecode prints for the assigned variable of term \a i
++    FloatNum printed(int i) const {
++      const FloatView y = x[i].base();
++      return (y.max() < 0.0) ? y.max() : y.min();
++    }
 +    /// Return the value for which term \a i is smallest
 +    FloatNum lowest(int i) const {
++      if (x[i].assigned())
++        return printed(i);
 +      return (x[i].scale().min() > 0.0) ? x[i].base().min() : x[i].base().max();
 +    }
 +    /// Return the value for which term \a i is largest
 +    FloatNum highest(int i) const {
 +      if (x[i].assigned())
-+        return lowest(i);
++        return printed(i);
 +      return (x[i].scale().min() > 0.0) ? x[i].base().max() : x[i].base().min();
 +    }
 +    /// Return the sum of the terms \a t
@@ -336,7 +354,10 @@ The code that joins the terms of one variable moved to its own function without 
 +        v = nextafter(v,end);
 +      // Two neighbouring floats count as assigned, and then nothing can change them. An integer
 +      // that is equal to y could not choose between them, so leave a third float in the domain.
-+      if ((v != end) && (nextafter(v,end) == end))
++      // They also stand for the one nearer to zero, so v can only be printed if the next float
++      // away from zero stays.
++      const bool away = upper ? (v >= 0.0) : (v < 0.0);
++      if ((v != end) && (away || (nextafter(v,end) == end)))
 +        v = nextafter(v, upper ? Limits::max : Limits::min);
 +      const ModEvent me = upper ? y.lq(home,v) : y.gq(home,v);
 +      if (me_failed(me))

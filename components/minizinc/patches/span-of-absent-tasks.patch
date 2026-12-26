@@ -1,0 +1,45 @@
+Accept span and alternative if all tasks are absent, also in a condition.
+
+If all tasks are absent, the span must be absent and have a duration of 0. fzn_span uses min_weak
+and max_weak, which are absent if all elements are. The reified form used min and max, which are
+undefined then, so it was false. alternative uses span, so it had the same error.
+
+If MiniZinc knows in advance that no task occurs, min_weak and max_weak have no bounds. fzn_span
+stopped with an error then, and with min_weak the reified form would do so too for MIP solvers. State
+this case directly in both.
+
+--- a/share/minizinc/std/fzn_span.mzn
++++ b/share/minizinc/std/fzn_span.mzn
+@@ -4,7 +4,12 @@ predicate fzn_span(
+   array [int] of var opt int: start,
+   array [int] of var int: duration,
+ ) =
++  % min_weak and max_weak have no bounds if it is known that no task occurs.
++  if forall (i in index_set(start)) (is_fixed(occurs(start[i])) /\ not fix(occurs(start[i]))) then
++    absent(span_start) /\ span_duration = 0
++  else
+   (occurs(span_start) <-> exists (i in index_set(start)) (occurs(start[i]))) /\
+     span_start = min_weak(start) /\
+     (absent(span_start) -> span_duration = 0) /\
+-    span_start ~+ span_duration = max_weak([start[i] ~+ duration[i] | i in index_set(start)]);
++    span_start ~+ span_duration = max_weak([start[i] ~+ duration[i] | i in index_set(start)])
++  endif;
+--- a/share/minizinc/std/fzn_span_reif.mzn
++++ b/share/minizinc/std/fzn_span_reif.mzn
+@@ -6,9 +6,12 @@ predicate fzn_span_reif(
+   var bool: b,
+ ) =
+   b <->
+-    (
++    % min_weak and max_weak have no bounds if it is known that no task occurs.
++    if forall (i in index_set(start)) (is_fixed(occurs(start[i])) /\ not fix(occurs(start[i]))) then
++      absent(span_start) /\ span_duration = 0
++    else
+       (occurs(span_start) <-> exists (i in index_set(start)) (occurs(start[i]))) /\
+-        span_start = min(start) /\
++        span_start = min_weak(start) /\
+         (absent(span_start) -> span_duration = 0) /\
+-        span_start ~+ span_duration = max([start[i] ~+ duration[i] | i in index_set(start)])
+-    );
++        span_start ~+ span_duration = max_weak([start[i] ~+ duration[i] | i in index_set(start)])
++    endif;

@@ -1,0 +1,7 @@
+[
+{"members": {"set": [1, 2, 3]}, "selected": {"set": [1, 3]}},
+{"members": {"set": [1, 2]}, "selected": {"set": [1]}},
+{"members": {"set": [2, 3]}, "selected": {"set": [2, 3]}},
+{"members": {"set": [2]}, "selected": {"set": [2]}},
+{"members": {"set": [3]}, "selected": {"set": [3]}}
+]

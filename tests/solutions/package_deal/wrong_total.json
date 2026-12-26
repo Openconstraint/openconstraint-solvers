@@ -1,0 +1,14 @@
+[
+{"choice": 1, "chosen": {"set": [2, 3]}, "package_price": 1, "right_price": true, "right_total": false, "total": 0},
+{"choice": 1, "chosen": {"set": [2, 3]}, "package_price": 1, "right_price": true, "right_total": false, "total": 1},
+{"choice": 1, "chosen": {"set": [2, 3]}, "package_price": 1, "right_price": true, "right_total": false, "total": 2},
+{"choice": 1, "chosen": {"set": [2]}, "package_price": 1, "right_price": true, "right_total": false, "total": 0},
+{"choice": 1, "chosen": {"set": [2]}, "package_price": 1, "right_price": true, "right_total": false, "total": 2},
+{"choice": 1, "chosen": {"set": [2]}, "package_price": 1, "right_price": true, "right_total": false, "total": 3},
+{"choice": 1, "chosen": {"set": [3]}, "package_price": 1, "right_price": true, "right_total": false, "total": 0},
+{"choice": 1, "chosen": {"set": [3]}, "package_price": 1, "right_price": true, "right_total": false, "total": 1},
+{"choice": 1, "chosen": {"set": [3]}, "package_price": 1, "right_price": true, "right_total": false, "total": 3},
+{"choice": 1, "chosen": {"set": []}, "package_price": 1, "right_price": true, "right_total": false, "total": 1},
+{"choice": 1, "chosen": {"set": []}, "package_price": 1, "right_price": true, "right_total": false, "total": 2},
+{"choice": 1, "chosen": {"set": []}, "package_price": 1, "right_price": true, "right_total": false, "total": 3}
+]

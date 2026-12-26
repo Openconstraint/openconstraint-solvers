@@ -1,0 +1,59 @@
+# Every Sunday: looks for a newer Debian 13 image, copies it to our registry, and opens a pull
+# request that pins it. The merge queue then tests it. Nothing is merged automatically.
+name: Base image
+
+on:
+  schedule:
+    - cron: "23 5 * * 0" # Sunday, 05:23 UTC
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: base-image
+
+jobs:
+  update:
+    # Started by hand, it could otherwise run the code of any branch with these permissions.
+    if: github.ref == 'refs/heads/master'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      packages: write
+      pull-requests: write
+    env:
+      UV_LOCKED: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.14.0"
+      - run: echo "$TOKEN" | skopeo login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+        env:
+          TOKEN: ${{ github.token }}
+      - run: uv run ocs update-base-image
+      - name: Open a pull request if there is a newer image
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH: update/base-image
+          TITLE: "build: update the Debian base image"
+          BODY: >-
+            Pins the newest Debian 13 slim image, which is already copied to our registry. No
+            solver is built again. Approve the workflow run to start the checks, then add this to
+            the merge queue, which tests it with Docker and Podman.
+        run: |
+          if git diff --quiet -- toolchains.toml; then
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -c "$BRANCH"
+          git commit -m "$TITLE" -- toolchains.toml
+          gh auth setup-git
+          git push --force origin "$BRANCH"
+          if [ -z "$(gh pr list --head "$BRANCH" --state open --json number --jq '.[].number')" ]; then
+            gh pr create --base master --head "$BRANCH" --title "$TITLE" --body "$BODY"
+          fi

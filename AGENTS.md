@@ -56,6 +56,7 @@ uv run pytest                      # unit tests, a few seconds, no containers
 uv run ocs licenses                # list licences and check their files
 uv run ocs build [name...]         # build components, or reuse images with the same key
 uv run ocs assemble                # make the images and the archive from those components
+uv run ocs update-base-image       # pin the newest Debian image; a workflow does this on Sundays
 uv run ocs test                    # conformance tests on the image
 uv run ocs test --target archive   # the same tests on the unpacked archive
 uv run ocs test --solver gecode    # one solver only

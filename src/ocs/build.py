@@ -78,7 +78,7 @@ def _refuse_unlicensed(project: Project, name: str) -> None:
         raise BuildError(f"{name} must not be published:\n" + "\n".join(problems))
 
 
-def _pull_if_possible(engine: Engine, tag: str) -> bool:
+def pull_if_possible(engine: Engine, tag: str) -> bool:
     try:
         return engine.pull(tag)
     except EngineError as error:
@@ -100,7 +100,7 @@ def build_component(project: Project, name: str, engine: Engine, *, push: bool =
 
     if engine.exists(tag):
         print(f"{name}: using existing image {tag}", flush=True)
-    elif not push and _pull_if_possible(engine, tag):
+    elif not push and pull_if_possible(engine, tag):
         print(f"{name}: pulled {tag}", flush=True)
     else:
         _build(project, name, engine, tag, push)

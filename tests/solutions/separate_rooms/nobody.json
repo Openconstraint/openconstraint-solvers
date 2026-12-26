@@ -1,0 +1,10 @@
+[
+{"room": [2, 5], "separate": [false, false]},
+{"room": [2, 5], "separate": [false, true]},
+{"room": [2, 5], "separate": [true, false]},
+{"room": [2, 5], "separate": [true, true]},
+{"room": [3, 5], "separate": [false, false]},
+{"room": [3, 5], "separate": [false, true]},
+{"room": [3, 5], "separate": [true, false]},
+{"room": [3, 5], "separate": [true, true]}
+]

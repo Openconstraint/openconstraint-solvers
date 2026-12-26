@@ -1,0 +1,20 @@
+% Compare and look up half-unit float arrays with lex_less, lex_lesseq, member and element.
+include "element.mzn";
+include "lex_less.mzn";
+include "lex_lesseq.mzn";
+include "member.mzn";
+int: high;
+array[1..2] of var 0..high: a;
+array[1..2] of var 0..high: b;
+var 1..2: idx;
+array[1..2] of var 0.0..int2float(high) / 2.0: fa = [int2float(a[i]) / 2.0 | i in 1..2];
+array[1..2] of var 0.0..int2float(high) / 2.0: fb = [int2float(b[i]) / 2.0 | i in 1..2];
+var 0.0..int2float(high) / 2.0: picked;
+var bool: less;
+var bool: lesseq;
+var bool: present;
+constraint less <-> lex_less(fa, fb);
+constraint lesseq <-> lex_lesseq(fa, fb);
+constraint element(idx, fa, picked);
+constraint present <-> member(fb, picked);
+solve satisfy;

@@ -1,0 +1,13 @@
+[
+{"active": [false, false], "start": [0, 0]},
+{"active": [false, true], "start": [0, 0]},
+{"active": [false, true], "start": [0, 1]},
+{"active": [false, true], "start": [0, 2]},
+{"active": [true, false], "start": [0, 0]},
+{"active": [true, false], "start": [1, 0]},
+{"active": [true, false], "start": [2, 0]},
+{"active": [true, true], "start": [0, 2]},
+{"active": [true, true], "start": [1, 0]},
+{"active": [true, true], "start": [2, 0]},
+{"active": [true, true], "start": [2, 1]}
+]

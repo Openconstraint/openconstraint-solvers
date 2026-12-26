@@ -3,6 +3,11 @@ https://github.com/Openconstraint/openconstraint-solvers, under the same licence
 
 01-inverse.patch: inverse no longer accepts wrong solutions when an index is below 0, and no longer
 calls some models infeasible that have a solution.
+02-float-variables.patch: models with float variables end with an error instead of wrong answers,
+except for a float objective without bounds that exclude a value. The bounds of a float variable
+that is equal to an integer are rounded inwards.
+03-divisor-domain.patch: div and mod no longer make the model invalid if the domain of the divisor
+contains 0.
 
 OR-Tools and Abseil contain code from other projects. Their notices are not in these sources, so
 they are repeated here.

@@ -5,6 +5,7 @@ An undeclared capability is tested too: it must fail clearly, and never give a w
 
 import json
 import subprocess
+from itertools import product
 
 import checkers
 import pytest
@@ -12,6 +13,7 @@ import reference
 from known_failures import mark_known_failure
 
 from ocs.assemble import NAME
+from ocs.runner import Result
 
 # One worker runs these one after the other, so that they do not disturb each other's timing.
 timing = pytest.mark.xdist_group("timing")
@@ -21,6 +23,81 @@ one_or_two_threads = pytest.mark.parametrize("args", [(), ("-p", "2")], ids=["p1
 
 # Free search may change the order of the solutions, but not their number.
 fixed_or_free_search = pytest.mark.parametrize("args", [(), ("-f",)], ids=["fixed", "free"])
+
+
+FLOAT_MODELS: set[str] = {
+    "bulk_order/model.mzn",
+    "float_distance/model.mzn",
+    "float_hint/model.mzn",
+    "float_lookup/model.mzn",
+    "float_observations/model.mzn",
+    "float_ranking/model.mzn",
+    "float_trend/model.mzn",
+    "price_cap/model.mzn",
+    "tariff/model.mzn",
+    "whole_price/model.mzn",
+}
+
+SEARCH_STRATEGIES: tuple[str, ...] = (
+    "input_order",
+    "first_fail",
+    "anti_first_fail",
+    "smallest",
+    "largest",
+    "occurrence",
+    "most_constrained",
+    "max_regret",
+    "dom_w_deg",
+    "impact",
+    "indomain",
+    "indomain_min",
+    "indomain_max",
+    "indomain_middle",
+    "indomain_median",
+    "indomain_random",
+    "indomain_split",
+    "indomain_split_random",
+    "indomain_reverse_split",
+    "indomain_interval",
+    "outdomain_min",
+    "outdomain_max",
+    "outdomain_median",
+    "outdomain_random",
+    "bool_search",
+    "bool_search_random",
+    "set_search",
+    "set_search_outdomain",
+    "seq_search",
+    "nested_search",
+    "empty_search",
+    "matrix_search",
+    "partial_int",
+    "partial_bool",
+    "partial_set",
+    "conflicting_hint",
+    "restart_luby",
+    "restart_geometric",
+    "restart_linear",
+    "restart_constant",
+    "restart_none",
+    "warm_start",
+    "warm_start_array",
+    "relax_and_reconstruct",
+)
+
+OPT_SEARCH_STRATEGIES: tuple[str, ...] = (
+    "int_search",
+    "restart_constant",
+    "restart_linear",
+    "partial_hint",
+    "infeasible_hint",
+    "split_search",
+    "restart_luby",
+    "restart_geometric",
+    "restart_none",
+    "warm_start",
+    "relax_and_reconstruct",
+)
 
 
 def declares(component, capability: str) -> bool:
@@ -54,7 +131,6 @@ def test_optimisation(solve):
     assert (result.status, result.exit_code) == ("OPTIMAL_SOLUTION", 0)
 
 
-@pytest.mark.parametrize("instance", reference.INSTANCES)
 def test_solution_set(component, solve, instance, request):
     complete = declares(component, "all_solutions")
     args = ("-a",) if complete else ()
@@ -63,9 +139,9 @@ def test_solution_set(component, solve, instance, request):
     # because it finds each solution about 2,000 times, and more than 10 s on GitHub's runners.
     result = solve(model, "--time-limit", "60000", *args, data=instance)
     problems = checkers.solution_set_problems(result, reference.stored(instance), complete)
-    if model in {"tariff/model.mzn", "bulk_order/model.mzn"} and not declares(
-        component, "float_vars"
-    ):
+    # CP-SAT replaces a float variable that is equal to an integer, and must find all solutions.
+    replaced: bool = component.name == "or-tools" and model == "whole_price/model.mzn"
+    if model in FLOAT_MODELS and not declares(component, "float_vars") and not replaced:
         mark_known_failure(request, component.name, instance, result, problems)
         assert result.solutions == []
         assert result.status in ("ERROR", "UNKNOWN")
@@ -88,8 +164,8 @@ def test_solution_set(component, solve, instance, request):
         assert len(result.errors) == 1 and diagnostic in result.errors[0]
         return
 
-    assert result.errors == []
     mark_known_failure(request, component.name, instance, result, problems)
+    assert result.errors == []
     assert result.exit_code == 0
     assert problems == []
 
@@ -215,6 +291,70 @@ def test_split_annotation(solve):
     assert (result.status, result.exit_code) == (None, 0)
 
 
+@pytest.mark.parametrize("strategy", SEARCH_STRATEGIES)
+def test_search_strategy(component, solve, strategy: str, request):
+    """MiniZinc search, restart, warm-start and LNS annotations must keep the solution set."""
+    complete: bool = declares(component, "all_solutions")
+    args: tuple[str, ...] = ("-a",) if complete else ()
+    expected: list[str] = sorted(map(reference.canonical, reference.search_strategy()))
+    result: Result = solve(
+        "search_strategy/model.mzn",
+        "--time-limit",
+        "3000",
+        *args,
+        "-D",
+        f'strategy = "{strategy}";',
+    )
+    problems: list[str] = checkers.solution_set_problems(result, expected, complete)
+    mark_known_failure(request, component.name, f"search_strategy/{strategy}", result, problems)
+    assert result.errors == []
+    assert result.exit_code == 0
+    assert problems == []
+
+
+@pytest.mark.parametrize("strategy", OPT_SEARCH_STRATEGIES)
+def test_search_strategy_optimisation(component, solve, strategy: str, request):
+    """Search, restart, warm-start and LNS annotations must preserve the proven optimum."""
+    result: Result = solve(
+        "search_strategy_opt/model.mzn",
+        "--time-limit",
+        "3000",
+        "--output-objective",
+        "-D",
+        f'strategy = "{strategy}";',
+    )
+    problems: list[str] = []
+    if result.status != "OPTIMAL_SOLUTION":
+        problems.append(f"status {result.status} instead of OPTIMAL_SOLUTION")
+    if not result.solutions:
+        problems.append("no solution")
+    else:
+        best: dict = result.solutions[-1]
+        if best.get("x") != [0, -1, 2] or best.get("_objective") != 4:
+            problems.append(f"wrong optimum: {best}")
+    mark_known_failure(request, component.name, f"search_strategy_opt/{strategy}", result, problems)
+    assert result.errors == []
+    assert result.exit_code == 0
+    assert problems == []
+
+
+def test_float_search(component, solve):
+    """MiniZinc's float_search annotation works on float solvers and fails cleanly elsewhere."""
+    result: Result = solve("float_search/model.mzn", "--time-limit", "3000")
+    if not declares(component, "float_vars"):
+        assert result.solutions == []
+        assert result.status in ("ERROR", "UNKNOWN")
+        return
+    assert (result.exit_code, result.errors, result.status) == (0, [], None)
+    assert len(result.solutions) == 1
+    solution: dict = result.solutions[0]
+    x: float = solution["x"]
+    y: float = solution["y"]
+    assert -checkers.TOLERANCE <= x <= 2.0 + checkers.TOLERANCE
+    assert -checkers.TOLERANCE <= y <= 2.0 + checkers.TOLERANCE
+    assert x + y >= 1.5 - checkers.TOLERANCE
+
+
 @fixed_or_free_search
 @pytest.mark.parametrize("model", checkers.DIVISION_CASES)
 def test_negative_division(component, solve, model, args, request):
@@ -244,6 +384,199 @@ def test_floats(component, solve):
     else:
         assert result.solutions == []
         assert result.status in ("ERROR", "UNKNOWN")
+
+
+@pytest.mark.parametrize(
+    ("sign", "low_cost", "high_cost", "expected_x", "expected_cost"),
+    [
+        (1, 0.0, 3.0, 6, 3.0),
+        (-1, 2.0, 5.0, 4, 2.0),
+    ],
+    ids=["upper", "lower"],
+)
+def test_float_bound_optimisation(
+    component,
+    solve,
+    sign: int,
+    low_cost: float,
+    high_cost: float,
+    expected_x: int,
+    expected_cost: float,
+):
+    """CP-SAT must refuse the float variable, not take it for the objective and drop its bounds."""
+    defs: str = f"sign = {sign}; low_cost = {low_cost}; high_cost = {high_cost};"
+    result: Result = solve(
+        "float_bound_opt/model.mzn", "--time-limit", "10000", "--output-objective", "-D", defs
+    )
+    if not declares(component, "float_vars"):
+        assert result.solutions == []
+        assert result.status in ("ERROR", "UNKNOWN")
+        return
+    assert (result.exit_code, result.errors, result.status) == (0, [], "OPTIMAL_SOLUTION")
+    assert result.solutions
+    best: dict = result.solutions[-1]
+    assert best["x"] == expected_x
+    assert best["cost"] == pytest.approx(expected_cost, abs=checkers.TOLERANCE)
+    assert best["_objective"] == sign * expected_x
+
+
+@pytest.mark.parametrize(
+    ("rate", "fee", "low_cost", "high_cost", "most", "excluding"),
+    [
+        (0.5, 0.0, 0.0, 3.0, 3, True),
+        (0.5, 0.0, 4.25, 1000.0, 2, True),  # no solution, because a is at most 2
+        (0.5, 0.0, -1000.0, 1000.0, 3, False),
+        (0.5, 0.0, 0.0, 4.0, 2, False),  # the bound excludes nothing, because a is at most 2
+        (1.1, 0.7, -1000.0, 1000.0, 3, False),  # MiniZinc rounds the bounds that it computes
+    ],
+    ids=["upper", "lower", "loose", "fewer", "rounded"],
+)
+def test_float_objective(
+    component,
+    solve,
+    rate: float,
+    fee: float,
+    low_cost: float,
+    high_cost: float,
+    most: int,
+    excluding: bool,
+):
+    """CP-SAT supports a float objective, but only if its bounds exclude nothing."""
+    bounds: str = f"low_cost = {low_cost}; high_cost = {high_cost};"
+    defs: str = f"rate = {rate}; fee = {fee}; {bounds} most = {most};"
+    result: Result = solve("float_objective/model.mzn", "--time-limit", "10000", "-D", defs)
+    cp_sat: bool = component.name == "or-tools"
+    if not declares(component, "float_vars") and (excluding or not cp_sat):
+        assert result.solutions == []
+        assert result.status in ("ERROR", "UNKNOWN")
+        return
+    assert (result.exit_code, result.errors) == (0, [])
+    costs: list[float] = [rate * a + rate * b + fee for a, b in product(range(most + 1), range(7))]
+    allowed: list[float] = [cost for cost in costs if low_cost <= cost <= high_cost]
+    if not allowed:
+        assert (result.status, result.solutions) == ("UNSATISFIABLE", [])
+        return
+    # CP-SAT 9.15 does not say that the optimum of a float objective is one.
+    assert result.status == (None if cp_sat else "OPTIMAL_SOLUTION")
+    best: float = max(allowed)
+    solution: dict = result.solutions[-1]
+    assert 0 <= solution["a"] <= most and 0 <= solution["b"] <= 6
+    assert rate * (solution["a"] + solution["b"]) + fee == pytest.approx(
+        best, abs=checkers.TOLERANCE
+    )
+    assert solution["cost"] == pytest.approx(best, abs=checkers.TOLERANCE)
+
+
+@pytest.mark.parametrize(
+    ("high_cost", "expected_x"),
+    [(1000000.4999, 999999), (1000000.5, 1000000)],
+    ids=["excluding", "exact"],
+)
+def test_large_float_bound(component, solve, high_cost: float, expected_x: int):
+    """A bound that excludes a value must not pass for a rounding error because it is large."""
+    result: Result = solve(
+        "large_float_bound/model.mzn", "--time-limit", "10000", "-D", f"high_cost = {high_cost};"
+    )
+    cp_sat: bool = component.name == "or-tools"
+    excluding: bool = expected_x < 1000000
+    if not declares(component, "float_vars") and (excluding or not cp_sat):
+        assert result.solutions == []
+        assert result.status in ("ERROR", "UNKNOWN")
+        return
+    assert (result.exit_code, result.errors) == (0, [])
+    # CP-SAT 9.15 does not say that the optimum of a float objective is one.
+    assert result.status == (None if cp_sat else "OPTIMAL_SOLUTION")
+    assert result.solutions[-1]["x"] == expected_x
+
+
+@pytest.mark.parametrize(
+    "form",
+    [
+        "xorall",
+        "iffall",
+        "bool2int",
+        "sum",
+        "count",
+        "predicate",
+        "predicate_array",
+        "index",
+        "tuple",
+        "concatenation",
+        "array1d",
+        "equal_arrays",
+        "order_of_arrays",
+        "local_array",
+        "nested_local_array",
+        "branch",
+        "function",
+        "function_bool2int",
+    ],
+)
+def test_unneeded_local_variable(solve, form: str):
+    """MiniZinc must refuse a local variable that may be unneeded, and not lose weights silently."""
+    result: Result = solve("unneeded_price/model.mzn", "-D", f'form = "{form}";')
+    assert (result.solutions, result.status, result.exit_code) == ([], None, 1)
+    assert len(result.errors) == 1
+    assert "free variable in non-positive context" in result.errors[0]
+
+
+def test_guarded_inverse(solve):
+    """Without an unconditional definition, reusing the inverse would also admit b = false."""
+    data: str = "guarded = true;"
+    result: Result = solve("reused_inverse/model.mzn", "-D", data)
+    assert (result.solutions, result.status, result.exit_code) == ([], None, 1)
+    assert len(result.errors) == 1
+    assert "free variable in non-positive context" in result.errors[0]
+
+
+def test_reused_local_variable(solve):
+    """MiniZinc must refuse the second use of a rule if its price is free after the first."""
+    data: str = "form = 6; lightest = -3; unsigned = false;"
+    result: Result = solve("insured_parcel/model.mzn", "-D", data)
+    assert (result.solutions, result.status, result.exit_code) == ([], None, 1)
+    assert len(result.errors) == 1
+    assert "free variable in non-positive context" in result.errors[0]
+
+
+@pytest.mark.parametrize("divisor", ["lowest", "highest", "always"])
+@pytest.mark.parametrize("name", ["chuffed", "or-tools"])
+def test_zero_divisor(make_target, project, pytestconfig, name: str, divisor: str):
+    """FlatZinc in which 0 is the only divisor left. MiniZinc excludes it in most models."""
+    if pytestconfig.getoption("--solver") not in (None, name):
+        pytest.skip("another solver was chosen")
+    solver: str = project.components[name].solver.id
+    result: Result = make_target().solve(solver, f"zero_divisor/{divisor}.fzn")
+    assert (result.status, result.solutions, result.bad_lines) == ("UNSATISFIABLE", [], [])
+    assert (result.errors, result.exit_code) == ([], 0)
+
+
+def test_chuffed_without_explanations(make_target, project, pytestconfig):
+    """With --lazy off, all_different in a condition must not write explanations."""
+    if pytestconfig.getoption("--solver") not in (None, "chuffed"):
+        pytest.skip("another solver was chosen")
+    solver: str = project.components["chuffed"].solver.id
+    model: str = "separate_rooms/model.mzn"
+    instance: str = "separate_rooms/one_group.json"
+    result: Result = make_target().solve(solver, model, "-a", "--lazy", "off", data=instance)
+    assert checkers.solution_set_problems(result, reference.stored(instance), True) == []
+    assert (result.errors, result.exit_code) == ([], 0)
+
+
+@pytest.mark.parametrize(
+    ("from_node", "to_node"),
+    [([1, 2, 1], [2, 3, 2]), ([1, 2, 2], [2, 3, 1]), ([1, 2, 3], [2, 3, 3])],
+    ids=["same", "reversed", "loop"],
+)
+def test_chuffed_tree_refuses(
+    make_target, project, pytestconfig, from_node: list[int], to_node: list[int]
+):
+    """Chuffed finds an edge by its nodes, so it would lose trees or crash for these graphs."""
+    if pytestconfig.getoption("--solver") not in (None, "chuffed"):
+        pytest.skip("another solver was chosen")
+    solver: str = project.components["chuffed"].solver.id
+    graph: str = f"nodes = 3; from_node = {from_node}; to_node = {to_node}; weight = [2, 1, 2];"
+    result: Result = make_target().solve(solver, "chuffed_tree/model.mzn", "-a", "-D", graph)
+    assert (result.solutions, result.status) == ([], "ERROR")
 
 
 def test_cumulative(solve):

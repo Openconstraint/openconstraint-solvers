@@ -1,0 +1,9 @@
+[
+{"base": 2, "exp": 1, "value": 2},
+{"base": 2, "exp": 2, "value": 4},
+{"base": 2, "exp": 3, "value": 8},
+{"base": 3, "exp": 1, "value": 3},
+{"base": 3, "exp": 2, "value": 9},
+{"base": 4, "exp": 1, "value": 4},
+{"base": 4, "exp": 2, "value": 16}
+]

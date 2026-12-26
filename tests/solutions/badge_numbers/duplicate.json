@@ -1,0 +1,8 @@
+[
+{"at_most_one_kind": true, "badge": [0, 1, 1], "valid": false},
+{"at_most_one_kind": true, "badge": [0, 2, 2], "valid": false},
+{"at_most_one_kind": true, "badge": [1, 0, 1], "valid": false},
+{"at_most_one_kind": true, "badge": [1, 1, 0], "valid": false},
+{"at_most_one_kind": true, "badge": [2, 0, 2], "valid": false},
+{"at_most_one_kind": true, "badge": [2, 2, 0], "valid": false}
+]

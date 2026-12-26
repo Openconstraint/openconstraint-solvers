@@ -8,6 +8,7 @@ from pathlib import Path
 
 from ocs import sources
 from ocs.assemble import NAME, CollisionError, archive_path, assemble
+from ocs.base import BaseImageError, update
 from ocs.build import BuildError, build_component, load_project
 from ocs.engine import NAMES, Engine, EngineError, default_engine
 from ocs.manifest import ManifestError, build_order, load_components, load_toolchain
@@ -80,6 +81,14 @@ def _test(args: argparse.Namespace) -> int:
     return subprocess.run(command, cwd=project.root).returncode
 
 
+def _update_base_image(args: argparse.Namespace) -> int:
+    path: Path = _find_root() / "toolchains.toml"
+    changed: bool = update(path, subprocess.run)
+    image: str = load_toolchain(path).base_image
+    print(f"updated to {image}" if changed else f"already the newest: {image}")
+    return 0
+
+
 def _add_engine(parser: argparse.ArgumentParser) -> None:
     parser.add_argument(
         "--engine",
@@ -117,10 +126,23 @@ def _parser() -> argparse.ArgumentParser:
     test.add_argument("--version", default="dev", help="default: dev")
     _add_engine(test)
     test.set_defaults(run=_test)
+
+    base = commands.add_parser(
+        "update-base-image",
+        help="pin the newest Debian image, and copy it to our registry (needs skopeo and a login)",
+    )
+    base.set_defaults(run=_update_base_image)
     return parser
 
 
-ERRORS = (ManifestError, sources.SourceError, EngineError, BuildError, CollisionError)
+ERRORS = (
+    ManifestError,
+    sources.SourceError,
+    EngineError,
+    BuildError,
+    CollisionError,
+    BaseImageError,
+)
 
 
 def main(argv: list[str] | None = None) -> int:

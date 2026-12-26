@@ -1,0 +1,22 @@
+[
+{"base": -1, "exp": 0, "value": 1},
+{"base": -1, "exp": 1, "value": -1},
+{"base": -1, "exp": 2, "value": 1},
+{"base": -1, "exp": 3, "value": -1},
+{"base": -2, "exp": 0, "value": 1},
+{"base": -2, "exp": 1, "value": -2},
+{"base": -2, "exp": 2, "value": 4},
+{"base": -2, "exp": 3, "value": -8},
+{"base": 0, "exp": 0, "value": 1},
+{"base": 0, "exp": 1, "value": 0},
+{"base": 0, "exp": 2, "value": 0},
+{"base": 0, "exp": 3, "value": 0},
+{"base": 1, "exp": 0, "value": 1},
+{"base": 1, "exp": 1, "value": 1},
+{"base": 1, "exp": 2, "value": 1},
+{"base": 1, "exp": 3, "value": 1},
+{"base": 2, "exp": 0, "value": 1},
+{"base": 2, "exp": 1, "value": 2},
+{"base": 2, "exp": 2, "value": 4},
+{"base": 2, "exp": 3, "value": 8}
+]

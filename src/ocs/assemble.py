@@ -8,6 +8,7 @@ import tarfile
 import tempfile
 from pathlib import Path
 
+from ocs.base import find
 from ocs.build import BuildError, Project, build_component
 from ocs.elf import check_tree
 from ocs.engine import Engine
@@ -140,7 +141,9 @@ def assemble(project: Project, engine: Engine, version: str, *, build_missing: b
         raise BuildError("the tree has unsuitable binaries:\n" + "\n".join(problems))
 
     shutil.copyfile(project.root / "dist" / "Containerfile", base / "Containerfile")
-    build_args = {"BASE_IMAGE": project.toolchain.base_image}
+    base_image: str = find(project.toolchain.base_image, engine)
+    print(f"base image: {base_image}", flush=True)
+    build_args: dict[str, str] = {"BASE_IMAGE": base_image}
     for target, tag in (("runtime", f"{NAME}:{version}"), ("dist", f"{NAME}:{version}-dist")):
         engine.build(base, tag, target=target, build_args=build_args)
         print(f"image: {tag}", flush=True)

@@ -1,0 +1,18 @@
+[
+{"columns": false, "earlier": false, "in_order": false, "mark": [[true, false], [false, false]]},
+{"columns": false, "earlier": false, "in_order": false, "mark": [[true, false], [false, true]]},
+{"columns": false, "earlier": false, "in_order": false, "mark": [[true, true], [true, false]]},
+{"columns": false, "earlier": false, "in_order": true, "mark": [[true, false], [true, false]]},
+{"columns": false, "earlier": true, "in_order": true, "mark": [[false, false], [true, false]]},
+{"columns": false, "earlier": true, "in_order": true, "mark": [[true, false], [true, true]]},
+{"columns": true, "earlier": false, "in_order": false, "mark": [[false, true], [false, false]]},
+{"columns": true, "earlier": false, "in_order": false, "mark": [[true, true], [false, false]]},
+{"columns": true, "earlier": false, "in_order": false, "mark": [[true, true], [false, true]]},
+{"columns": true, "earlier": false, "in_order": true, "mark": [[false, false], [false, false]]},
+{"columns": true, "earlier": false, "in_order": true, "mark": [[false, true], [false, true]]},
+{"columns": true, "earlier": false, "in_order": true, "mark": [[true, true], [true, true]]},
+{"columns": true, "earlier": true, "in_order": true, "mark": [[false, false], [false, true]]},
+{"columns": true, "earlier": true, "in_order": true, "mark": [[false, false], [true, true]]},
+{"columns": true, "earlier": true, "in_order": true, "mark": [[false, true], [true, false]]},
+{"columns": true, "earlier": true, "in_order": true, "mark": [[false, true], [true, true]]}
+]

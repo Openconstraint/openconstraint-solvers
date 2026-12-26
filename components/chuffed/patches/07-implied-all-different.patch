@@ -1,0 +1,101 @@
+Fix all_different in a condition.
+
+For "b -> all_different(x)", Chuffed crashed as soon as b had a value. The propagator watched b with
+the position -1. Chuffed keeps the position and the number of the propagator in one word, so -1
+overwrote the number, and Chuffed called a propagator that does not exist. This hid other errors:
+
+- While b is open, the filter for upper bounds looked at the wrong variable and compared its lower
+  bound with the wrong value. So it made b false too early, and lost solutions.
+- With "--lazy off" there are no explanations, but the propagator wrote into one and crashed.
+- An array without variables crashed.
+- With the same variable twice, it lost solutions or crashed. Such an array is never all different,
+  so b is false.
+
+Upstream had the same code on 2026-12-26, on its develop branch.
+Remove the patch when a release has a fix.
+
+--- a/chuffed/globals/alldiff.cpp
++++ b/chuffed/globals/alldiff.cpp
+@@ -14,6 +14,7 @@
+ #include <cassert>
+ #include <climits>
+ #include <cstring>
++#include <set>
+ #include <utility>
+ 
+ // AllDiff for mapping n vars to n values
+@@ -702,7 +703,7 @@ public:
+ 			maxsorted[i] = i;
+ 			x[i].attach(this, i, EVENT_LU);
+ 		}
+-		b.attach(this, -1, EVENT_LU);
++		b.attach(this, sz, EVENT_LU);
+ 		const int n = 2 * sz + 2;
+ 		bounds = new int[n];
+ 		t = new int[n];
+@@ -819,7 +820,9 @@ public:
+ 				}
+ 				if (b.isFixed()) {
+ 					assert(b.isTrue());
+-					(*r)[2] = b.getValLit();
++					if (so.lazy) {
++						(*r)[2] = b.getValLit();
++					}
+ 					if (!x[maxsorted[i]].setMin(hall_max, r)) {
+ 						// fprintf(stderr, "  failure\n");
+ 						return false;
+@@ -833,7 +836,9 @@ public:
+ 					pathset(h, minrank, w, w);  // path compression
+ 				} else {
+ 					if (x[maxsorted[i]].getMax() < hall_max) {
+-						(*r)[2] = x[maxsorted[i]].getLit(hall_max, LR_GE);
++						if (so.lazy) {
++							(*r)[2] = x[maxsorted[i]].getLit(hall_max, LR_GE);
++						}
+ 						return b.setVal(false, r);
+ 					}
+ 				}
+@@ -897,7 +902,9 @@ public:
+ 				}
+ 				if (b.isFixed()) {
+ 					assert(b.isTrue());
+-					(*r)[2] = b.getValLit();
++					if (so.lazy) {
++						(*r)[2] = b.getValLit();
++					}
+ 					if (!x[minsorted[i]].setMax(hall_min - 1, r)) {
+ 						// fprintf(stderr, "  failure\n");
+ 						return 0;
+@@ -910,8 +917,10 @@ public:
+ 					}
+ 					pathset(h, maxrank, w, w);  // path compression
+ 				} else {
+-					if (x[maxsorted[i]].getMin() > hall_min + 1) {
+-						(*r)[2] = x[maxsorted[i]].getLit(hall_min + 1, LR_LE);
++					if (x[minsorted[i]].getMin() >= hall_min) {
++						if (so.lazy) {
++							(*r)[2] = x[minsorted[i]].getLit(hall_min - 1, LR_LE);
++						}
+ 						return static_cast<int>(b.setVal(false, r));
+ 					}
+ 				}
+@@ -941,6 +950,19 @@ public:
+ };
+ 
+ void all_different_imp(const BoolView& b, vec<IntVar*>& x, ConLevel cl) {
++	if (x.size() < 2) {
++		return;
++	}
++	// The propagator cannot handle the same variable twice. Then they are never all different.
++	std::set<IntVar*> distinct;
++	for (unsigned int i = 0; i < x.size(); i++) {
++		if (!distinct.insert(x[i]).second) {
++			if (b.setValNotR(false) && !b.setVal(false)) {
++				TL_FAIL();
++			}
++			return;
++		}
++	}
+ 	int min = INT_MAX;
+ 	int max = INT_MIN;
+ 	for (unsigned int i = 0; i < x.size(); i++) {

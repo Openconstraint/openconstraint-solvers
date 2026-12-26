@@ -1,0 +1,20 @@
+Translate a negated xor correctly if one side is constant.
+
+MiniZinc turns "not (a xor b)" into "a <-> b", and "not (a <-> b)" into "a xor b". The operands kept
+the context from before this step. If one side is constant, only the other one remains, and it was
+taken for its opposite. So "not (false xor p(x))" excluded nothing if p is a predicate with a body.
+
+--- a/lib/flatten/flatten_binop.cpp
++++ b/lib/flatten/flatten_binop.cpp
+@@ -1349,6 +1349,11 @@ EE flatten_binop(EnvI& env, const Ctx& input_ctx, Expression* e, VarDecl* r, Var
+       ctx.b = -ctx.b;
+       bot = BOT_EQUIV;
+     }
++    if (!ctx.neg) {
++      // The operands are now those of the negated operator
++      ctx0.b = ctx.b;
++      ctx1.b = ctx.b;
++    }
+   }
+ 
+   switch (bot) {

@@ -1,0 +1,20 @@
+% Missing observations are skipped in aggregates and propagate through weak arithmetic.
+int: low;
+array[1..2] of var opt low..1: reading;
+var -2..2: total;
+var -1..1: combined;
+var opt -1..1: least;
+var opt -1..1: greatest;
+var opt -2..2: added;
+var opt -2..2: change;
+var opt -1..1: multiplied;
+var bool: compatible;
+constraint total = sum(reading);
+constraint combined = product(reading);
+constraint least = min_weak(reading);
+constraint greatest = max_weak(reading);
+constraint added = reading[1] ~+ reading[2];
+constraint change = reading[2] ~- reading[1];
+constraint multiplied = reading[1] ~* reading[2];
+constraint compatible <-> (reading[1] ~= reading[2]);
+solve :: int_search(reading, first_fail, indomain_min, complete) satisfy;

@@ -1,0 +1,8 @@
+[
+{"accepted": [false, true, false, false, false, true], "insured": true, "weight": -1},
+{"accepted": [false, true, false, false, false, true], "insured": true, "weight": 0},
+{"accepted": [false, true, false, false, true, true], "insured": true, "weight": -1},
+{"accepted": [false, true, false, false, true, true], "insured": true, "weight": 0},
+{"accepted": [false, true, false, true, false, true], "insured": true, "weight": 1},
+{"accepted": [false, true, false, true, true, true], "insured": true, "weight": 1}
+]

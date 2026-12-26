@@ -1,0 +1,9 @@
+[
+{"budget": 3, "duration": [0, 0]},
+{"budget": 3, "duration": [0, 1]},
+{"budget": 3, "duration": [0, 2]},
+{"budget": 3, "duration": [1, 0]},
+{"budget": 3, "duration": [1, 1]},
+{"budget": 3, "duration": [1, 2]},
+{"budget": 3, "duration": [2, 0]}
+]

@@ -1,0 +1,18 @@
+Ignore solve annotations that the front end does not know, such as warm_start and restart_luby.
+
+No rule matched them, so the call failed, and the front end took that for a proof that there is no
+solution. These annotations only guide the search. The warning is the one that the front end already
+gives for an unknown way to choose variables or values.
+
+--- a/lib2/fzn_picat_cp.pi
++++ b/lib2/fzn_picat_cp.pi
+@@ -434,6 +434,9 @@
+     Calls=[(Options,BPVars)|CallsR].
+ solve_annotation_to_label_args(seq_search(SearchAnns),SymTable,Calls,CallsR) =>
+     solve_annotations_to_label_args(SearchAnns,SymTable,Calls,CallsR).
++solve_annotation_to_label_args(Ann,_SymTable,Calls,CallsR) =>  % only guides the search
++    Calls=CallsR,
++    fzn_warning("Unsupported solve annotation: %w%n",Ann).
+     
+ fzn_to_bp_option(input_order,Os,OsR) => Os=OsR.
+ fzn_to_bp_option(first_fail,Os,OsR) => Os=[ff|OsR].

@@ -1,0 +1,6 @@
+% The divisor can be 0 or more. Nothing up to 4 divided by at least 1 gives 5.
+var 0..4: x;
+var 0..2: y;
+var 5..7: z;
+constraint int_div(x, y, z);
+solve satisfy;

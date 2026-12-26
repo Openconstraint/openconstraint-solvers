@@ -1,0 +1,26 @@
+% Global constraint overloads on optional integer variables.
+include "all_equal.mzn";
+include "alldifferent.mzn";
+include "count_eq.mzn";
+include "global_cardinality.mzn";
+include "increasing.mzn";
+include "table.mzn";
+include "value_precede.mzn";
+int: high;
+array[1..2] of var opt 1..high: x;
+array[1..high] of var 0..2: counts;
+var 0..2: ones;
+var 1..2: idx;
+var opt 1..high: picked;
+var bool: diff_ok;
+var bool: eq_ok;
+var bool: inc_ok;
+constraint table(x, [| 1, <> | <>, 2 | 1, 2 | 1, 1 |]);
+constraint value_precede(1, 2, x);
+constraint count_eq(x, 1, ones);
+constraint global_cardinality(x, [i | i in 1..high], counts);
+constraint picked = x[idx];
+constraint diff_ok <-> alldifferent(x);
+constraint eq_ok <-> all_equal(x);
+constraint inc_ok <-> increasing(x);
+solve satisfy;

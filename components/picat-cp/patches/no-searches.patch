@@ -1,0 +1,17 @@
+Accept seq_search with no searches.
+
+The front end stopped with a syntax error, because the list could not be empty. Picat CP then said
+UNKNOWN.
+
+--- a/lib2/fzn_parser.pi
++++ b/lib2/fzn_parser.pi
+@@ -506,6 +506,9 @@
+ solve_annotation(Ann,S,SR) =>
+     annotation(Ann,S,SR).
+ 
++comma_separated_annotations(Anns,[']'|S],SR) =>  % no annotations
++    Anns = [],
++    SR = [']'|S].
+ comma_separated_annotations(Anns,S,SR) =>
+     annotation(Ann,S,S1),
+     (S1=[','|S2] ->

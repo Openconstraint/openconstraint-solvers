@@ -1,0 +1,11 @@
+[
+{"allowed": false, "even": false, "odd": false, "supported": true, "unanimous": false, "vote": [false, true], "votes": 1},
+{"allowed": true, "even": false, "odd": false, "supported": false, "unanimous": false, "vote": [false, false], "votes": 0},
+{"allowed": true, "even": false, "odd": false, "supported": false, "unanimous": false, "vote": [false, null], "votes": 0},
+{"allowed": true, "even": false, "odd": false, "supported": false, "unanimous": false, "vote": [null, false], "votes": 0},
+{"allowed": true, "even": false, "odd": false, "supported": false, "unanimous": true, "vote": [null, null], "votes": 0},
+{"allowed": true, "even": false, "odd": false, "supported": true, "unanimous": false, "vote": [true, false], "votes": 1},
+{"allowed": true, "even": false, "odd": false, "supported": true, "unanimous": true, "vote": [null, true], "votes": 1},
+{"allowed": true, "even": false, "odd": false, "supported": true, "unanimous": true, "vote": [true, null], "votes": 1},
+{"allowed": true, "even": false, "odd": false, "supported": true, "unanimous": true, "vote": [true, true], "votes": 2}
+]

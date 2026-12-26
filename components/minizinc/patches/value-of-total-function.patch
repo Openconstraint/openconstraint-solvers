@@ -1,0 +1,662 @@
+Constrain the value of a Boolean function that promises to be total.
+
+"x ~= y" and "x ~!= y" are such functions, and so can be functions in models. MiniZinc translated
+their body as if it were a constraint of its own, even where the call was negated or in a
+condition. So "not (x ~= y)" became "x = y is implied by false", which excludes nothing.
+
+The value itself now has the context of the call. If it is a let expression, its constraints hold
+whatever the value is.
+
+A let expression deeper in the body, as in "x > 0 /\ let { var 0..9: y; constraint y = x + 1; } in
+y > 3", is translated as in any other function, except where MiniZinc would refuse its free
+variable. There the promise is used: the constraints hold if the operands to the left of the let
+expression do not decide the value already, here if x > 0. This works for /\, \/, ->, <-, <, <=, >
+and >= on Booleans, and for the elements of forall, exists and clause. Where they do not have to
+hold, the free variable gets one value, so that a solver does not list a solution for each value.
+
+Other operators and functions with Boolean operands may not need them all, and MiniZinc cannot tell
+which. So it refuses the let expression there, with "free variable in non-positive context".
+
+A function that such a body calls, and that does not promise to be total itself, can have a let
+expression with a free variable too, as product does for three factors. If its result is not a
+Boolean, it keeps the promise where the value needs the call in any case: no operand on the way to
+it is a Boolean, as in "x + price(x) > 3". Its local constraints must hold even in a positive
+context, so that intermediate values such as the partial products keep their bounds. A call that
+returns a tuple or an optional value can itself be needed even if not all its parts are.
+
+--- a/include/minizinc/flat_exp.hh
++++ b/include/minizinc/flat_exp.hh
+@@ -37,6 +37,33 @@ Id* defer_bool_expr(EnvI& env, Expression* e);
+ /// Record a use of the flat array \a array in context \a c as a use of each deferred element
+ void add_ctx_ann_elements(EnvI& env, Expression* array, BCtx c);
+ 
++/// Whether \a let has a variable that only its constraints define
++bool has_free_variable(EnvI& env, const Let* let);
++/// Whether \a e has a let expression with such a variable
++bool contains_free_variable(EnvI& env, Expression* e);
++
++/// Flattens the operands of a Boolean operator from left to right, in a function that promises to
++/// be total. If one of them decides the value, the constraints of a let expression in a later one
++/// do not have to hold.
++class GuardedOperands {
++  EnvI& _env;
++  Ctx _ctx;
++  /// The guard for the next operand, and what it lacks: these must be true too
++  Ref<Expression> _guard;
++  std::vector<Ref<Expression>> _pending;
++  bool _decided = false;
++
++public:
++  GuardedOperands(EnvI& env, const Ctx& ctx);
++  const Ctx& ctx() const { return _ctx; }
++  /// Flatten the operand \a e, which decides the value if it is equal to \a deciding
++  Ref<Expression> flatten(Expression* e, bool deciding);
++};
++
++/// Flatten the comprehension \a e, whose elements are operands that decide the value if they are
++/// equal to \a deciding
++EE flatten_guarded_comp(EnvI& env, GuardedOperands& operands, Expression* e, bool deciding);
++
+ /// Maps the variables of \a let to flat variables while it is in scope
+ class LetFlatScope {
+   std::vector<std::pair<VarDecl*, Ref<VarDecl>>> _saved;
+--- a/include/minizinc/model.hh
++++ b/include/minizinc/model.hh
+@@ -502,16 +502,45 @@ struct Ctx {
+   BCtx i;
+   /// Boolen negation flag
+   bool neg;
++  /// Whether this is the value of a function that promises to be total. The constraints of a let
++  /// expression then hold in the root context, whatever the value is.
++  bool total;
++  /// Whether this is inside such a value. A let expression with a free variable is then allowed in
++  /// every context.
++  bool promised;
++  /// If not null, the constraints of such a let expression only have to hold if this is true
++  Expression* guard;
++  /// Whether such a value needs this expression in any case, because no operand on the way to it is
++  /// a Boolean. A function called here then keeps the promise.
++  bool needed;
+   /// Default constructor (root context)
+-  Ctx() : b(C_ROOT), i(C_MIX), neg(false) {}
++  Ctx()
++      : b(C_ROOT),
++        i(C_MIX),
++        neg(false),
++        total(false),
++        promised(false),
++        guard(nullptr),
++        needed(false) {}
+   /// Copy constructor
+-  Ctx(const Ctx& ctx) : b(ctx.b), i(ctx.i), neg(ctx.neg) {}
++  Ctx(const Ctx& ctx)
++      : b(ctx.b),
++        i(ctx.i),
++        neg(ctx.neg),
++        total(ctx.total),
++        promised(ctx.promised),
++        guard(ctx.guard),
++        needed(ctx.needed) {}
+   /// Assignment operator
+   Ctx& operator=(const Ctx& ctx) {
+     if (this != &ctx) {
+       b = ctx.b;
+       i = ctx.i;
+       neg = ctx.neg;
++      total = ctx.total;
++      promised = ctx.promised;
++      guard = ctx.guard;
++      needed = ctx.needed;
+     }
+     return *this;
+   }
+--- a/lib/flatten/flat_exp.cpp
++++ b/lib/flatten/flat_exp.cpp
+@@ -137,6 +137,23 @@ EE flat_exp(EnvI& env, const Ctx& ctx, Expression* e, VarDecl* r, VarDecl* b) {
+ 
+   int dispatch = is_par ? 0 : Expression::eid(e) - Expression::E_INTLIT + 1;
+ 
++  if (ctx.total && !Expression::isa<Let>(e) && !Expression::isa<ITE>(e) &&
++      !Expression::isa<Call>(e)) {
++    // Only the value itself is total, not its operands
++    Ctx nctx = ctx;
++    nctx.total = false;
++    nctx.needed = true;
++    return flattener_dispatch[dispatch](env, nctx, e, r, b);
++  }
++  if (ctx.needed && (Expression::type(e).bt() == Type::BT_BOOL ||
++                     (!Expression::isa<Call>(e) && (Expression::type(e).isOpt() ||
++                                                   Expression::type(e).structBT())))) {
++    // A call can be needed to produce the result even if only one field is used
++    Ctx nctx = ctx;
++    nctx.needed = false;
++    return flattener_dispatch[dispatch](env, nctx, e, r, b);
++  }
++
+ #ifdef OUTPUT_CALLTREE
+   if (Expression::isa<Call>(e) || Expression::isa<UnOp>(e) || Expression::isa<BinOp>(e)) {
+     for (int i = 0; i < env.callDepth; ++i) {
+--- a/lib/flatten/flatten_arrayaccess.cpp
++++ b/lib/flatten/flatten_arrayaccess.cpp
+@@ -29,6 +29,10 @@ EE flatten_arrayaccess(EnvI& env, const Ctx& ctx, Expression* e, VarDecl* r, Var
+   Ctx nctx = ctx;
+   nctx.b = +nctx.b;
+   nctx.neg = false;
++  if (Expression::type(aa->v()).bt() == Type::BT_BOOL) {
++    // Only the element at the index is needed
++    nctx.promised = false;
++  }
+   // An access uses one element, whose own uses give its context. With a variable index, the
+   // element constraint uses the whole array.
+   EE eev = Expression::isa<Id>(aa->v()) && Expression::type(aa->v()).isvar()
+--- a/lib/flatten/flatten_arraylit.cpp
++++ b/lib/flatten/flatten_arraylit.cpp
+@@ -33,6 +33,10 @@ EE flatten_arraylit(EnvI& env, const Ctx& ctx, Expression* e, VarDecl* r, VarDec
+         if (c_root && Expression::type((*al)[i]).isbool()) {
+           eval_ctx.b = C_MIX;
+         }
++        if (Expression::type((*al)[i]).bt() == Type::BT_BOOL) {
++          // It is not known whether this field is needed
++          eval_ctx.promised = false;
++        }
+         elems_ee[i] = flat_exp(env, eval_ctx, (*al)[i], rr, ctx.partialityVar(env));
+       }
+     } else {
+--- a/lib/flatten/flatten_binop.cpp
++++ b/lib/flatten/flatten_binop.cpp
+@@ -10,6 +10,7 @@
+  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
+ 
+ #include <minizinc/ast.hh>
++#include <minizinc/astiterator.hh>
+ #include <minizinc/eval_par.hh>
+ #include <minizinc/exception.hh>
+ #include <minizinc/flat_exp.hh>
+@@ -1229,6 +1230,72 @@ EE flatten_bool_op(EnvI& env, Ctx& ctx, const Ctx& ctx0, const Ctx& ctx1, Expres
+   return ret;
+ }
+ 
++bool contains_free_variable(EnvI& env, Expression* e) {
++  class Find : public EVisitor {
++  public:
++    EnvI& env;
++    bool found = false;
++    Find(EnvI& env0) : env(env0) {}
++    bool enter(Expression* /*e*/) const { return !found; }
++    void vLet(const Let* let) { found = found || has_free_variable(env, let); }
++  } find(env);
++  top_down(find, e);
++  return find.found;
++}
++
++GuardedOperands::GuardedOperands(EnvI& env, const Ctx& ctx)
++    : _env(env), _ctx(ctx), _guard(ctx.guard) {
++  _ctx.b = C_MIX;
++  _ctx.neg = false;
++}
++
++Ref<Expression> GuardedOperands::flatten(Expression* e, bool deciding) {
++  if (_decided) {
++    // Any value will do
++    return _env.constants.literalTrue;
++  }
++  if (!_pending.empty() && contains_free_variable(_env, e)) {
++    if (_guard != nullptr) {
++      _pending.emplace_back(_guard);
++    }
++    if (_pending.size() == 1) {
++      _guard = _pending[0];
++    } else {
++      // One variable for all of them, so that the guards of a long array stay short
++      auto al = make<ArrayLit>(Expression::loc(e).introduce(), _pending);
++      al->type(Type::varbool(1));
++      Ref<Call> all = Call::a(Expression::loc(e).introduce(), _env.constants.ids.forall, {al});
++      all->decl(_env.model->matchFn(_env, all, false));
++      all->type(Type::varbool());
++      Ctx nctx;
++      nctx.b = C_MIX;
++      _guard = flat_exp(_env, nctx, all, nullptr, _env.constants.varTrue).r;
++    }
++    _pending.clear();
++    _ctx.guard = _guard;
++  }
++  Ref<Expression> value = flat_exp(_env, _ctx, e, nullptr, _env.constants.varTrue).r;
++  if (Expression::type(value).isPar()) {
++    _decided = eval_bool(_env, value) == deciding;
++  } else if (deciding) {
++    auto negated = make<UnOp>(Expression::loc(e).introduce(), UOT_NOT, value);
++    negated->type(Type::varbool());
++    _pending.emplace_back(negated);
++  } else {
++    _pending.emplace_back(value);
++  }
++  return value;
++}
++
++/// Whether both operands of the operator \a bo are Booleans, and MiniZinc translates it itself
++bool is_builtin_bool_op(BinOp* bo) {
++  auto isBool = [](Expression* e) {
++    return Expression::type(e).isbool() && Expression::type(e).isPresent();
++  };
++  return isBool(bo->lhs()) && isBool(bo->rhs()) &&
++         (bo->decl() == nullptr || bo->decl()->e() == nullptr);
++}
++
+ EE flatten_binop(EnvI& env, const Ctx& input_ctx, Expression* e, VarDecl* r, VarDecl* b) {
+   Ctx ctx = input_ctx;
+   CallStackItem _csi(env, e, input_ctx);
+@@ -1292,6 +1359,53 @@ EE flatten_binop(EnvI& env, const Ctx& input_ctx, Expression* e, VarDecl* r, Var
+     }
+     return ret;
+   }
++  Ref<BinOp> guarded;
++  if (ctx.promised && contains_free_variable(env, bo)) {
++    bool guardable = false;
++    // The value of the first operand that decides the value of the operator
++    bool deciding = false;
++    bool always_both = false;
++    if (is_builtin_bool_op(bo)) {
++      switch (bo->op()) {
++        case BOT_AND:
++        case BOT_IMPL:
++        case BOT_LQ:
++        case BOT_GR:
++          guardable = true;
++          break;
++        case BOT_OR:
++        case BOT_RIMPL:
++        case BOT_GQ:
++        case BOT_LE:
++          guardable = true;
++          deciding = true;
++          break;
++        case BOT_EQUIV:
++        case BOT_XOR:
++        case BOT_EQ:
++        case BOT_NQ:
++          always_both = true;
++          break;
++        default:
++          break;
++      }
++    } else {
++      always_both = Expression::type(bo->lhs()).bt() != Type::BT_BOOL &&
++                    Expression::type(bo->rhs()).bt() != Type::BT_BOOL;
++    }
++    if (guardable && (ctx.b == C_NEG || ctx.b == C_MIX)) {
++      GuardedOperands operands(env, ctx);
++      Ref<Expression> lhs = operands.flatten(bo->lhs(), deciding);
++      Ref<Expression> rhs = operands.flatten(bo->rhs(), deciding);
++      guarded = make<BinOp>(Expression::loc(bo).introduce(), lhs, bo->op(), rhs);
++      guarded->type(Expression::type(bo));
++      guarded->decl(bo->decl());
++      bo = guarded;
++    } else if (!always_both) {
++      // It is not known whether the operator needs both operands
++      ctx.promised = false;
++    }
++  }
+   Ctx ctx0 = ctx;
+   ctx0.neg = false;
+   Ctx ctx1 = ctx;
+--- a/lib/flatten/flatten_call.cpp
++++ b/lib/flatten/flatten_call.cpp
+@@ -165,6 +165,59 @@ public:
+   ~IgnorePartial() { env.ignorePartial = ignorePartial; }
+ };
+ 
++/// Whether \a arg is an array of Booleans whose elements can be flattened one by one
++bool has_separate_elements(Expression* arg) {
++  if (Expression::isa<ArrayLit>(arg)) {
++    return Expression::type(arg).isPresent();
++  }
++  auto* comp = Expression::dynamicCast<Comprehension>(arg);
++  return comp != nullptr && !comp->set() && Expression::type(comp->e()).isbool() &&
++         Expression::type(comp->e()).isPresent();
++}
++
++/// Flatten the elements in the arguments of \a c, a call to forall, exists or clause as \a id says,
++/// from left to right
++Ref<Call> flatten_guarded_elements(EnvI& env, const Ctx& ctx, Call* c, const ASTString& id) {
++  auto makeArray = [&](const std::vector<Ref<Expression>>& elements) {
++    auto al = make<ArrayLit>(Expression::loc(c).introduce(), elements);
++    al->type(Type::varbool(1));
++    // An array of flat elements is marked as flat, and then a negated call would not negate them
++    al->flat(false);
++    return al;
++  };
++  auto makeCall = [&](const ASTString& name, const std::vector<Ref<Expression>>& args) {
++    Ref<Call> call = Call::a(Expression::loc(c).introduce(), name, args);
++    call->decl(env.model->matchFn(env, call, false));
++    call->type(Type::varbool());
++    return call;
++  };
++  GuardedOperands operands(env, ctx);
++  std::vector<Ref<Expression>> args;
++  CallArgItem cai(env);
++  for (unsigned int i = 0; i < c->argCount(); i++) {
++    // Elements decide the value if they are true, or false for forall and the second array of clause
++    const bool deciding = id != env.constants.ids.forall && i == 0;
++    std::vector<Ref<Expression>> elements;
++    if (auto* al = Expression::dynamicCast<ArrayLit>(c->arg(i))) {
++      for (unsigned int j = 0; j < al->size(); j++) {
++        elements.push_back(operands.flatten((*al)[j], deciding));
++      }
++    } else {
++      EE ee = flatten_guarded_comp(env, operands, c->arg(i), deciding);
++      if (isfalse(env, ee.b)) {
++        // The array is undefined, so the call is false
++        return makeCall(env.constants.ids.forall, {makeArray({env.constants.literalFalse})});
++      }
++      auto* flat = Expression::cast<ArrayLit>(follow_id(ee.r));
++      for (unsigned int j = 0; j < flat->size(); j++) {
++        elements.emplace_back((*flat)[j]);
++      }
++    }
++    args.emplace_back(makeArray(elements));
++  }
++  return makeCall(id, args);
++}
++
+ // NOLINTNEXTLINE(readability-function-size): TODO??
+ EE flatten_call(EnvI& env, const Ctx& input_ctx, Expression* e, VarDecl* r, VarDecl* b) {
+   EE ret;
+@@ -189,11 +242,38 @@ EE flatten_call(EnvI& env, const Ctx& input_ctx, Expression* e, VarDecl* r, VarD
+   }
+ 
+   Ctx ctx = input_ctx;
++  ctx.total = false;
++  ctx.needed = input_ctx.total || input_ctx.needed;
+   Ctx nctx = ctx;
+   nctx.neg = false;
+   ASTString cid = c->id();
+   CallStackItem _csi(env, e, input_ctx);
+ 
++  Ref<Call> guarded;
++  if (ctx.promised && contains_free_variable(env, c) &&
++      !(decl->e() == nullptr && env.constants.isCallByReferenceId(cid))) {
++    const ASTString id = EnvI::stdlibCallId(c);
++    // The library functions for optional elements use them in mixed context
++    bool guardable = (ctx.b == C_NEG || ctx.b == C_MIX || decl->e() != nullptr) &&
++                     (id == env.constants.ids.forall || id == env.constants.ids.exists ||
++                      id == env.constants.ids.clause);
++    bool hasBool = false;
++    for (unsigned int i = 0; i < c->argCount(); i++) {
++      guardable = guardable && has_separate_elements(c->arg(i));
++      hasBool = hasBool || Expression::type(c->arg(i)).bt() == Type::BT_BOOL;
++    }
++    if (guardable) {
++      guarded = flatten_guarded_elements(env, ctx, c, id);
++      c = guarded;
++      decl = c->decl();
++      cid = c->id();
++    } else if (hasBool) {
++      // It is not known whether the function needs all its arguments
++      ctx.promised = false;
++      nctx.promised = false;
++    }
++  }
++
+   if (cid == env.constants.ids.assume && c->argCount() == 1) {
+     // Assumptions are a global, top-level directive; they are meaningless when reified or
+     // negated, so `assume` may only appear in a root context.
+@@ -1084,11 +1164,12 @@ EE flatten_call(EnvI& env, const Ctx& input_ctx, Expression* e, VarDecl* r, VarD
+           if (ctx.b == C_ROOT && r == env.constants.varTrue) {
+             (void)flat_exp(env, Ctx(), decl->e(), r, env.constants.varTrue);
+           } else {
+-            Ctx nctx;
+-            if (!is_total(env, decl)) {
+-              nctx = ctx;
+-              nctx.neg = false;
+-            }
++            Ctx nctx = ctx;
++            nctx.neg = false;
++            nctx.total = input_ctx.total || is_total(env, decl);
++            nctx.promised = nctx.total;
++            nctx.guard = nullptr;
++            nctx.needed = false;
+             EE ee = flat_exp(env, nctx, decl->e(), nullptr, env.constants.varTrue);
+             ee.b = ee.r;
+             args_ee.push_back(ee);
+@@ -1101,7 +1182,12 @@ EE flatten_call(EnvI& env, const Ctx& input_ctx, Expression* e, VarDecl* r, VarD
+             EE ee = flat_exp(env, nctx, decl->e(), r, env.constants.varTrue);
+             ret.r = bind(env, ctx, r, ee.r);
+           } else {
+-            ret = flat_exp(env, ctx, decl->e(), r, ctx.partialityVar(env));
++            Ctx nctx = ctx;
++            // Only constraints on a free variable then always hold. The others can be there to say
++            // where the function is defined, as in the library's division.
++            nctx.promised = ctx.needed;
++            nctx.guard = nullptr;
++            ret = flat_exp(env, nctx, decl->e(), r, ctx.partialityVar(env));
+             args_ee.push_back(ret);
+             if (Expression::type(decl->e()).dim() > 0) {
+               auto* al = Expression::cast<ArrayLit>(follow_id(ret.r));
+--- a/lib/flatten/flatten_comp.cpp
++++ b/lib/flatten/flatten_comp.cpp
+@@ -13,7 +13,11 @@
+ 
+ namespace MiniZinc {
+ 
+-EE flatten_comp(EnvI& env, const Ctx& ctx, Expression* e, VarDecl* r, VarDecl* b) {
++namespace {
++/// Flatten the comprehension \a e. If \a operands is not null, the elements are operands that decide
++/// the value if they are equal to \a deciding.
++EE flatten_elements(EnvI& env, const Ctx& ctx, Expression* e, VarDecl* r, VarDecl* b,
++                    GuardedOperands* operands, bool deciding) {
+   CallStackItem _csi(env, e);
+   EE ret;
+   auto* c = Expression::cast<Comprehension>(e);
+@@ -301,17 +305,29 @@ EE flatten_comp(EnvI& env, const Ctx& ctx, Expression* e, VarDecl* r, VarDecl* b
+     Ctx ctx;
+     VarDecl* rr;
+     bool deferElements;
+-    EvalF(const Ctx& ctx0, VarDecl* rr0, bool deferElements0)
+-        : ctx(ctx0), rr(rr0), deferElements(deferElements0) {}
++    GuardedOperands* operands;
++    bool deciding;
++    EvalF(const Ctx& ctx0, VarDecl* rr0, bool deferElements0, GuardedOperands* operands0,
++          bool deciding0)
++        : ctx(ctx0),
++          rr(rr0),
++          deferElements(deferElements0),
++          operands(operands0),
++          deciding(deciding0) {}
+     typedef EE ArrayVal;
+     EE e(EnvI& env, Expression* e0) const {
++      if (operands != nullptr) {
++        Ref<Expression> value = operands->flatten(e0, deciding);
++        return EE(value, env.constants.literalTrue);
++      }
+       // Flatten an element once the uses of the array are known (see defer_bool_expr)
+       if (Id* deferred = deferElements ? defer_bool_expr(env, e0) : nullptr) {
+         return EE(deferred, env.constants.literalTrue);
+       }
+       return flat_exp(env, ctx, e0, rr, ctx.partialityVar(env));
+     }
+-  } _evalf(eval_ctx, r == env.constants.varIgnore ? env.constants.varTrue : nullptr, unknownUses);
++  } _evalf(eval_ctx, r == env.constants.varIgnore ? env.constants.varTrue : nullptr, unknownUses,
++           operands, deciding);
+   std::vector<EE> elems_ee;
+   bool wasUndefined = false;
+   EvaluatedComp<EE> evalResult;
+@@ -393,5 +409,14 @@ EE flatten_comp(EnvI& env, const Ctx& ctx, Expression* e, VarDecl* r, VarDecl* b
+   ret.r = bind(env, Ctx(), r, ka);
+   return ret;
+ }
++}  // namespace
++
++EE flatten_comp(EnvI& env, const Ctx& ctx, Expression* e, VarDecl* r, VarDecl* b) {
++  return flatten_elements(env, ctx, e, r, b, nullptr, false);
++}
++
++EE flatten_guarded_comp(EnvI& env, GuardedOperands& operands, Expression* e, bool deciding) {
++  return flatten_elements(env, operands.ctx(), e, nullptr, nullptr, &operands, deciding);
++}
+ 
+ }  // namespace MiniZinc
+--- a/lib/flatten/flatten_let.cpp
++++ b/lib/flatten/flatten_let.cpp
+@@ -13,11 +13,77 @@
+ 
+ namespace MiniZinc {
+ 
++bool has_free_variable(EnvI& env, const Let* let) {
++  // During recursion vd->e() can still hold the binding of the outer call. Read the original
++  // values in the same order as Let::pushbindings, skipping the index sets of each array.
++  unsigned int index = 0;
++  for (Expression* le : let->let()) {
++    if (auto* vd = Expression::dynamicCast<VarDecl>(le)) {
++      if (let->letOrig()[index] == nullptr &&
++          !Expression::ann(vd).contains(env.constants.ann.promise_total)) {
++        return true;
++      }
++      index += 1 + vd->ti()->ranges().size();
++    }
++  }
++  return false;
++}
++
++/// Give the flat variable \a var, or each element of an array, one value where \a guard is false.
++/// Nothing constrains it there, and a solver would list a solution once for each of its values.
++void fix_unguarded(EnvI& env, const Location& loc, Expression* guard, Expression* var) {
++  const Type type = Expression::type(var);
++  if (type.dim() > 0 || type.structBT()) {
++    Ref<ArrayLit> al = eval_array_lit(env, var);
++    for (unsigned int i = 0; i < al->size(); i++) {
++      fix_unguarded(env, loc, guard, (*al)[i]);
++    }
++    return;
++  }
++  Ref<Expression> fixed;
++  if (type.isPar() || !type.isPresent()) {
++    return;
++  }
++  if (type.isbool()) {
++    fixed = make<UnOp>(loc, UOT_NOT, var);
++  } else if (type.isint()) {
++    const IntBounds bounds = compute_int_bounds(env, var);
++    IntVal value = 0;
++    if (bounds.valid && bounds.l.isFinite()) {
++      value = bounds.l;
++    } else if (bounds.valid && bounds.u.isFinite()) {
++      value = bounds.u;
++    }
++    fixed = make<BinOp>(loc, var, BOT_EQ, IntLit::a(value));
++  } else {
++    return;
++  }
++  Expression::type(fixed, Type::varbool());
++  auto either = make<BinOp>(loc, guard, BOT_OR, fixed);
++  either->type(Type::varbool());
++  (void)flat_exp(env, Ctx(), either, env.constants.varTrue, env.constants.varTrue);
++}
++
+ EE flatten_let(EnvI& env, const Ctx& ctx, Expression* e, VarDecl* r, VarDecl* b) {
+   CallStackItem _csi(env, e);
+   EE ret;
+   Let* let = Expression::cast<Let>(e);
+   std::vector<EE> cs;
++  std::vector<Ref<Expression>> free_vars;
++  bool only_guarded = true;
++  // In a function that promises to be total, the constraints hold whatever the value is
++  Ctx let_ctx = ctx.total ? Ctx() : ctx;
++  // A required operand needs its local definitions even in positive context. Otherwise a
++  // one-sided implication can leave the variables unbounded when the result is false.
++  const bool promised = !ctx.total && ctx.promised &&
++                        (ctx.needed || ctx.b == C_NEG || ctx.b == C_MIX) &&
++                        has_free_variable(env, let);
++  if (promised && ctx.guard == nullptr) {
++    let_ctx = Ctx();
++  } else if (promised) {
++    let_ctx.b = C_MIX;
++    let_ctx.neg = false;
++  }
+   {
+     LetFlatScope lfs(let);
+     LetPushBindings lpb(let);
+@@ -33,7 +99,7 @@ EE flatten_let(EnvI& env, const Ctx& ctx, Expression* e, VarDecl* r, VarDecl* b)
+           auto ti = make<TypeInst>(Location().introduce(), Type::varbool());
+           Ref<VarDecl> nvd = new_vardecl(env, Ctx(), ti, nullptr, vd, nullptr, false);
+           if (!defer_bool_def(env, nvd, def, std::move(refs))) {
+-            Ctx nctx = ctx;
++            Ctx nctx = let_ctx;
+             nctx.neg = false;
+             nctx.b = C_MIX;
+             cs.push_back(flat_exp(env, nctx, vd->e(), nvd, nctx.partialityVar(env)));
+@@ -42,8 +108,8 @@ EE flatten_let(EnvI& env, const Ctx& ctx, Expression* e, VarDecl* r, VarDecl* b)
+           vd->e(let_e);
+           flatten_vardecl_annotations(env, vd, nullptr, vd);
+         } else if (vd->e() != nullptr) {
+-          Ctx nctx = ctx;
+-          BCtx transfer_ctx = let->type().bt() == Type::BT_INT ? nctx.i : nctx.b;
++          Ctx nctx = let_ctx;
++          BCtx transfer_ctx = let->type().bt() == Type::BT_INT ? ctx.i : ctx.b;
+           nctx.neg = false;
+           if (Expression::ann(vd).contains(env.constants.ctx.promise_monotone)) {
+             if (Expression::type(vd->e()).bt() == Type::BT_BOOL) {
+@@ -60,6 +126,11 @@ EE flatten_let(EnvI& env, const Ctx& ctx, Expression* e, VarDecl* r, VarDecl* b)
+           } else if (Expression::type(vd->e()).isbool()) {
+             nctx.b = C_MIX;
+           }
++          if (Expression::type(vd->e()).bt() == Type::BT_BOOL &&
++              Expression::type(vd->e()).dim() > 0) {
++            // It is not known which elements are needed
++            nctx.promised = false;
++          }
+ 
+           CallStackItem csi_vd(env, vd);
+           EE ee = flat_exp(env, nctx, vd->e(), nullptr, nctx.partialityVar(env));
+@@ -80,24 +151,26 @@ EE flatten_let(EnvI& env, const Ctx& ctx, Expression* e, VarDecl* r, VarDecl* b)
+           vd->e(let_e);
+           flatten_vardecl_annotations(env, vd, nullptr, vd);
+         } else {
+-          if ((ctx.b == C_NEG || ctx.b == C_MIX) &&
++          if (!promised && (let_ctx.b == C_NEG || let_ctx.b == C_MIX) &&
+               !Expression::ann(vd).contains(env.constants.ann.promise_total)) {
+             CallStackItem csi_vd(env, vd);
+             throw FlatteningError(env, Expression::loc(vd),
+                                   "free variable in non-positive context");
+           }
+           CallStackItem csi_vd(env, vd);
+-          Ref<TypeInst> ti = eval_typeinst(env, ctx, vd);
+-          Ref<VarDecl> nvd = new_vardecl(env, ctx, ti, nullptr, vd, nullptr);
++          Ref<TypeInst> ti = eval_typeinst(env, let_ctx, vd);
++          Ref<VarDecl> nvd = new_vardecl(env, let_ctx, ti, nullptr, vd, nullptr);
+           let_e = nvd->id();
+           vd->e(let_e);
++          free_vars.emplace_back(let_e);
+         }
+         LetFlatScope::bind(vd, let_e);
+       } else {
+-        if (ctx.b == C_ROOT || Expression::ann(le).contains(env.constants.ann.promise_total)) {
++        if (let_ctx.b == C_ROOT || Expression::ann(le).contains(env.constants.ann.promise_total)) {
++          only_guarded = false;
+           (void)flat_exp(env, Ctx(), le, env.constants.varTrue, env.constants.varTrue);
+         } else {
+-          Ctx nctx = ctx;
++          Ctx nctx = let_ctx;
+           nctx.neg = false;
+           EE ee = flat_exp(env, nctx, le, nullptr, env.constants.varTrue);
+           ee.b = ee.r;
+@@ -105,6 +178,20 @@ EE flatten_let(EnvI& env, const Ctx& ctx, Expression* e, VarDecl* r, VarDecl* b)
+         }
+       }
+     }
++    if (promised && ctx.guard != nullptr) {
++      Ctx nctx;
++      nctx.b = C_MIX;
++      Ref<Expression> holds = conj(env, nullptr, nctx, cs);
++      auto guarded = make<BinOp>(Expression::loc(let).introduce(), ctx.guard, BOT_IMPL, holds);
++      guarded->type(Type::varbool());
++      (void)flat_exp(env, Ctx(), guarded, env.constants.varTrue, env.constants.varTrue);
++      cs.clear();
++      if (only_guarded) {
++        for (auto& var : free_vars) {
++          fix_unguarded(env, Expression::loc(let).introduce(), ctx.guard, var);
++        }
++      }
++    }
+     if (r == env.constants.varTrue && ctx.b == C_ROOT && !ctx.neg) {
+       ret.b = bind(env, Ctx(), b, env.constants.literalTrue);
+       (void)flat_exp(env, ctx, let->in(), r, b);

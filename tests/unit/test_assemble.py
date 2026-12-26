@@ -8,7 +8,8 @@ import pytest
 from support import FakeEngine, files_in
 
 from ocs.assemble import CollisionError, assemble, merge_trees, write_archive, write_manifest
-from ocs.build import BuildError, load_project
+from ocs.base import copy_of
+from ocs.build import BuildError, Project, load_project
 from ocs.cli import main
 
 
@@ -165,9 +166,23 @@ def test_assemble_makes_images_and_archive_from_one_tree(root):
         "minizinc-solvers:1.0-dist": ("dist", context),
     }
     assert archive == root / ".ocs/dist/podman/minizinc-solvers-1.0-linux-x86_64.tar.gz"
+    # There is no copy of the base image in our registry here, so it comes from upstream.
+    upstream: str = load_project(root).toolchain.base_image
+    assert engine.build_args["minizinc-solvers"] == {"BASE_IMAGE": upstream}
     top = "minizinc-solvers-1.0-linux-x86_64"
     with tarfile.open(archive) as tar:
         assert sorted(m.name for m in tar if m.isfile()) == [f"{top}/{file}" for file in files]
+
+
+def test_assemble_uses_our_copy_of_the_base_image(root):
+    (root / "dist").mkdir()
+    (root / "dist/Containerfile").write_text("FROM scratch\n")
+    project: Project = load_project(root)
+    copy: str = copy_of(project.toolchain.base_image)
+    engine: TreeEngine = TreeEngine()
+    engine.registry = {engine._name(copy)}
+    assemble(project, engine, "1.0")
+    assert engine.build_args["minizinc-solvers"] == {"BASE_IMAGE": copy}
 
 
 def test_assemble_refuses_a_binary_that_needs_a_newer_system(root):

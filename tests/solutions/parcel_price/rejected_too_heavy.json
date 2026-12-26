@@ -1,0 +1,3 @@
+[
+{"cheap": false, "costly": true, "exact": true, "heavy": true, "rounded": false, "rule": [true, true, false, false, false, true, true, true, true, true, false, true, true, false, false], "weight": 4}
+]

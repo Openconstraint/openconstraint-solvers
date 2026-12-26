@@ -144,9 +144,9 @@ Checked on 2026-12-25 in the pinned sources, in the linker's map of `fzn-cp-sat`
 
 | Solver | Activity **[V]** | MiniZinc integration | Known issues to handle |
 |---|---|---|---|
-| CP-SAT | Pushed 2026-12-22; won Fixed, Free, Parallel and Open in the [2026 Challenge](https://www.minizinc.org/challenge/2026/results) | FlatZinc, in the official bundle | `-n` unsupported. [Wrong answers](#cp-sat-and-its-flatzinc-front-end) for some models with a float variable. Also for `inverse`, which [we patch](#cp-sat-and-inverse) **[T]** |
+| CP-SAT | Pushed 2026-12-22; won Fixed, Free, Parallel and Open in the [2026 Challenge](https://www.minizinc.org/challenge/2026/results) | FlatZinc, in the official bundle | `-n` unsupported. We patch [float variables](#cp-sat-and-float-variables), [`inverse`](#cp-sat-and-inverse) and [divisor domains](#cp-sat-and-division) **[T]** |
 | Gecode | 6.6.3 on 2026-12-14 | FlatZinc, in the official bundle (6.6.2) | None found |
-| Chuffed | 0.14.0, July 2026 | FlatZinc, in the official bundle | No GitHub Releases since 0.10.3 of 2018, only tags **[V]**. Gave wrong results for `div` and `mod` with negative numbers, which [we patch](#chuffed-division) **[T]** |
+| Chuffed | 0.14.0, July 2026 | FlatZinc, in the official bundle | No GitHub Releases since 0.10.3 of 2018, only tags **[V]**. We patch [`div` and `mod` with negative numbers](#chuffed-division) and [conditional `all_different`](#chuffed-and-all_different-in-a-condition) **[T]** |
 | HiGHS | 1.16.1, December 2026 | Library loaded by MiniZinc | Overran a 5 s limit by about 3 s in one run of the official bundle. [Our build](#our-own-builds-phase-2) stopped within 0.7 s **[T]** |
 | CBC | 2.10.13, March 2026 | Linked into MiniZinc | Overran a 5 s limit by about 4 s in 3 of 3 runs **[T]**. Could answer "unsatisfiable" when it ran out of time, which [we patch](#cbc-time-limit) **[T]** |
 | SCIP | 10.1.0, September 2026 | Library loaded by MiniZinc, **not** in the official bundle | Upstream's archive carries another `libhighs.so.1`, which replaced ours **[T]**. `-p` has [no effect](#our-own-builds-phase-2) **[T]** |
@@ -180,6 +180,134 @@ MiniZinc 2.11.1 can use up all memory while it calculates the intersection of co
 
 Remove the patch when a release has a fix.
 
+### MiniZinc and optional values, sets and floats
+
+Our tests found nine errors in MiniZinc 2.11.1 on 2026-12-25. The 2026-12-26 review added `reused-condition`, `value-only-in-one-context` and `variable-defined-by-constraint`. We have not reported them upstream yet.
+
+| Patch | What went wrong without it **[T]** | Cause **[T]** | Model |
+|---|---|---|---|
+| [`value-of-total-function`](../components/minizinc/patches/value-of-total-function.patch) | **Wrong answers.** `ok <-> x ~= y` accepted equal values with `ok = false`, and `not (x ~= y)` excluded nothing | The body of a Boolean function with the annotation `promise_total` was translated as if it were a constraint, also where the call was negated or in a condition. Functions in a model can have the annotation too. See [below](#functions-that-promise-to-be-total) for local variables in them | `optional_totals`, `parcel_price`, `parcel_quote`, `parcel_rate`, `unneeded_price` |
+| [`value-only-in-one-context`](../components/minizinc/patches/value-only-in-one-context.patch) | **Wrong answers.** `c -> f(x)` followed by `f(x) -> d` accepted `x = 4` with `d = false` if the body of `f` is `x + (let { var 0..8: p; constraint p = abs(x) + 1; } in p) > 3` | MiniZinc calculates equal calls once. In a positive context, the constraints of the `let` hold only if the result is true, so a false result says nothing about `f(x)`. MiniZinc used it in other contexts all the same. Functions of integers with a `bool2int` inside had a similar error. See [below](#calls-that-are-used-again) | `crate_order`, `insured_parcel`, `reused_cost`, `reused_inverse`, `reused_pair`, `shared_choice` |
+| [`reused-condition`](../components/minizinc/patches/reused-condition.patch) | **Wrong answers.** `p \/ not f(x)` followed by `f(x)` accepted `x = 4` if the body of `f` is `(x > 1) > (x > 3)` | MiniZinc calculates equal calls once. If a later use needs the result in another context, `cse_result_change_ctx` must correct its operands too, but it skipped those outside arrays. `value-of-total-function` made this error reachable for functions with `promise_total` too. See [below](#conditions-that-are-used-again) for our checks | `medium_parcel` |
+| [`variable-defined-by-constraint`](../components/minizinc/patches/variable-defined-by-constraint.patch) | MiniZinc refused some `bool2int` forms and other uses of a `let` in negative or mixed contexts | A local scalar with a direct defining equality was treated as free. See [local variables defined by a constraint](#local-variables-defined-by-a-constraint) | `defined_price` |
+| [`scip-order-of-rows`](../components/minizinc/patches/scip-order-of-rows.patch) | **Wrong answers** with SCIP: rows of Booleans in the wrong order, lost solutions and wrong optima | [`SCIPcreateConsBasicOrbisack`](https://github.com/scipopt/scip/blob/v10.1.0/src/scip/cons_orbisack.c) switches off the check of its constraint and its enforcement during the search, even for a constraint of the model. SCIP needs both: with only the check, it still gave wrong optima | `badge_grid`, `lamp_rows` |
+| [`negated-exclusive-or`](../components/minizinc/patches/negated-exclusive-or.patch) | **Wrong answers.** `not (false xor p(x))` excluded nothing if `p` is a predicate with a body | MiniZinc rewrites it to `false <-> p(x)`, but kept the old context for the operands | `glove_pairs` |
+| [`float-domain-with-gaps`](../components/minizinc/patches/float-domain-with-gaps.patch) | A crash if the domain of an optional float variable is a set with gaps | It used `var_dom`, which the library does not have for optional floats | `float_observations` |
+| [`condition-decomposed-later`](../components/minizinc/patches/condition-decomposed-later.patch) | A crash with a filter such as `where occurs(x) /\ x in chosen`, for solvers without set variables | It evaluated a condition that it had yet to decompose | `filtered_items` |
+| [`set-operation-on-absent-sets`](../components/minizinc/patches/set-operation-on-absent-sets.patch) | "invalid set literal type" for `union` or `symdiff` of two absent sets | The type of the elements is not known | `optional_groups` |
+| [`reified-iffall`](../components/minizinc/patches/reified-iffall.patch) | MiniZinc refused `iffall` in a condition or with optional values | `xorall` has a reified form, but `iffall` did not | `optional_votes`, `light_parity` |
+| [`linear-chain-alias`](../components/minizinc/patches/linear-chain-alias.patch) | **Wrong answers** with CBC, HiGHS, SCIP and Gecode with `-G linear`. They accepted an empty `t` with `card(t intersect s) = 2` and `card(t intersect t) = 0`. Replacing the second `intersect` with `union` gave the same error | When counting uses of a membership variable, the linear chain compressor followed an alias that the optimiser's occurrence records kept separate. It then removed a required inequality | `repeated_sets` |
+| [`optional-branch`](../components/minizinc/patches/optional-branch.patch) | Gecode stopped with "undefined identifier y" for `if b then z = 1 else z = y endif` when only `y` was optional | MiniZinc treated the equality as a definition of `z`. It gave both branch values the type of `z`, losing the optional type of `y` | `optional_branch` |
+
+**After both fixes**, we checked the Podman archive against brute force on 2026-12-25 **[T]**.
+
+- On 400 random set models with repeated operands, Gecode with `-G linear -a` found exactly the expected solutions. CBC, HiGHS and SCIP each gave a valid solution for all 327 feasible models and rejected all 73 infeasible ones.
+- Gecode, Chuffed and CP-SAT found exactly the expected solutions on 400 small conditionals with optional integers, Booleans and sets. Gecode also passed 40 float cases. We tried both orders of the equality, the absent value `<>` and two optional operands.
+
+**Earlier checks** used random small models with optional values, sets, `~=`, `~!=`, `xorall`, `iffall` and functions of their own, on the Podman build. Chuffed and CP-SAT gave the solutions that we calculated by brute force on 880 of them, both Picat front ends on 480, and Gecode on 1,757 of 1,760. It refused the other three because of the optional branch error. CBC, HiGHS and SCIP gave a right answer on 558 of 560. The other two exposed the linear chain error. MiniZinc also wrote exactly the same FlatZinc as before for all 1,318 of its own test models, with Gecode and with Chuffed. These checks preceded `negated-exclusive-or`, `linear-chain-alias` and `optional-branch` **[T]**.
+
+Remove each patch when a release has a fix.
+
+#### Functions that promise to be total
+
+A Boolean function with `promise_total` can have a local variable without a value inside an operator, such as `x > 0 /\ let { var 0..9: y; constraint y = x + 1; } in y > 3`. If the call is negated or in a condition:
+
+- **Without the patch,** MiniZinc gave wrong answers for `/\`, `\/`, `->`, `forall`, `exists` and comparisons, but right ones for sums such as `x + (let ...) > 3` **[T]**.
+- **The first version of our patch** refused all of these with "free variable in non-positive context", also the sums. A review found this on 2026-12-25 **[T]**.
+- **The second version** used the promise, but only in `/\`, `\/`, `->` and `<-`. In every other form it took the constraints of the `let` for constraints of the model. So with the body `forall([x > 0, let ...])`, the call `not f(x)` lost every `x` for which `y` has no value. The same happened with `exists`, `clause`, `xorall`, comparisons of Booleans, `bool2int`, arrays and predicates. This document said that all forms were right. A review found that they were not on 2026-12-25 **[T]**.
+- **Our build now** uses the promise where MiniZinc would refuse the variable. The constraints of the `let` hold unless the operands to its left decide the value: here only if `x > 0`. This works for `/\`, `\/`, `->`, `<-`, for `<`, `<=`, `>` and `>=` between Booleans, and for the elements of `forall`, `exists` and `clause`, also in a comprehension. `<->`, `xor`, `=`, `!=` and comparisons of numbers always need both sides, so there the constraints always hold.
+- **Refused forms** still report "free variable in non-positive context" when the variable has no recognised definition and MiniZinc cannot tell which operands are needed. Examples in `unneeded_price` include `xorall`, `iffall`, `bool2int`, sums, counts, predicate arguments, array operations, tuple fields and branches of `if`. Where the local variable is determined by an expression, use a [direct defining equality](#local-variables-defined-by-a-constraint), not an initializer. For a genuinely free variable, move the `let` into a supported guarded form where its constraints are needed **[T]**.
+- **Local variables in a function that the body calls:** the third version refused all of them unless that function promises to be total itself, although MiniZinc without the patch is right for sums such as `x + price(x) > 3`. Functions of the library were affected too: `product` with three or more factors, `inverse` and `writes_seq`. A review found this on 2026-12-26. Now a function whose result is not a Boolean keeps the promise if no operand between the body and the call is a Boolean, because the value then needs the call in any case **[T]**.
+- **Calls inside a Boolean operand** can now use a direct definition such as `constraint price = x + 1`. A called function with a local constrained by `price - x = 1` can still be refused. Writing that constraint as `price = x + 1` avoids the refusal. A function that satisfies the totality promise for every argument can declare `promise_total` **[T]**.
+- **Negation inside the body** can still cause the refusal for a local with no recognised definition. Examples include a negated `let` in a posted call and `not ((let ...) -> x > 0)` in a negated call. Upstream MiniZinc can accept the latter and give wrong answers **[T]**.
+- **Limit:** if a function breaks its promise, so that nothing to the left of the `let` excludes an `x` without a `y`, that `x` is lost. So the order matters: `(let ...) /\ x > 0` and `(let ...) >= (x > 0)` lose it, `x > 0 /\ let ...` does not **[T]**.
+- **Unneeded variables:** where the constraints of the `let` do not have to hold, its variable gets one fixed value. Otherwise CP-SAT, which goes through the values of all variables with `-a`, printed 27,704 solutions for the 8 of `parcel_price/refund` **[T]**.
+- **Required calls** in MiniZinc 2.11.1 are covered by `parcel_rate` (2026-12-26). In `charged -> by_volume(weight)`, the partial products keep their bounds even when the charge is optional. HiGHS, CBC and SCIP can then solve the model and CP-SAT finds all seven solutions. Recursive calls use the original local declaration at each level. The promise also reaches a call that produces a tuple for field access or an optional integer for `deopt`. CP-SAT finds all four solutions in each of these three cases **[T]**.
+- **Other checks** cover the guarded forms in `parcel_price`, the calls in `parcel_quote`, the refusals in `unneeded_price` and the [direct definitions](#local-variables-defined-by-a-constraint) in `defined_price` **[T]**.
+- **Called once only:** the checks here and below did not show that a function called twice could give wrong answers. We corrected that on 2026-12-26: see [below](#calls-that-are-used-again).
+- **Errors of MiniZinc itself** that look similar, in 2.11.1 without our patches too. We have not patched or reported them **[T]**:
+  - `not exists([a, forall([b, c])])` in a function, with the call negated, accepts values that it must exclude. MiniZinc turns a negated `exists` into `forall`, but keeps the old context for the elements.
+  - `h <-> not forall(array1d(0..1, [a, b]))` excludes nothing.
+
+#### Conditions that are used again
+
+We checked `reused-condition` on 2026-12-26 with small random models, compared with brute force. Each uses a Boolean function or expression one to three times: posted, negated or in a condition **[T]**.
+
+- **Comparisons and logical operators,** on Gecode: 19 of 3,000 models had wrong answers before the patch, and none after the change for operands outside arrays. MiniZinc without any of our patches was wrong for 10 of the 1,000 with an ordinary function.
+- **Also with sums, `bool2int`, `forall`, `exists` and `clause`,** on Gecode, Chuffed and CP-SAT: together with `value-only-in-one-context`, 2,499 of 2,500 models were right. The other one has the error with a negated `exists` that is described above.
+- **No side effects:** for all 1,688 combinations of test instance and solver (Gecode, Chuffed, CP-SAT and HiGHS), MiniZinc wrote the same FlatZinc, or gave the same error, as before the patch.
+- **Operands inside `bool2int`,** as in `bool2int(x > 1) > bool2int(x > 3)`, had the same error. The first version of `reused-condition` corrected them too, but `value-only-in-one-context` does so without it. We removed that part, because on 17,100 models with many `bool2int` it changed the FlatZinc of 135 and the solutions of none.
+- **Not patched yet:** a local `var bool` with a value, as in `let { var bool: b = (x > 1) > (x > 3); } in b`. `p \/ not f(x)` followed by `f(x)` still accepts `x = 4`, in 2.11.1 without our patches too. MiniZinc translates such a definition later, and `cse_result_change_ctx` does not tell it about the new context. Of 1,000 random models of this form on Gecode, at least 7 had wrong answers.
+
+#### Calls that are used again
+
+A review found on 2026-12-26 that a function with `promise_total` gave wrong answers if it was called in a positive context first, and negated or in a condition later. Without any patch, MiniZinc was right for sums in such functions, and wrong for functions without the promise. `value-only-in-one-context` corrects both **[T]**.
+
+- **Our build now** calculates such a call once more if a later use needs its exact value, and uses that result from then on.
+- **One value for both calculations.** The first version of the patch let a solver choose a free variable again for the second calculation. With `let { var 0..5: units } in 10 * units + 3 * bool2int(units > 2)` as the body of `cost`, `cost(1) >= 31` and `total = cost(1)` gave a lowest `total` of 0 in place of 33 on Gecode, Chuffed and CP-SAT. Now both results must be equal, and defined in the same cases. `reused_cost` checks this **[T]**.
+- **After a use outside conditions,** the constraints of the `let` hold everywhere. The second calculation relies on that, so `cost(1) >= 31` followed by `cheap <-> cost(1) <= 40` is no longer refused **[T]**.
+- **Operators with a body** pass the mark on when their result is used again inside another function. Without that, the function around them was reused where it was not valid, as in `crate_order` **[T]**.
+- **Random models:** on 2026-12-26 we compared 1,178 small models with brute force, 492 on Gecode, 403 on Chuffed and 283 on CP-SAT. Each calls a function with a free variable two to four times. The first version got 14 wrong and refused 267. Our build got none wrong and refused 236. The models leave out functions that return arrays or floats, and calls directly inside `not`, see [below](#other-open-minizinc-errors) **[T]**.
+- **Required arrays and tuples.** The first version of the patch rejected `inverse(x)[1] = 2` followed by `b <-> inverse(x)[2] = 3`. The first constraint already requires the inverse to be defined. MiniZinc now keeps that requirement when it takes an element or a field. On 2026-12-26 we checked both solutions of `reused_inverse` and the equality and inequality cases of `reused_pair` **[T]**.
+- **Guarded access.** With `x = [3, 1, 2]`, changing the first constraint to `b -> inverse(x)[1] = 2` made `master` (`d4a9421`) accept `b = false` even though 2 is third. Our build still refuses this use and the form with the equivalence first. When the inverse must exist, define it once outside the condition and use that array in both constraints **[T]**.
+- **Shared variables.** When a `let` only declares free variables and returns identifiers directly, alone or in a tuple or array, there is no conditional definition to enforce. Later calls reuse the same variables. On 2026-12-26 we checked `shared_choice` and MiniZinc 2.11.1's [`tuple_var_ite.mzn`](https://github.com/MiniZinc/libminizinc/blob/800ffdc5e8f2b2597ea6076f75d4da8050fff024/tests/spec/unit/types/tuple_var_ite.mzn). Moving the equivalence before the first positive use still gives a flattening error. So does a `let` that calculates with its variables, as in `let { var 0..5: p } in p + 1` or `in (p, p + 1)`, or that also declares a constant, if the first use is conditional: `c -> level(1) > 3` followed by `d <-> level(1) < 2`. `master` (`d4a9421`) solves these models correctly. Return `p` itself and add 1 outside the function, and declare the constant outside the `let` **[T]**.
+- **Refused forms** still stop with "free variable in non-positive context" when a later use needs the exact result and a conditional constraint gives no recognised definition. `insured_parcel` form 6 exercises this with `price - w = 1`. Writing the constraint as `price = w + 1` lets MiniZinc compute its value in both contexts **[T]**.
+- **Correctness** on our build of 2026-12-26 covers 560 single uses and 7,808 ordered pairs of uses across 24 forms on Gecode and CP-SAT. All matched brute force. A separate form using a user-defined tuple comparison still hits the internal error below **[T]**.
+- **Earlier comparison:** for all 1,712 combinations of test instance and solver (Gecode, Chuffed, CP-SAT and HiGHS) except those of `insured_parcel`, MiniZinc wrote the same FlatZinc, or gave the same error, as before `value-only-in-one-context`.
+
+#### Local variables defined by a constraint
+
+MiniZinc 2.11.1 can refuse `let { var D: y; constraint y = e; } in f` in a negation, equivalence or `bool2int` because it treats `y` as free. [The patch](../components/minizinc/patches/variable-defined-by-constraint.patch) uses the equality as an initializer in those contexts, preserves the other constraints and allows an acyclic definition to depend on a later declaration. It accepts both `y = e` and `e = y`. A partial right-hand side such as `6 div x` still has to be defined when its value is used **[T]**.
+
+- **Still refused** are locals without a recognised direct definition in those contexts, including `y - w = 1`, inequalities, equations buried inside conjunctions, cycles, and array, tuple or optional variables. For a non-optional scalar, write `constraint y = w + 1` in place of `constraint y - w = 1`. Do not use an initializer, `var D: y = e`, as a workaround: if `e` contains `bool2int`, it can turn the refusal into [wrong answers](#other-open-minizinc-errors). Move an equality out of a conjunction if it holds independently of the other conjuncts **[T]**.
+- **Correction to the review** for the `bool2int` forms checked with Gecode. When the Boolean could affect the result, `master` got 57 of 95 cases wrong. It gave the expected results for 38 of those cases and for all 105 cases where the Boolean could not affect the result. The final package got all 200 cases right, including the 120 the branch previously refused **[T]**.
+- **Regression checks** include both `defined_price` instances and 294 forms of direct definitions, each checked against brute force on Gecode, Chuffed and CP-SAT. Each solver got all 294 right. Across 1,772 compilations with Gecode, Chuffed, CP-SAT and HiGHS, 1,618 produced the same FlatZinc and output model as the build without the patch, and 146 produced the same error. The eight changes were the two `defined_price` instances newly accepted with all four solvers **[T]**.
+
+#### Other open MiniZinc errors
+
+Found on 2026-12-26 and reproduced with Gecode, Chuffed and CP-SAT using upstream MiniZinc 2.11.1 and our build of that day **[T]**.
+
+| Model pattern | Observed result and cause |
+|---|---|
+| `(let { var 0..1: y = bool2int(x > 3); } in 1 - y) >= 1` with `x in 0..5` | Six solutions instead of four. The initializer takes the integer context of the whole `let` even though the body subtracts its value. With `constraint y = bool2int(x > 3)` instead, our build gives the right four. |
+| `b -> 6 div x >= 1` together with `c <-> 6 div x >= 2` and `x in -3..4` | Fifteen solutions instead of twelve. In the reused definedness test, `x != 0` is enforced in one direction. For example, the model admits `x = 1, b = false, c = false`. |
+| `b -> x + f(x) > 0` together with `c <-> x + x > 0`, where `f(x)` returns `x` subject to `x != 3` | Eight solutions with the wrong tuple at `x = 3`. It returns `(3, false, false)` in place of `(3, false, true)`. The reused expression carries the earlier operand's definedness. |
+| `f(1)[1] >= 3` together with `f(1)[1] <= 2`, where `f` returns `[u, u]` for a free `var 0..3: u` | A solution instead of none, with and without `value-only-in-one-context`. MiniZinc does not keep the result of a function that returns an array literal, so each call chooses `u` again. |
+| `a <-> f(1)` together with `d <-> not f(1)`, where `f` promises to be total and returns `u > 1` for a free `var 0..3: u` | Four solutions instead of two. MiniZinc does not look up a call directly inside `not`, so that call chooses `u` again. Without `value-of-total-function`, MiniZinc loses the solution with `a = false`. |
+| A negated user-defined `<` on tuples | MiniZinc stops before the solver with the internal error "Operator not yet implemented". |
+
+A separate run of 700 random local-definition models on Gecode matched brute force in 697 cases. Two models previously refused on the branch now return the same wrong answers as `master`. Another timed out after 25 seconds on `master`, the previous branch build and our build of 2026-12-26 **[T]**.
+
+### MiniZinc and its library of global constraints
+
+Our small models found four errors in the library of MiniZinc 2.11.1. We patched them on 2026-12-25. The [changes on `develop` since 2.11.1](https://github.com/MiniZinc/libminizinc/compare/800ffdc5e8f2b2597ea6076f75d4da8050fff024...2bd0d9f528d5ae6064915f5e684c44676bf796f9) on that date left the affected files unchanged **[V]**. We have not reported them upstream yet.
+
+| Patch | What went wrong without it **[T]** | Cause **[T]** | Model |
+|---|---|---|---|
+| [`cumulative-zero-duration`](../components/minizinc/patches/cumulative-zero-duration.patch) | **Wrong answers.** A task with a duration of 0 consumed capacity, so MiniZinc lost solutions or gave wrong ones in a condition | When the time span exceeds 5000, the library checks capacity at the start of each task `j`. It added `r[j]` even when `d[j]` was 0. MiniZinc had [corrected](https://github.com/MiniZinc/libminizinc/issues/589) only the version without a condition and without optional tasks. The MIP library made the same mistake when the number of possible start times multiplied by the number of tasks exceeded 2000 | `kitchen_power`, `optional_power`, `late_orders` |
+| [`lex-less-of-prefix`](../components/minizinc/patches/lex-less-of-prefix.patch) | **Wrong answers** with CBC, HiGHS and SCIP: `lex_less([1], [1, 0])` was false | The library for MIP solvers always asked for a place where the first array is less, even if it is a proper prefix of the second | `word_order`, `signal_order` |
+| [`span-of-absent-tasks`](../components/minizinc/patches/span-of-absent-tasks.patch) | **Wrong answers.** In a condition, `span` and `alternative` were false if all tasks were absent. Outside conditions, MiniZinc stopped with an error if it knew in advance that they were | The reified `span` used `min` and `max`, which are undefined then. `fzn_span` uses `min_weak` and `max_weak`, but these have no bounds if no element can occur. `alternative` calls `span`, and needs no change of its own | `project_phase` |
+| [`sum-set-in-condition`](../components/minizinc/patches/sum-set-in-condition.patch) | **Wrong answers.** In a condition, `sum_set` could use the wrong weights when values differed from their positions | The reified form checked whether the set contained `j` where it should have checked `values[j]` | `package_deal` |
+
+On 2026-12-25 we ran all 41 instances of these models and [`power_budget`](#picat-sat-and-tasks-without-a-duration) on eight solver configurations with `--runxfail`. Before the fixes, 104 of 328 tests failed, including 33 already marked as expected failures. All 328 passed after the fixes. The 24 new instances cover the following cases **[T]**.
+
+| Model | Failed on at least one original solver **[T]** | Passed before the fixes and guards against regressions **[T]** |
+|---|---|---|
+| `kitchen_power` | `sparse_inside` places a zero-duration task inside another. `sparse_overload` requires the capacity check to be false. | `idle_inside` checks the same overlap on a short timeline. `sparse_shared` still limits the combined load of running tasks. |
+| `optional_power` | `sparse` and `sparse_inside` test both truth values. `sparse_inside_posted` and `sparse_shared` require sufficient capacity. `sparse_overload` requires an overload. | |
+| `late_orders` | `idle` requires zero durations because each order alone exceeds capacity. | `shared` keeps feasible combinations and excludes excessive loads. `overload_unsat` fixes both durations to 1 and must remain infeasible. |
+| `power_budget` | `idle_inside` exposes Picat SAT's rule for tasks of equal power when the budget is fixed after posting the constraint. | |
+| `word_order`, `signal_order` | `signal_order/prefix` checks a proper Boolean prefix. | In `word_order`, `different_lengths` checks both truth values and `no_letters` checks the empty prefix. `equal_unsat` and `longer_unsat` rule out equality and a longer first word with the same prefix. |
+| `project_phase` | `absent_posted` raised an empty-array error on all eight configurations. `one_day` tests both truth values and `not_covered` requires a false `span`. | |
+| `package_deal` | `signed_items` uses negative and positive IDs. `wrong_total` requires a false `sum_set`. | `right_total` checks the posted constraint with signed IDs and their original weights. |
+
+- **No change where it was right:** if no duration can be 0, MiniZinc writes the same FlatZinc for `cumulative` as before. We compared a model with optional and other tasks, in conditions and without **[T]**.
+- **Correctness:** the models in the table, and 559 small random models with these constraints, alone, negated and in conditions. Our build gave the answers that we calculated by brute force, with three exceptions, none of which comes from the patches. Gecode got 15 models wrong, all because of its own `sum_set`, see below. CP-SAT did not finish one model in 30 s, because [`-a` can be slow](#cp-sat-and-its-flatzinc-front-end), and gave no wrong solution. CBC, HiGHS and SCIP refused 12 models, see the next point. Without the patches, on 239 of the models, Chuffed got 58 wrong, and CBC got 12 wrong and refused 7 **[T]**.
+- **Not corrected:** for CBC, HiGHS and SCIP, MiniZinc stops with "needs finite upper bound for a big-M constraint" if a task in `span` or `alternative` is written as `<>`, has a variable duration, and another one can occur. It did so before the patches too **[T]**.
+- **Gecode's own `sum_set`** is still wrong, also without our patches. MiniZinc uses it outside conditions. With `sum_set([-2, -1], [1, 2], c, t)` it loses every `c` with an element that is not in the list, and if the list is not in ascending order it can take the wrong weights **[T]**. We have not patched or reported this.
+
+Remove each patch when a release has a fix.
+
 ### CBC time limit
 
 CBC 2.10.13 can call a satisfiable model unsatisfiable when its time limit ends pre-processing. Checked on 2026-12-23.
@@ -206,7 +334,7 @@ Chuffed 0.14.0 gives wrong answers for `div` and `mod` when the quotient is nega
   | `01-round-division-towards-zero` | Rounds negative quotients towards zero, and accepts a quotient of 0. Also excludes 0 from the divisor: FlatZinc that allows it crashed `fzn-chuffed`. MiniZinc excludes it itself **[T]** |
   | `02-non-sign-fixed-division` | Adds a propagator, `DivideAll`, for variables without a fixed sign |
 
-- **Correctness:** `test_negative_division` runs six models, each with fixed and with free search, and passes under Docker, under Podman and from the archive. On 21,050 small random models our build gave the answers that we calculated by brute force, 3,050 of them through MiniZinc and the others as FlatZinc. They cover all solutions, optima and intermediate solutions, and values up to 400 million. Of 200 FlatZinc models with fixed signs, the unpatched build got 73 wrong, and stopped with an error or crashed on 37 more **[T]**.
+- **Correctness:** `test_zero_divisor` checks FlatZinc in which only 0 is left for the divisor. `test_negative_division` runs six models, each with fixed and with free search, and passes under Docker, under Podman and from the archive. On 21,050 small random models our build gave the answers that we calculated by brute force, 3,050 of them through MiniZinc and the others as FlatZinc. They cover all solutions, optima and intermediate solutions, and values up to 400 million. Of 200 FlatZinc models with fixed signs, the unpatched build got 73 wrong, and stopped with an error or crashed on 37 more **[T]**.
 - **Limit:** `DivideAll` only narrows the smallest and largest values of the variables, and does little while the divisor can still be both positive and negative. Such models may be slow **[A]**.
 
 Remove the patches when a release has a fix.
@@ -219,6 +347,40 @@ Chuffed 0.14.0 accepts wrong solutions of `table` and `inverse` when a variable 
 - **Cause:** since [`ba3ca7c1`](https://github.com/chuffed/chuffed/commit/ba3ca7c165) of 2024, loops count with `unsigned int`. Adding a negative number to such a counter gives a large positive one, so Chuffed took the value for one outside the domain, and dropped the clause. MiniZinc 2.9.7's Chuffed 0.13.2 gives the right 16 paths **[T]**. The branch `develop` had the same `table.cpp` on 2026-12-24 **[V]**. We have not reported this upstream yet.
 - **What we do:** [`03-negative-offsets.patch`](../components/chuffed/patches/03-negative-offsets.patch). It also corrects the same mistake in the element constraint, where MiniZinc hides it **[T]**.
 - **Correctness:** the `knight_moves` and `first_index` models. On 869 small random models with `table`, `inverse` and arrays with negative indexes it gave the answers that we calculated by brute force. The build without the patch got 329 wrong **[T]**.
+
+Remove the patch when a release has a fix.
+
+### Chuffed and powers
+
+Chuffed 0.14.0 gives wrong answers for `pow` with a variable exponent. Found and patched on 2026-12-25.
+
+- **What went wrong:** for a base and an exponent from 1 to 3 it lost `3 ^ 1 = 3`. For the base 5, exponents from 1 to 3 and a value up to 30 it said `UNSATISFIABLE`, although there are two solutions **[T]**. As FlatZinc it also accepted `2 ^ 64 = 5`. MiniZinc itself refuses powers that do not fit in 64 bits **[T]**.
+- **Cause:** [`PowerPos::propagate_y`](https://github.com/chuffed/chuffed/blob/0.14.0/chuffed/primitives/arithmetic.cpp#L237) calculates an upper bound for the exponent, but sets it on the base **[V]**.
+- **A crash in the same propagator:** `propagate_z` can set a lower bound for the value that does not fit in an `int`. If the value has a range of more than 1000, Chuffed then crashes, for instance for `10000..10001` to the power of `1..3` with a value near 100 million. The wrong bound hid this model's crash behind `UNSATISFIABLE`, but others crashed without the patch too **[T]**.
+- **Upstream:** the branch `develop` was at the commit of 0.14.0 on 2026-12-25, and we found no issue about this **[V]**. We have not reported it yet.
+- **What we do:** [`04-power-bounds.patch`](../components/chuffed/patches/04-power-bounds.patch) sets the bound on the exponent, and limits the bound of the value to one more than its maximum.
+- **Correctness:** the `powers/positive` and `chuffed_powers` instances. Without the patch, `positive`, `fixed_base`, `tight_value` and `wide_value` fail. With only the bound of the exponent corrected, `wide_value` still crashes. On 3,500 small random FlatZinc models and 300 MiniZinc models, each with fixed and with free search, our build gave the answers that we calculated by brute force. They cover all solutions and optima, and exponents up to 20 million. Of 1,000 such FlatZinc runs, the unpatched build got 178 wrong and crashed in 52 **[T]**.
+- **Limits:** a base that can be negative, or an exponent that can be 0 or less, still stops the solver with an error, as in `powers/signed` **[T]**. A loop counts up to the exponent, so exponents near 500 million need up to about a second **[T]**.
+- **Fixed exponents** do not use this propagator: MiniZinc turns them into multiplications **[T]**.
+
+Remove the patch when a release has a fix.
+
+### Chuffed and minimum spanning trees
+
+Chuffed 0.14.0 crashes on every `chuffed_minimal_spanning_tree`. Found and patched on 2026-12-25.
+
+- **Cause:** [`p_mst_new`](https://github.com/chuffed/chuffed/blob/0.14.0/chuffed/flatzinc/registry.cpp) reads the weights into the list of end nodes, so there are no weights **[T]**. With them, it accepted trees that are not minimal, and any larger cost, because the propagator only excludes trees that cost more than `K`. Its documentation says that the tree is minimal, and that `K` is its cost. We have not reported this upstream yet.
+- **What we do:** [`06-minimum-spanning-tree.patch`](../components/chuffed/patches/06-minimum-spanning-tree.patch) sets `K` to the cost of a minimum spanning tree, and requires every node.
+- **Limit:** a graph with a loop, or with two edges between the same nodes, stops with an error. The propagator finds an edge by its nodes, and lost solutions or crashed on such graphs **[T]**.
+- **Correctness:** the `chuffed_tree` model has a triangle, equal and negative costs, a single node, and a graph in two parts. `test_chuffed_tree_refuses` checks the limit above. On 4,905 small random graphs, half with free search, it gave the trees that we calculated by brute force, or refused the graph **[T]**.
+
+Remove the patch when a release has a fix.
+
+### Chuffed and all_different in a condition
+
+Chuffed 0.14.0 fails on `b -> all_different(x)`. Reproduced on 2026-12-26 with the MiniZinc from `master`. The [propagator](https://github.com/chuffed/chuffed/blob/f698d5623bb0c2bcd497388ba966f0436d62caf4/chuffed/globals/alldiff.cpp#L705) attached to `b` with position `-1` and overwrote its own number. Once that was corrected, the upper-bound filter could still force `b` false too early. Empty arrays, repeated variables and explanation writes with `--lazy off` also failed **[T]**.
+
+[`07-implied-all-different.patch`](../components/chuffed/patches/07-implied-all-different.patch) repairs the attachment and the filter, handles the empty and repeated-variable cases, and writes explanations only when enabled. The final package matched brute force on 11,500 FlatZinc models, each with default options, free search, and lazy explanations off. Regression tests cover `separate_rooms`, `test_chuffed_without_explanations` and the 31 solutions of `parts_order/signed` **[T]**.
 
 Remove the patch when a release has a fix.
 
@@ -236,22 +398,45 @@ Remove the patch when a release has a fix.
 
 ### CP-SAT and its FlatZinc front end
 
-CP-SAT 9.15 fails on some small models. Found on 2026-12-25. We patch only [`inverse`](#cp-sat-and-inverse). The table has the others. They are in the program that reads FlatZinc. None is in our build: upstream's binary of 9.15 does the same **[T]**.
+Our patches to the FlatZinc front end of CP-SAT 9.15 fix [`inverse`](#cp-sat-and-inverse), [float variables](#cp-sat-and-float-variables) and [divisor domains](#cp-sat-and-division). The failures below remain, reproduced with the pinned version **[T]**. The checks of upstream `main` and the issue tracker for the first five rows were on 2026-12-25 **[V]**.
 
-| Model | What happens **[T]** | Cause **[V]** | Upstream on 2026-12-25 **[V]** |
+| Model | What happens **[T]** | Cause **[V]** | Upstream |
 |---|---|---|---|
-| A float variable | **Wrong answers.** With `cost = 0.5 * x` and `cost` up to 3, `maximize x` gives `x = 10` instead of 6. With `-a` it finds 1 solution of 7 | A float variable with one linear equation is [taken for the objective](https://github.com/google/or-tools/blob/551ad10d94835c99e5e1e684500d3db398c0e345/ortools/flatzinc/cp_model_fz_solver.cc#L3657), and its bounds are dropped. Two float variables stop the program | Same code on `main`. No report found |
 | `arg_max` or `arg_min` with a fixed position | The right solutions, then an error | The final check of a solution [expects a variable](https://github.com/google/or-tools/blob/551ad10d94835c99e5e1e684500d3db398c0e345/ortools/flatzinc/checker.cc#L304) | [Reported](https://github.com/google/or-tools/issues/5849), open |
 | A set variable without a possible element | An error | An [empty domain](https://github.com/google/or-tools/blob/551ad10d94835c99e5e1e684500d3db398c0e345/ortools/flatzinc/cp_model_fz_solver.cc#L543) stops the program | [Reported](https://github.com/google/or-tools/issues/5856), open |
 | `global_cardinality` without values | An error | An empty list of values is [refused](https://github.com/google/or-tools/blob/551ad10d94835c99e5e1e684500d3db398c0e345/ortools/flatzinc/cp_model_fz_solver.cc#L2315) | Same check on `main`. No report found |
-| `mod` with a divisor that can be 0 or less | `UNKNOWN` | CP-SAT [accepts only positive divisors](https://github.com/google/or-tools/blob/551ad10d94835c99e5e1e684500d3db398c0e345/ortools/sat/cp_model_checker.cc#L327). `div` is right | Same check on `main`. No report found |
+| `mod` with a divisor that can be negative | `UNKNOWN` | [CP-SAT requires a positive divisor for `mod`](https://github.com/google/or-tools/blob/551ad10d94835c99e5e1e684500d3db398c0e345/ortools/sat/cp_model_checker.cc#L327). The [divisor patch](#cp-sat-and-division) handles zero | Same check on `main`. No report found |
 | `subcircuit` when a town has no possible next town | `UNKNOWN` instead of "unsatisfiable" | [The translation](https://github.com/google/or-tools/blob/551ad10d94835c99e5e1e684500d3db398c0e345/ortools/flatzinc/cp_model_fz_solver.cc#L1840) leaves an empty domain, which CP-SAT calls an invalid model | Same code on `main`. No report found |
+| `var set of 1..2: s;` with the FlatZinc constraint `set_in(-1, s)` | "Check failed: index != -1" instead of "unsatisfiable" | [The translator](https://github.com/google/or-tools/blob/551ad10d94835c99e5e1e684500d3db398c0e345/ortools/flatzinc/cp_model_fz_solver.cc#L2758) asserts that the constant is in the set's universe | Reproduced on 9.15 and in our build of 2026-12-26 **[T]** |
 
-- **What users should do:** choose another solver for models with float variables. CP-SAT does not support them, but it does not always say so.
-- **Correctness:** besides these cases and `inverse` it gave the answers that we calculated by brute force on 4,593 small random models: all solutions of 2,333, the optimum of 1,605, and 655 with `-p 8` **[T]**.
+- **Correctness:** besides these cases, `inverse` and float variables it gave the answers that we calculated by brute force on 4,593 small random models: all solutions of 2,333, the optimum of 1,605, and 655 with `-p 8` **[T]**.
 - **`-a` can be slow.** MiniZinc leaves some helper variables free, and CP-SAT goes through all their values. For the 27 solutions of `exam_ranking/ties` it prints 55,164, of which MiniZinc drops the copies. That takes 4 s on the desktop and can take more than 10 s on GitHub's runners. Gecode, Chuffed and both Picat front ends need up to 0.2 s **[T]**.
 
 Update this table with each release of OR-Tools.
+
+### CP-SAT and division
+
+CP-SAT 9.15 returned `UNKNOWN` for the posted constraint `6 div (abs(x) - 1) > 1` with `x in -4..4`, including with the MiniZinc from `master`. MiniZinc excluded `1` from the domain of `abs(x)` and emitted a divisor with domain `-1..3`. CP-SAT's [model checker](https://github.com/google/or-tools/blob/551ad10d94835c99e5e1e684500d3db398c0e345/ortools/sat/cp_model_checker.cc#L406) rejects division when the divisor's domain includes zero **[T]**.
+
+[`03-divisor-domain.patch`](../components/or-tools/patches/03-divisor-domain.patch) removes zero from divisor domains before translating FlatZinc constraints. A divisor fixed at zero makes the constraint false. The final package passed all `lift_stops` and `test_zero_divisor` cases for CP-SAT. It matched brute force on all 2,878 of 3,600 random FlatZinc models without a potentially negative `mod` divisor. The remaining 722 returned no answer, in line with CP-SAT's positive-divisor requirement for `mod` **[T]**.
+
+Remove the patch when a release has a fix.
+
+### CP-SAT and float variables
+
+CP-SAT has no float variables, but 9.15 does not always say so. Found and patched on 2026-12-25. Upstream's binary gives the same wrong answers for the same FlatZinc. The first two cases need a recent MiniZinc: 2.9.7 writes the terms of the equation in another order, at which CP-SAT stops with an error **[T]**.
+
+- **A variable taken for the objective:** 9.15 takes a single float variable with one linear equation [for the objective](https://github.com/google/or-tools/blob/551ad10d94835c99e5e1e684500d3db398c0e345/ortools/flatzinc/cp_model_fz_solver.cc#L3657), also if the model has another objective or none. It drops the bounds of the variable, and the real objective. With `cost = 0.5 * x` and `cost` up to 3, `maximize x` gave `x = 10` instead of 6 (`float_bound_opt`). With `-a` it returned 1 invalid solution instead of 7 valid ones (`price_cap/capped`), and invalid ones for a model without a solution (`price_cap/over_budget_unsat`). With bounds that exclude nothing, it returned 2 of 3 solutions (`price_cap/loose`) **[T]**.
+- **A real float objective** lost its bounds in the same way: with a cost of at most 3 it returned 4.5 (`float_objective`) **[T]**.
+- **A float variable that is equal to an integer:** its bounds were [rounded towards zero](https://github.com/google/or-tools/blob/551ad10d94835c99e5e1e684500d3db398c0e345/ortools/flatzinc/cp_model_fz_solver.cc#L3667), so `0.5..3.5` let in 0 (`whole_price`). Bounds like `-1e19..1e19` overflowed, which gave `UNKNOWN` **[T]**.
+- **What we do:** [`02-float-variables.patch`](../components/or-tools/patches/02-float-variables.patch) refuses a float variable that is not the objective, and an objective with bounds that exclude a value. It rounds the bounds of the third case inwards. We chose this over adding the bounds as linear constraints. CP-SAT needs whole coefficients, so 0.1 would need scaling and a tolerance, and most other constraints on floats would still be refused.
+- **What still works:** a float objective without bounds, or with bounds that exclude nothing. MiniZinc writes such bounds itself, and adding up the terms in another order can give another rounding error. So the patch allows the largest rounding error that a sum of terms of this size can have. Without that, it would refuse 43 of 400 random float objectives **[T]**. The first version allowed 1e-9 of the bound instead. That is 1.0 for a bound of 1e9, so it dropped large bounds that did exclude values (`large_float_bound`). In 1,500 random models with terms of up to about 1e10, it accepted 144 of 157 such bounds. The patch now refuses all 157, and none of 575 bounds that exclude nothing or are missing **[T]**. It looks only at the domains of the integer variables. So it also refuses harmless bounds if an integer variable has no bounds of its own and other constraints limit it **[T]**.
+- **What users should do:** choose another solver for models with float variables. In a model with only a float objective, limit the integer variables instead of the objective.
+- **Not patched:** two problems that give no wrong answer. CP-SAT finds the optimum of a float objective, but [does not report it as one](https://github.com/google/or-tools/blob/551ad10d94835c99e5e1e684500d3db398c0e345/ortools/flatzinc/cp_model_fz_solver.cc#L4033). It also stops with an error if the objective is not the last term of its equation, or has the coefficient 1 there, as in `cost = x - 0.5 * y` **[T]**.
+- **Upstream:** the same code on `main` on 2026-12-24 and in 10.0-rc.1 **[V]**. No report found, and we have not reported it yet.
+- **Correctness:** the models above and `tariff`. On 4,000 small random models with a float variable, our build gave the answers that we calculated by brute force for 1,568 and refused the others. Without the patch, 1,051 of the 4,000 got a wrong answer **[T]**.
+
+Remove the patch when a stable release has a fix.
 
 ### CP-SAT and inverse
 
@@ -270,12 +455,12 @@ Remove the patch when a stable release has both fixes.
 Picat SAT took silver in Free and Parallel in the [2026 Challenge](https://www.minizinc.org/challenge/2026/results). We ship three parts of Picat besides [Picat CP](#picat-cp), since 2026-12-23:
 
 - **The engine**, version 4.0#1, with its SAT solver Kissat.
-- **The current MiniZinc front end**, [`fzn_picat`](https://github.com/nfzhou/fzn_picat), with its files unmodified. The solver configuration and the launcher are ours, because upstream's `picat.msc.in` has placeholders and names version 3.0.2. The archive also has a compiled `fzn_picat_sat`, which we do not ship.
+- **The MiniZinc front end**, [`fzn_picat`](https://github.com/nfzhou/fzn_picat). We replace [`fzn_cumulative.mzn`](#picat-sat-and-tasks-without-a-duration) and add `redefinitions-2.2.1.mzn`. The solver configuration and the launcher are ours, because upstream's `picat.msc.in` has placeholders and names version 3.0.2. The archive also has a compiled `fzn_picat_sat`, which we do not ship.
 - **The `picat` command**, for programs in the Picat language. Its modules `cp`, `sat`, `planner` and `mip` pass our tests, `mip` with our `scip`. `smt` needs Z3 or CVC4, and stops with `existence_error(smt_solver)` without one **[T]**.
 
 The neural network module `nn` is left out, because it needs FANN, which is under the LGPL. A program that uses it stops with "Undefined procedure" **[T]**.
 
-**Licence exception.** `fzn_picat` has no licence. On 2026-12-23 its latest commit was still the pinned `a4baee3bbac1fb59b25506b8ee63cbc941868724` of 2026-06-19, without a licence file, and our [question](https://github.com/picat-lang/Picat/issues/7) from that day had no answer **[V]**. The maintainer decided to ship it anyway. The manifest records this as `license_exception`, and the package says it in `licenses/picat/SOURCE` and `NOTICE`. If it gets a licence, pin the commit that has it and remove the exception. The [README](../README.md#solvers) says which files to delete to go without the front end. We tried it: `picat` and the other solvers still work **[T]**.
+**Licence exception.** The pinned [`fzn_picat` revision](https://github.com/nfzhou/fzn_picat/tree/a4baee3bbac1fb59b25506b8ee63cbc941868724) lacks a licence file. We [asked for one](https://github.com/picat-lang/Picat/issues/7) on 2026-12-23. On 2026-12-24 upstream [added only a licence file](https://github.com/nfzhou/fzn_picat/compare/a4baee3bbac1fb59b25506b8ee63cbc941868724...a05e4411616970adb696c741315fcec87142f5e2) **[V]**. The maintainer's exception still applies to our pinned revision. The manifest records this as `license_exception`, and the package says it in `licenses/picat/SOURCE` and `NOTICE`. The [README](../README.md#solvers) says which files to delete to go without the front end. We tried it: `picat` and the other solvers still work **[T]**.
 
 **Correctness.** Two "wrong UNSAT" reports are still open ([#4](https://github.com/nfzhou/fzn_picat/issues/4), [#6](https://github.com/nfzhou/fzn_picat/issues/6)). Our build gives correct answers to both models, which are now regression tests. On 115 small random models with integer, Boolean and set variables it found exactly the same solutions as Gecode, 67 times none **[T]**. Five more models hit the time limit and were not compared.
 
@@ -302,6 +487,27 @@ Remove the script when a release has a fix.
 - **What we do:** the front end's files stay as they are. We define both constraints in [`redefinitions-2.2.1.mzn`](../components/picat/files/redefinitions-2.2.1.mzn). We have not reported them upstream yet.
 - **Our `arg_max` avoids an equation.** It says `x[i] >= best`, not `x[i] = best`, although both mean the same there. With the equation, an element such as `2 * a` caused [the next error](#picat-sat-and-conditions-with-a-factor-of-2): on 1,500 small random models with factors it got 470 wrong **[T]**.
 - **Correctness:** the `shift_pattern`, `concert_program`, `first_index` and `weighted_scores` models. On 3,232 small random models with these constraints it gave the answers that we calculated by brute force, but none of them showed the error with the equation. After that change, so did 4,500 with `arg_max` and factors from -2 to 4. In an earlier run the build without the definitions got 518 of 852 wrong **[T]**.
+
+### Picat SAT and tasks without a duration
+
+Picat SAT 4.0#1 loses solutions of `cumulative` if a duration is a variable and can be 0. Found on 2026-12-25, and corrected in our build since the same day.
+
+- **What went wrong:** `kitchen_power/zero_duration` was "unsatisfiable", although two tasks with a duration of 0 fit **[T]**. MiniZinc's own library has [a similar error](#minizinc-and-its-library-of-global-constraints), but Picat SAT does not use that part of it.
+- **Cause:** two errors in the engine's `cumulative`. A task could never need more than the capacity, because the predicate `cumulative_constrain_task_resources` adds the resource of a task to the load at its start even if its duration is 0. And if all tasks need the same and no two fit together, the engine takes its constraint for tasks that must not overlap, which does not let an empty task start while another one runs. A duration that is fixed at 0 was right, because the engine leaves out such tasks first. The archive has only the bytecode, in `emu/picat_bc.h` **[T]**. We have not reported this upstream yet.
+- **What we do:** our [`fzn_cumulative.mzn`](../components/picat/files/fzn_cumulative.mzn) replaces the file of that name in the front end, which only passes the arguments on. Ours gives the engine a resource of 0 for a task without a duration. If no duration can be 0, the engine gets the same arguments as before.
+- **Correctness:** the `kitchen_power`, `late_orders` and `power_budget` models, and the random models with `cumulative` in the [section on MiniZinc's library](#minizinc-and-its-library-of-global-constraints) **[T]**.
+
+Remove the file when a release of Picat has a fix.
+
+### Picat, exclusive or, and solve annotations
+
+Found and corrected on 2026-12-25. We have not reported these upstream yet.
+
+- **Exclusive or of a single variable:** Picat SAT said `UNSATISFIABLE` for `xorall([x])` **[T]**. The engine's own constraint, `ic_bool_xor`, has the error, and is only in bytecode. For two or more variables it is right. Our [`redefinitions-2.2.1.mzn`](../components/picat/files/redefinitions-2.2.1.mzn) states the other cases directly. The `light_parity` model covers this.
+- **`seq_search([])`:** both front ends stopped with a syntax error, and said `UNKNOWN` **[T]**. For Picat SAT, which ignores search annotations, the library leaves `seq_search` out. For Picat CP, [`no-searches.patch`](../components/picat-cp/patches/no-searches.patch) changes the parser. The `search_strategy` model covers this.
+- **`warm_start` and restarts:** Picat CP said `UNSATISFIABLE` for models with solutions if the solve item had `warm_start`, `relax_and_reconstruct` or a restart annotation other than `restart_geometric` **[T]**. In `fzn_picat_cp.pi`, no rule of `solve_annotation_to_label_args` matched them, so the call failed, and the front end takes every failure for a proof that there is no solution. [`ignored-annotations.patch`](../components/picat-cp/patches/ignored-annotations.patch) ignores them with a warning. The `search_strategy` and `search_strategy_opt` models cover this.
+- **`warm_start_array` and `restart_geometric`:** both front ends said `UNKNOWN`, because their parser cannot read a list of annotations with arguments, or a float **[T]**. For solvers without set variables, MiniZinc turns `warm_start` for sets into `warm_start_array`, so that failed too. The libraries of both now leave out these two annotations. The same models cover this.
+- **What this means:** these annotations have no effect on either Picat solver. Only the search can take longer, the answers are the same.
 
 ### Picat SAT and conditions with a factor of 2
 
@@ -331,14 +537,16 @@ Remove the script when a release has a fix.
 
 Picat CP is Picat's constraint solver, behind the older MiniZinc front end from the official [Picat 3.7 source archive](https://picat-lang.org/download/picat37_src.tar.gz). It runs on the same engine as Picat SAT, version 4.0#1. The current `fzn_picat` supports only SAT.
 
-In Phase 0 it reported all solutions found after 1 of 3 on a set model, so we left it out. The cause is now known, and we ship it since 2026-12-23 with five patches, in [`components/picat-cp/patches/`](../components/picat-cp/patches):
+In Phase 0 it reported all solutions found after 1 of 3 on a set model, so we left it out. The cause is now known, and we ship it since 2026-12-23 with patches, in [`components/picat-cp/patches/`](../components/picat-cp/patches):
 
 | Patch | What went wrong without it **[T]** |
 |---|---|
 | `all-solutions` | With `-a` or `-n`, solutions were lost, and the output still said that there are no others. This happened with search annotations and with `-f` |
-| `output-variables` | The same for set variables, whose elements MiniZinc introduces itself |
+| `ignored-annotations` | False `UNSATISFIABLE` with `warm_start`, restart and LNS annotations. [Details](#picat-exclusive-or-and-solve-annotations). Added on 2026-12-25 |
+| `output-variables` | The same as for `all-solutions`, for set variables, whose elements MiniZinc introduces itself |
 | `remainder` | Remainders of negative numbers were rounded down, as in Picat SAT. [Negative divisors](#picat-and-negative-divisors) needed a change in the engine |
 | `split` | With `indomain_split` or `indomain_reverse_split`, the search never ended if a variable could be negative. This happened in 23 of 200 random optimisation models |
+| `no-searches` | `UNKNOWN` for `seq_search` with an empty list. Added on 2026-12-25 |
 | `print-text` | MiniZinc could not read the output. The later front end has [this fix](https://github.com/nfzhou/fzn_picat/issues/3) |
 
 - **The engine is the cause of the lost solutions.** In Picat's module `cp`, a call of `solve` that follows an earlier one can find only one solution. For three variables from 0 to 1 with the sum 2, `solve([A]), solve([B,C])` finds two of the three solutions. Upstream's binaries of 3.7 and 4.0#1 do the same **[T]**. The front end calls `solve` for every search annotation, and then twice more. Our patch calls it once. **Programs for the `picat` command have the same problem**: pass all variables to one call of `solve`, or use `sat`.
@@ -438,7 +646,7 @@ Tested on 2026-12-23 in the same way, with MiniZinc 2.11.1, HiGHS 1.16.1, SCIP 1
 |---|---|---|---|---|---|---|---|
 | HiGHS | Yes | Yes | Yes | **1 only** | Rejected | Yes, proved | Yes |
 | SCIP | Yes | Yes | Yes | **1 only** | Rejected | Yes, proved | Yes |
-| CP-SAT | Yes | Yes | Yes | 15, complete | Rejected | No, an error or a [wrong answer](#cp-sat-and-its-flatzinc-front-end) | Yes |
+| CP-SAT | Yes | Yes | Yes | 15, complete | Rejected | No, an error, except for [some objectives](#cp-sat-and-float-variables) | Yes |
 | Picat SAT | Yes | Yes | Yes | 15, complete | 2 | No, `UNKNOWN` | Yes |
 | Picat CP | Yes | Yes | Yes | 15, complete | 2 | No, `UNKNOWN` | Yes |
 
@@ -462,20 +670,21 @@ On 2026-12-24 the [models](../tests/models/) with JSON instances directly includ
 
 The [Python reference](../tests/conformance/reference.py) enumerates the solutions independently. A JSON instance can also fix a decision variable. For example, fixing `opens` to false in [code_pair](../tests/models/code_pair/rejected.json) leaves exactly one pair, `[2, 1]`. All eight configurations reported it infeasible **[T]**.
 
-The [conformance tests](../tests/conformance/test_solvers.py) compare complete solution sets on Gecode, Chuffed, CP-SAT and both Picat front ends. CBC, HiGHS and SCIP must return one valid solution or prove infeasibility. The float models use quarter or half units. Solvers without float support must reject them or return `UNKNOWN` without a solution. The tests also check the diagnostic for a regular expression without built-in Gecode, unequal lengths in MIP `lex_lesseq`, and reified Gecode `cumulatives` **[T]**.
+The [conformance tests](../tests/conformance/test_solvers.py) compare complete solution sets on Gecode, Chuffed, CP-SAT and both Picat front ends. CBC, HiGHS and SCIP must return one valid solution or prove infeasibility. The float models use quarter or half units. Solvers without float support must reject them or return `UNKNOWN` without a solution. CP-SAT must solve `whole_price`, in which each float is equal to an integer. The tests also check the diagnostic for a regular expression without built-in Gecode, unequal lengths in MIP `lex_lesseq`, and reified Gecode `cumulatives` **[T]**.
 
-With the [pinned versions](#pins), 41 instances had [known failures](../tests/conformance/known_failures.py) in 98 solver and instance combinations on 2026-12-25, 13 of them on CP-SAT. Of the 98, 51 returned incorrect or incomplete answers, 22 reported false infeasibility, 8 returned `UNKNOWN`, 14 reported an error and 3 aborted during flattening. Several solvers share the same MiniZinc translation: 7 of CP-SAT's 13 come from it **[T]**. CP-SAT also returns `UNKNOWN` for three division models, which have no instance files and are not counted here **[T]**.
+With the [pinned versions](#pins), our build of 2026-12-26 has [known failures](../tests/conformance/known_failures.py) in 75 solver and instance combinations across 42 instances, 13 of them on CP-SAT. Of the 75, 30 returned incorrect or incomplete answers, 11 reported false infeasibility, 13 returned `UNKNOWN`, 18 reported a solver error and 3 failed during flattening. Several solvers share the same MiniZinc translation: 4 of CP-SAT's 13 come from it **[T]**. Models without instance files are counted separately. CP-SAT returns `UNKNOWN` for three models that use `mod` with a potentially negative divisor. The search-strategy models (`search_strategy` and `search_strategy_opt`, with 44 satisfaction and 11 optimisation strategies) have 9 known failures across Gecode, Chuffed and CP-SAT **[T]**.
 
-| Configuration | Examples reproduced on 2026-12-24, and on 2026-12-25 for CP-SAT **[T]** |
+| Configuration | Examples reproduced on 2026-12-24, and on 2026-12-25 for CP-SAT and the later regression cases **[T]** |
 |---|---|
-| All eight | A zero-duration task consumes capacity in `kitchen_power/sparse`. The reified `span` and `alternative` reject an absent phase with no tasks. A one-column orbitope accepts an empty row. |
-| All but CP-SAT | A task that may be absent, with a duration of zero, consumes capacity in `optional_power/zero_duration`. CP-SAT has its own `cumulative` for optional tasks. |
-| CP-SAT | See the [table of its errors](#cp-sat-and-its-flatzinc-front-end). |
-| CBC, HiGHS, SCIP | A proper prefix fails `lex_less`. A subcircuit accepts town 3 in a graph of two towns. MiniZinc aborts on the optional Boolean implication in `optional_switch`. |
+| All eight | A one-column orbitope accepts an empty row. |
+| CP-SAT | See the [table of its errors](#cp-sat-and-its-flatzinc-front-end). `score_ranking/fixed_lowest` reproduces `arg_min` with a fixed position, `quotient/negative_mod` isolates `mod` while `quotient/mixed_div` passes, `reified_nvalue/three_items` and `reified_sets/partition` fail to flatten reified globals, and `restart_geometric(1.5, 10)` fails to parse in FlatZinc (`unexpected DVALUE`). |
+| CBC, HiGHS, SCIP | A subcircuit accepts town 3 in a graph of two towns. MiniZinc aborted on the optional Boolean implication in `optional_switch` until the [patch](#minizinc-and-optional-values-sets-and-floats) of 2026-12-25. |
 | SCIP | `column_order/binary` returns columns in the wrong order. |
-| Picat SAT | `van_loads/zero_based` assigns both parcels to van 1 and reports the load in van 0. `optional_trip/two_towns` loses both solutions. |
-| Gecode | `mailing_list/outside` loses four solutions. `set_order/singletons` puts `{2}` before `{1}`. |
-| Chuffed | `water_supply/directed_tree` selects the wrong root. `price_lookup/gap_unsat` ends in an error when the price bounds exclude every entry. |
+| Picat SAT | `van_loads/zero_based` assigns both parcels to van 1 and reports the load in van 0. `optional_trip/two_towns` loses both solutions. `powers/positive` and `powers/signed` print `decomp_pow_vcv(...)` debug text to stdout, causing a MiniZinc syntax error. |
+| Picat CP | `powers/positive` and `powers/signed` return `UNKNOWN` because variable exponents in `pow` are unsupported. |
+| Both Picat front ends | `team_skills/no_skills` returns `UNKNOWN` on an empty linear sum (`bool_lin_eq([],[],0)`). |
+| Gecode | `mailing_list/outside` loses four solutions. `set_order/singletons` puts `{2}` before `{1}`. `long_jump/negative` fails on negative indexes in `arg_min`/`arg_max`. `float_trend/half_units` and `float_ranking/two_scores` return wrong answers on equal floats because [`ReLqFloat::propagate`](https://github.com/Gecode/gecode/blob/release-6.6.3/gecode/float/rel/lq-le.hpp#L282) subsumes itself when `b` is false before `x0` is assigned **[V]**. `reified_sets/partition` fails to flatten (`fzn_disjoint` has no reified form). Restart annotations loop after one solution under `-a`. |
+| Chuffed | `water_supply/directed_tree` selects the wrong root. `price_lookup/gap_unsat` ends in an error when the price bounds exclude every entry. `powers/signed` errors on non-positive inputs. `powers/positive` lost `(3, 1, 3)` until the [patch](#chuffed-and-powers) of 2026-12-25. `indomain_middle` and `indomain_random` stop with an unsupported-annotation error. |
 | Both Picat front ends and Chuffed | `excluded_price/fixed` leaves a test declaration in FlatZinc. Chuffed reports an error and both Picat front ends return `UNKNOWN`. |
 
 Expected failures keep their correct solutions in [tests/solutions](../tests/solutions/). A change in exit code, status or solution count fails the check. A correct answer gives a strict `XPASS`. To see the underlying assertion for one case, run `uv run pytest tests/conformance --target archive --solver picat -k zero_based --runxfail` after assembling the archive.

@@ -1,0 +1,337 @@
+Calculate a call again if the result of an equal call is only right in its own context.
+
+MiniZinc calculates equal calls once. If the first one is in a positive context, as in "c -> f(x)",
+the constraints of a let expression in f hold only if the result is true. If it is false, nothing
+constrains the free variable, so the result says nothing about f(x). A later "f(x) -> d" used it all
+the same, and accepted x = 4 with d = false if the body of f is "x + (let { var 0..8: p; constraint
+p = abs(x) + 1; } in p) > 3". To correct the context of the result is not enough, because the
+variable stays free.
+
+Such a result is now marked, and used again only in the same context, or where it has to be true.
+Otherwise MiniZinc calculates the call once more, in mixed context, and keeps that result for all
+later calls. If the let expression is not allowed there, MiniZinc refuses it with "free variable in
+non-positive context", as it does if the calls are in the other order.
+
+The same is done for the result of a function with a bool2int inside whose Boolean is only implied,
+or only implies. An integer has no context that could be corrected, so with "bool2int(x + abs(x) >
+2)" as the body of k, "c -> k(x) >= 1" before "k(x) <= 0 \/ d" gave wrong answers too.
+
+A let that only declares free variables and returns their identifiers, alone or in a tuple or
+array, has no condition to enforce. Reuse those variables, as in MiniZinc's tuple_var_ite test.
+
+An access such as "inverse(x)[1] = 2" at the root needs the call to be defined. Keep that
+requirement when flattening the array or tuple so that a later condition can use another
+component. In "b -> inverse(x)[1] = 2" the call need not be defined when b is false. Reusing
+it in "b <-> inverse(x)[2] = 3" could then give a wrong answer.
+
+The new result has its own copies of the free variables in the function. So with "let { var 0..5: u }
+in 10 * u + 3 * bool2int(u > 2)" as the body of cost, "cost(1) >= 31" and "total = cost(1)" could
+choose u twice, and the lowest total was 0 in place of 33. Both results must now be equal, and
+defined in the same cases. After a use at the root, the second one is calculated for the root too,
+because the constraints of the let expression hold there. MiniZinc then has no reason to refuse it.
+
+This patch needs value-of-total-function.patch.
+
+--- a/include/minizinc/flatten_internal.hh
++++ b/include/minizinc/flatten_internal.hh
+@@ -406,6 +406,12 @@ public:
+   struct WW {
+     Weak<Expression> r;
+     Weak<Expression> b;
++    /// Whether the result depends on a one-sided let expression or bool2int (see oneSidedLets).
++    /// It is then only valid in the contexts \a ctxB and \a ctxI.
++    bool lets = false;
++    bool values = false;
++    BCtx ctxB = C_MIX;
++    BCtx ctxI = C_MIX;
+     WW(Expression* r0, Expression* b0) : r(canonical(r0)), b(canonical(b0)) {}
+     /// A variable's own Id lives as long as the variable; a copy of the Id may not
+     static Expression* canonical(Expression* e) {
+@@ -416,6 +422,10 @@ public:
+     }
+   };
+   using CSEMap = KeepAliveMap<WW>;
++  /// Count positive lets with free variables whose constraints or body may be one-sided.
++  unsigned int oneSidedLets = 0;
++  /// How often a bool2int was flattened whose operand is only implied, or only implies
++  unsigned int oneSidedValues = 0;
+   bool ignorePartial;
+   bool ignoreUnknownIds;
+   struct CallStackEntry {
+@@ -630,6 +640,14 @@ public:
+   void minId(long long int i) { _ids = std::max(_ids, i + 1); }
+   void cseMapInsert(Expression* e, const EE& ee);
+   CSEMap::iterator cseMapFind(Expression* e);
++  /// Mark the result of the call \a c, flattened in context \a ctx, if it is only valid there. \a
++  /// lets and \a values are oneSidedLets and oneSidedValues from before.
++  void cseMapMarkOneSided(Call* c, const Ctx& ctx, unsigned int lets, unsigned int values);
++  /// Whether the result \a it is valid in context \a ctx. \a asserted says whether a value in root
++  /// context has to be true.
++  static bool cseIsValid(const CSEMap::iterator& it, const Ctx& ctx, bool asserted);
++  /// Count the result \a it, which is used again, so that the call around it is marked too
++  void countOneSided(const CSEMap::iterator& it);
+   void cseMapRemove(Expression* e);
+   CSEMap::iterator cseMapEnd();
+   void dump();
+--- a/lib/flatten/flatten_arrayaccess.cpp
++++ b/lib/flatten/flatten_arrayaccess.cpp
+@@ -35,9 +35,13 @@ EE flatten_arrayaccess(EnvI& env, const
+   }
+   // An access uses one element, whose own uses give its context. With a variable index, the
+   // element constraint uses the whole array.
++  // A required non-Boolean access needs the call to be defined, even though its elements
++  // have positive context. Field access already passes this requirement to the tuple.
++  const bool required = ctx.b == C_ROOT && aa->type().bt() != Type::BT_BOOL &&
++                        Expression::isa<Call>(aa->v());
+   EE eev = Expression::isa<Id>(aa->v()) && Expression::type(aa->v()).isvar()
+                ? flatten_id(env, nctx, aa->v(), nullptr, nctx.partialityVar(env), false, true)
+-               : flat_exp(env, nctx, aa->v(), nullptr, nctx.partialityVar(env));
++               : flat_exp(env, nctx, aa->v(), nullptr, required ? b : nctx.partialityVar(env));
+   std::vector<EE> ees;
+ 
+ start_flatten_arrayaccess:
+--- a/lib/flatten/flatten_binop.cpp
++++ b/lib/flatten/flatten_binop.cpp
+@@ -421,7 +421,8 @@ EE flatten_nonbool_op(EnvI& env, const C
+   }
+   cc->type(bo->type());
+   auto cit = env.cseMapFind(cc);
+-  if (cit != env.cseMapEnd()) {
++  if (cit != env.cseMapEnd() && EnvI::cseIsValid(cit, ctx, true)) {
++    env.countOneSided(cit);
+     ret.b =
+         bind(env, Ctx(), b, env.ignorePartial ? env.constants.literalTrue : cit->second.b.get());
+     ret.r = bind(env, ctx, r, cit->second.r.get());
+@@ -1172,7 +1173,12 @@ EE flatten_bool_op(EnvI& env, Ctx& ctx,
+     }
+ 
+     auto cit = env.cseMapFind(cc);
+-    if (cit != env.cseMapEnd()) {
++    Ctx cseCtx = ctx;
++    if (doubleNeg != ctx.neg) {
++      cseCtx.b = -ctx.b;
++    }
++    if (cit != env.cseMapEnd() && EnvI::cseIsValid(cit, cseCtx, r == env.constants.varTrue)) {
++      env.countOneSided(cit);
+       cse_result_change_ctx(env, cit->second.r.get(), ctx.b);
+       ees[2].b = cit->second.r.get();
+       if (doubleNeg) {
+--- a/lib/flatten/flatten_call.cpp
++++ b/lib/flatten/flatten_call.cpp
+@@ -165,6 +165,63 @@ public:
+   ~IgnorePartial() { env.ignorePartial = ignorePartial; }
+ };
+ 
++/// Whether the flat Boolean \a e, or an element of an array, is defined for one context only
++bool is_one_sided(EnvI& env, Expression* e) {
++  if (Expression::type(e).isPar()) {
++    return false;
++  }
++  if (auto* al = Expression::dynamicCast<ArrayLit>(follow_id(e))) {
++    for (unsigned int i = 0; i < al->size(); i++) {
++      if (is_one_sided(env, (*al)[i])) {
++        return true;
++      }
++    }
++    return false;
++  }
++  auto* vd = Expression::dynamicCast<VarDecl>(follow_id_to_decl(e));
++  if (vd == nullptr) {
++    return true;
++  }
++  auto [context, annotated] = env.annToCtx(vd);
++  return vd->e() != nullptr && !(annotated && (context == C_MIX || context == C_ROOT));
++}
++
++/// Require that the flat expressions \a e0 and \a e1 have the same value
++void require_equal(EnvI& env, Expression* e0, Expression* e1) {
++  const Type type = Expression::type(e0);
++  if (type.bt() == Type::BT_ANN || Expression::equal(e0, e1)) {
++    return;
++  }
++  if (type.dim() > 0 || type.structBT()) {
++    Ref<ArrayLit> al0 = eval_array_lit(env, e0);
++    Ref<ArrayLit> al1 = eval_array_lit(env, e1);
++    // The sizes can only differ if the call is undefined
++    for (unsigned int i = 0; i < std::min(al0->size(), al1->size()); i++) {
++      require_equal(env, (*al0)[i], (*al1)[i]);
++    }
++    return;
++  }
++  auto equal = make<BinOp>(Location().introduce(), e0, BOT_EQ, e1);
++  FunctionI* decl = env.model->matchFn(env, equal->opToString(),
++                                       std::vector<Type>({type, Expression::type(e1)}), false);
++  equal->decl(decl);
++  equal->type(decl->ti()->type());
++  (void)flat_exp(env, Ctx(), equal, env.constants.varTrue, env.constants.varTrue);
++}
++
++/// Require that a call that was flattened twice has one value, and is defined in both places or in
++/// none. Each result has its own copies of the free variables in the function, and a solver can
++/// choose them differently. \a first is empty if the call was flattened once.
++void require_same_result(EnvI& env, const EE& first, const EE& second) {
++  if (first.r == nullptr) {
++    return;
++  }
++  require_equal(env, first.b, second.b);
++  if (!isfalse(env, first.b) && !isfalse(env, second.b)) {
++    require_equal(env, first.r, second.r);
++  }
++}
++
+ /// Whether \a arg is an array of Booleans whose elements can be flattened one by one
+ bool has_separate_elements(Expression* arg) {
+   if (Expression::isa<ArrayLit>(arg)) {
+@@ -694,6 +751,10 @@ EE flatten_call(EnvI& env, const Ctx& in
+           CallArgItem cai(env);
+           args_ee[i] = flat_exp(env, argctx, tmp, nullptr, argctx.partialityVar(env));
+           isPartial |= isfalse(env, args_ee[i].b);
++          if (c->type().bt() == Type::BT_INT && Expression::type(c->arg(i)).bt() == Type::BT_BOOL &&
++              (argctx.b == C_POS || argctx.b == C_NEG) && is_one_sided(env, args_ee[i].r)) {
++            env.oneSidedValues++;
++          }
+         }
+       }
+     }
+@@ -985,11 +1046,29 @@ EE flatten_call(EnvI& env, const Ctx& in
+       cr = std::move(cr_c);
+     }
+ 
++    // Only the body counts, because the flat arguments are part of the key
++    const unsigned int oneSidedLets = env.oneSidedLets;
++    const unsigned int oneSidedValues = env.oneSidedValues;
++    EE first;
+     auto cit = env.cseMapEnd();
+     if (!ctx.neg && !Expression::type(cr).isAnn()) {
+       cit = env.cseMapFind(cr);
+     }
+     if (cit != env.cseMapEnd()) {
++      if (!EnvI::cseIsValid(cit, ctx, r == env.constants.varTrue)) {
++        // Flatten the call again. The new result is valid in every context, so this happens once.
++        first = EE(cit->second.r.get(), cit->second.b.get());
++        // After a use in root context, the constraints of a let expression hold everywhere
++        const bool root = ctx.b == C_ROOT || cit->second.ctxB == C_ROOT;
++        env.cseMapRemove(cr);
++        cit = env.cseMapEnd();
++        ctx.b = root ? C_ROOT : C_MIX;
++        ctx.i = C_MIX;
++      } else {
++        env.countOneSided(cit);
++      }
++    }
++    if (cit != env.cseMapEnd()) {
+       if (Expression::type(e).isbool() && !Expression::type(e).isOpt()) {
+         cse_result_change_ctx(env, cit->second.r.get(), ctx.b);
+         ret.b = bind(env, Ctx(), b, env.constants.literalTrue);
+@@ -1083,6 +1162,7 @@ EE flatten_call(EnvI& env, const Ctx& in
+           if (!ctx.neg && !Expression::type(cr).isAnn()) {
+             env.cseMapInsert(cr, ret);
+           }
++          require_same_result(env, first, ret);
+           return ret;
+         }
+       }
+@@ -1187,7 +1267,11 @@ EE flatten_call(EnvI& env, const Ctx& in
+             // where the function is defined, as in the library's division.
+             nctx.promised = ctx.needed;
+             nctx.guard = nullptr;
+-            ret = flat_exp(env, nctx, decl->e(), r, ctx.partialityVar(env));
++            // Pass the requirement to the body without posting its equalities early. They
++            // could otherwise replace an argument with a constant and change the cache key.
++            const bool required = b == env.constants.varTrue && ctx.b == C_POS &&
++                                  (c->type().dim() > 0 || c->type().structBT());
++            ret = flat_exp(env, nctx, decl->e(), r, required ? b : ctx.partialityVar(env));
+             args_ee.push_back(ret);
+             if (Expression::type(decl->e()).dim() > 0) {
+               auto* al = Expression::cast<ArrayLit>(follow_id(ret.r));
+@@ -1226,6 +1310,7 @@ EE flatten_call(EnvI& env, const Ctx& in
+         }
+         if (!ctx.neg && !Expression::type(cr).isAnn()) {
+           env.cseMapInsert(cr, ret);
++          env.cseMapMarkOneSided(Expression::cast<Call>(cr), ctx, oneSidedLets, oneSidedValues);
+         }
+ 
+         // Restore previous mapping
+@@ -1240,6 +1325,7 @@ EE flatten_call(EnvI& env, const Ctx& in
+                                                    ? decl->capturedAnnotationsVar()
+                                                    : nullptr);
+         }
++        require_same_result(env, first, ret);
+       }
+     }
+   }
+--- a/lib/flatten/flatten_let.cpp
++++ b/lib/flatten/flatten_let.cpp
+@@ -178,6 +178,24 @@ EE flatten_let(EnvI& env, const Ctx& ctx
+         }
+       }
+     }
++    // For an array or tuple, b requires the let constraints themselves. For a Boolean,
++    // they are part of the result, which may still be false.
++    const bool required = b == env.constants.varTrue &&
++                          (let->type().dim() > 0 || let->type().structBT());
++    if (let_ctx.b == C_POS && !required && !free_vars.empty() && has_free_variable(env, let)) {
++      // If the let only declares variables and returns them directly, there is no conditional
++      // definition to enforce. Later uses of the call must share those variables.
++      bool direct = Expression::isa<Id>(let->in());
++      if (auto* al = Expression::dynamicCast<ArrayLit>(let->in())) {
++        direct = true;
++        for (unsigned int i = 0; i < al->size(); i++) {
++          direct = direct && Expression::isa<Id>((*al)[i]);
++        }
++      }
++      if (!direct || free_vars.size() != let->let().size()) {
++        env.oneSidedLets++;
++      }
++    }
+     if (promised && ctx.guard != nullptr) {
+       Ctx nctx;
+       nctx.b = C_MIX;
+--- a/lib/flatten.cpp
++++ b/lib/flatten.cpp
+@@ -1377,6 +1377,45 @@ EnvI::CSEMap::iterator EnvI::cseMapFind(
+   Ref<Call> normalized = cse_commutative_key(*this, e);
+   return lookup(normalized != nullptr ? normalized : e);
+ }
++void EnvI::cseMapMarkOneSided(Call* c, const Ctx& ctx, unsigned int lets, unsigned int values) {
++  if (lets == oneSidedLets && values == oneSidedValues) {
++    return;
++  }
++  auto it = cseMapFind(c);
++  if (it == cseMapEnd()) {
++    return;
++  }
++  WW& result = it->second;
++  const bool oneSided = ctx.b == C_POS || ctx.b == C_NEG;
++  if (c->type().isbool() && !c->type().isOpt()) {
++    if (!oneSided || Expression::type(result.r.get()).isPar()) {
++      return;
++    }
++    result.lets = lets != oneSidedLets;
++    result.values = values != oneSidedValues;
++  } else {
++    // In root context, the constraints of a let expression hold wherever its value is used
++    result.lets = oneSided && lets != oneSidedLets;
++    result.values = (oneSided || ctx.i != C_MIX) && values != oneSidedValues;
++  }
++  result.ctxB = ctx.b;
++  result.ctxI = ctx.i;
++}
++bool EnvI::cseIsValid(const CSEMap::iterator& it, const Ctx& ctx, bool asserted) {
++  const WW& result = it->second;
++  if (!result.lets && !result.values) {
++    return true;
++  }
++  const Type type = Expression::type(it->first);
++  const bool isBool = type.isbool() && !type.isOpt();
++  return (ctx.b == result.ctxB || result.ctxB == C_ROOT ||
++          (ctx.b == C_ROOT && result.ctxB == C_POS && (asserted || !isBool))) &&
++         (isBool || !result.values || ctx.i == result.ctxI);
++}
++void EnvI::countOneSided(const CSEMap::iterator& it) {
++  oneSidedLets += it->second.lets ? 1 : 0;
++  oneSidedValues += it->second.values ? 1 : 0;
++}
+ void EnvI::cseMapRemove(Expression* e) {
+   Ref<Call> normalized = cse_commutative_key(*this, e);
+   _cseMap.remove(normalized != nullptr ? normalized : e);

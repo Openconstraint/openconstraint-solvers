@@ -1,0 +1,17 @@
+Accept a proper prefix in lex_less for MIP solvers.
+
+lex_less([1], [1, 0]) is true, because the first array ends first. The linear version always asked
+for a place where the first array is less, so it had no solution. If the first array is shorter, it
+can also be equal to the start of the second. The version for Booleans calls this one.
+
+--- a/share/minizinc/linear/fzn_lex_less_int.mzn
++++ b/share/minizinc/linear/fzn_lex_less_int.mzn
+@@ -17,7 +17,7 @@ predicate fzn_lex_less_int(array [int] of var int: xs, array [int] of var int: y
+       int: size = min(ux - lx, uy - ly);
+       array [0..size] of var 0..1: fEQ;
+       array [0..size] of var 0..1: fLT;
+-    } in sum(fLT) == 1 /\
++    } in (if length(xs) < length(ys) then sum(fLT) <= 1 else sum(fLT) == 1 endif) /\
+       fEQ[0] + fLT[0] == 1 /\
+       forall (i in 1..size) (fEQ[i - 1] == fEQ[i] + fLT[i]) /\
+       forall (i in 0..size) (

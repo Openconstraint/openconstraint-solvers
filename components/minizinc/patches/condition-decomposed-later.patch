@@ -1,0 +1,22 @@
+Do not evaluate a condition that MiniZinc has yet to decompose.
+
+MiniZinc postpones the decomposition of a condition, and keeps the call in the variable until then.
+To find out whether an expression with this variable is constant, for example "occurs(x)" in a
+filter, it evaluated the call too, and stopped with an error at the variables in it. Take the
+variable itself instead. This concerned solvers without set variables.
+
+--- a/lib/eval_par.cpp
++++ b/lib/eval_par.cpp
+@@ -2524,6 +2533,12 @@ Ref<Expression> eval_par(EnvI& env, Expression* e) {
+       if (id->decl()->e() == nullptr) {
+         return id;
+       }
++      if (auto* call = Expression::dynamicCast<Call>(id->decl()->e())) {
++        if (call->type().isvar() && call->decl() != nullptr && call->decl()->e() != nullptr) {
++          // A reified constraint that is decomposed later. Its body is not par.
++          return id;
++        }
++      }
+       return eval_par(env, id->decl()->e());
+     }
+     case Expression::E_STRINGLIT:

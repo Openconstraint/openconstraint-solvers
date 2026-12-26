@@ -1,0 +1,8 @@
+[
+{"added": -1, "change": -1, "combined": 0, "compatible": false, "greatest": 0, "least": -1, "multiplied": 0, "reading": [0, -1], "total": -1},
+{"added": -1, "change": 1, "combined": 0, "compatible": false, "greatest": 0, "least": -1, "multiplied": 0, "reading": [-1, 0], "total": -1},
+{"added": 0, "change": -2, "combined": -1, "compatible": false, "greatest": 1, "least": -1, "multiplied": -1, "reading": [1, -1], "total": 0},
+{"added": 0, "change": 2, "combined": -1, "compatible": false, "greatest": 1, "least": -1, "multiplied": -1, "reading": [-1, 1], "total": 0},
+{"added": 1, "change": -1, "combined": 0, "compatible": false, "greatest": 1, "least": 0, "multiplied": 0, "reading": [1, 0], "total": 1},
+{"added": 1, "change": 1, "combined": 0, "compatible": false, "greatest": 1, "least": 0, "multiplied": 0, "reading": [0, 1], "total": 1}
+]

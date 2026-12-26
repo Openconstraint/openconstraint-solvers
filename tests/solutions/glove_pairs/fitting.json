@@ -1,0 +1,9 @@
+[
+{"glove": [1, 1]},
+{"glove": [1, null]},
+{"glove": [2, 2]},
+{"glove": [2, null]},
+{"glove": [null, 1]},
+{"glove": [null, 2]},
+{"glove": [null, null]}
+]

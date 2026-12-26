@@ -1,0 +1,40 @@
+Let SCIP check the order of two rows of Booleans.
+
+SCIP has two functions to add such an orbisack constraint. The one that MiniZinc calls never
+enforces or checks it, not even if it is told that the constraint is part of the model. So SCIP
+only used it to exclude some values, and accepted solutions that violate it.
+
+--- a/include/minizinc/solvers/MIP/MIP_scip_wrap.hh
++++ b/include/minizinc/solvers/MIP/MIP_scip_wrap.hh
+@@ -81,6 +81,10 @@ public:
+   // NOLINTNEXTLINE(readability-identifier-naming)
+   SCIP_RETCODE(__stdcall* SCIPreleaseCons)(SCIP* scip, SCIP_CONS** cons);
+   // NOLINTNEXTLINE(readability-identifier-naming)
++  SCIP_RETCODE(__stdcall* SCIPsetConsEnforced)(SCIP* scip, SCIP_CONS* cons, SCIP_Bool enforce);
++  // NOLINTNEXTLINE(readability-identifier-naming)
++  SCIP_RETCODE(__stdcall* SCIPsetConsChecked)(SCIP* scip, SCIP_CONS* cons, SCIP_Bool check);
++  // NOLINTNEXTLINE(readability-identifier-naming)
+   SCIP_RETCODE(__stdcall* SCIPchgVarLbGlobal)(SCIP* scip, SCIP_VAR* var, SCIP_Real newbound);
+   // NOLINTNEXTLINE(readability-identifier-naming)
+   SCIP_RETCODE(__stdcall* SCIPchgVarUbGlobal)(SCIP* scip, SCIP_VAR* var, SCIP_Real newbound);
+--- a/solvers/MIP/MIP_scip_wrap.cpp
++++ b/solvers/MIP/MIP_scip_wrap.cpp
+@@ -86,6 +86,8 @@ void ScipPlugin::load() {
+   load_symbol_dynamic(_inner, SCIPcreateConsBasicQuadraticNonlinear);
+   load_symbol_dynamic(_inner, SCIPaddCons);
+   load_symbol_dynamic(_inner, SCIPreleaseCons);
++  load_symbol_dynamic(_inner, SCIPsetConsEnforced);
++  load_symbol_dynamic(_inner, SCIPsetConsChecked);
+   load_symbol_dynamic(_inner, SCIPchgVarLbGlobal);
+   load_symbol_dynamic(_inner, SCIPchgVarUbGlobal);
+   load_symbol_dynamic(_inner, SCIPgetNegatedVar);
+@@ -578,6 +580,9 @@ void MIPScipWrapper::addLexLesseq(int nnz, int* rmatind1, int* rmatind2, bool is
+   SCIP_PLUGIN_CALL(_plugin->SCIPcreateConsBasicOrbisack(
+       _scip, &cons, rowName.c_str(), vars2.data(), vars1.data(),  // it's actually lex_greatereq
+       nnz, FALSE, FALSE, (SCIP_Bool)isModelCons));
++  // The basic constraint is neither enforced nor checked, even if it is a model constraint
++  SCIP_PLUGIN_CALL(_plugin->SCIPsetConsEnforced(_scip, cons, (SCIP_Bool)isModelCons));
++  SCIP_PLUGIN_CALL(_plugin->SCIPsetConsChecked(_scip, cons, (SCIP_Bool)isModelCons));
+   SCIP_PLUGIN_CALL(_plugin->SCIPaddCons(_scip, cons));
+   SCIP_PLUGIN_CALL(_plugin->SCIPreleaseCons(_scip, &cons));
+ }

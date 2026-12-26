@@ -1,0 +1,17 @@
+Add the reified form of iffall.
+
+xorall has one, but iffall did not. In a condition, or with optional values, MiniZinc refused it
+or stopped at a free variable.
+
+--- a/share/minizinc/std/stdlib/stdlib_internal.mzn
++++ b/share/minizinc/std/stdlib/stdlib_internal.mzn
+@@ -184,6 +184,9 @@ predicate xorall_reif(array [$T] of var bool: x, var bool: c) =
+     constraint xorall([nc] ++ array1d(x)) :: defines_var(nc);
+   } in c = not nc;
+ 
++% The number of true elements is even iff it is odd together with c
++predicate iffall_reif(array [$T] of var bool: x, var bool: c) = xorall([c] ++ array1d(x));
++
+ function var int: lin_exp(array [int] of int, array [int] of var int, int)
+   :: mzn_internal_representation;
+ function var float: lin_exp(array [int] of float, array [int] of var float, float)

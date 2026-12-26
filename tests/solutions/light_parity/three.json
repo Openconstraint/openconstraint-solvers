@@ -1,0 +1,10 @@
+[
+{"even": false, "light": [false, false, true], "odd": true},
+{"even": false, "light": [false, true, false], "odd": true},
+{"even": false, "light": [true, false, false], "odd": true},
+{"even": false, "light": [true, true, true], "odd": true},
+{"even": true, "light": [false, false, false], "odd": false},
+{"even": true, "light": [false, true, true], "odd": false},
+{"even": true, "light": [true, false, true], "odd": false},
+{"even": true, "light": [true, true, false], "odd": false}
+]

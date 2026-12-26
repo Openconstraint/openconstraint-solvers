@@ -330,7 +330,7 @@ The behaviours below apply to ordinary solvers. [Phase 2](roadmap.md#findmus) ca
 
 For [Phase 5](roadmap.md#phase-5-releases), test the same install tree in an independent minimal image. Pin the `-dist` image by digest and copy `/opt/minizinc` directly from it. **[O]** Which system libraries must the base image supply for the full release, including findMUS? Document the verified requirements in the runtime contract.
 
-- **Base:** Debian 13 slim, pinned by digest, from a mirror other than Docker Hub. Distroless is smaller, but our launchers need `sh`.
+- **Base:** Debian 13 slim, pinned by digest, from a mirror other than Docker Hub. Distroless is smaller, but our launchers need `sh`. Alpine uses musl, and our binaries need glibc. See [Base image](#base-image) for its updates.
 - **Entrypoint:** `minizinc`.
 - **User:** a fixed non-root numeric UID, which Kubernetes' `runAsNonRoot` check needs **[A]**.
 - **OCI only:** no `HEALTHCHECK`, since it is a Docker extension that the OCI image format does not carry **[A]**. No Docker-only build features. `Containerfile`s must build with both `docker build` and `podman build`.
@@ -386,11 +386,25 @@ A daily workflow runs `ocs update`, which checks each `[update]` rule and opens 
 - **Licence changes.** If a licence file's hash changes, the pull request is marked for licence review.
 - **Non-GitHub sources.** Picat publishes on [its own site](https://picat-lang.org/download.html), so an `http-page` rule exists.
 - **Workflow and Python dependencies** use Dependabot, not our tool.
+- **The Debian base image** has its own workflow, see [Base image](#base-image).
 
 Two GitHub behaviours matter here **[V]**:
 
 - Pull requests opened with `GITHUB_TOKEN` [start their checks only after a maintainer approves the run](https://docs.github.com/en/actions/concepts/security/github_token). That one click is acceptable. A GitHub App can remove it later.
 - Scheduled workflows in public repositories [stop after 60 days without activity](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows).
+
+### Base image
+
+`toolchains.toml` pins Debian 13 slim by digest, so it changes only through a pull request.
+
+**A copy in our registry.** The AWS public registry limits anonymous pulls. On 2026-12-25 it refused one with `toomanyrequests: Data limit exceeded`, and a [run on `master`](https://github.com/Openconstraint/openconstraint-solvers/actions/runs/51765068988) failed **[T]**. `ocs assemble` therefore builds from the first of these that it finds: a local image, our copy `ghcr.io/openconstraint/minizinc-solvers/base-image`, the image at AWS. All have the same digest, so the content is the same. AWS stays the fallback, because our copy needs a login, as our components do.
+
+**Updates.** Every Sunday the workflow `Base image` runs `ocs update-base-image`. If Debian 13 slim has a new digest, the command copies the image to our registry and pins it. The workflow then opens a pull request. It adds the copy also if only that is missing. A new Debian release, such as 14, is never chosen automatically. The base image is not part of a component's key, so no solver is built again.
+
+Two things are still open **[O]**:
+
+- The first copy is made when the workflow first runs, on a Sunday or by hand with `gh workflow run base-image.yml`. Until then AWS is used, and a pull from our copy is untested.
+- The workflow has not opened a pull request yet. It needs the setting "Allow GitHub Actions to create and approve pull requests" under Settings > Actions > General, first in the organization and then in the repository. Both have been on since 2026-12-25 **[T]**. Without it the last step would fail, after the copy is made.
 
 ## Releases
 

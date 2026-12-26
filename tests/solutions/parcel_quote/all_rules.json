@@ -1,0 +1,10 @@
+[
+{"rule": [false, false, false, false, false, false], "weight": 0},
+{"rule": [false, false, false, false, false, false], "weight": 1},
+{"rule": [false, false, false, false, true, false], "weight": -1},
+{"rule": [false, true, true, true, true, false], "weight": -2},
+{"rule": [false, true, true, true, true, true], "weight": -3},
+{"rule": [true, false, true, true, false, true], "weight": 2},
+{"rule": [true, false, true, true, false, true], "weight": 3},
+{"rule": [true, true, true, false, true, true], "weight": 4}
+]

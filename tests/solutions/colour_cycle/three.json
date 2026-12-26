@@ -1,0 +1,5 @@
+[
+{"colour": [{"e": "blue"}, {"e": "red"}, {"e": "green"}]},
+{"colour": [{"e": "green"}, {"e": "blue"}, {"e": "red"}]},
+{"colour": [{"e": "red"}, {"e": "green"}, {"e": "blue"}]}
+]

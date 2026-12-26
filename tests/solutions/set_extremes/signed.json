@@ -1,0 +1,9 @@
+[
+{"chosen": {"set": [-2, 0, 3]}, "first": -2, "last": 3, "size": 3},
+{"chosen": {"set": [-2, 0]}, "first": -2, "last": 0, "size": 2},
+{"chosen": {"set": [-2, 3]}, "first": -2, "last": 3, "size": 2},
+{"chosen": {"set": [-2]}, "first": -2, "last": -2, "size": 1},
+{"chosen": {"set": [0, 3]}, "first": 0, "last": 3, "size": 2},
+{"chosen": {"set": [0]}, "first": 0, "last": 0, "size": 1},
+{"chosen": {"set": [3]}, "first": 3, "last": 3, "size": 1}
+]

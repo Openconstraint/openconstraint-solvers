@@ -1,0 +1,6 @@
+[
+{"capacity": 1, "duration": [0, 0], "power": [2, 2], "start": [2000, 2000]},
+{"capacity": 1, "duration": [0, 0], "power": [2, 3], "start": [2000, 2000]},
+{"capacity": 1, "duration": [0, 0], "power": [3, 2], "start": [2000, 2000]},
+{"capacity": 1, "duration": [0, 0], "power": [3, 3], "start": [2000, 2000]}
+]

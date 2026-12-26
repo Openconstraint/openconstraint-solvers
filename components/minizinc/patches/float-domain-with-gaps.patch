@@ -1,0 +1,26 @@
+Do not crash on an optional float variable whose domain is a set with gaps.
+
+MiniZinc wrote var_dom for it, which the library does not have for optional floats, and then used
+the missing function. Write the constraint that it already uses for such a domain elsewhere.
+
+--- a/lib/flatten.cpp
++++ b/lib/flatten.cpp
+@@ -49,7 +49,17 @@ bool create_explicit_domain_constraints(EnvI& envi, VarDecl* vd, Expression* dom
+   {
+     Location iloc = Location().introduce();
+ 
+-    if (vd->type().isOpt()) {
++    if (vd->type().isOpt() && vd->type().bt() == Type::BT_FLOAT) {
++      // The library has no var_dom for optional floats
++      Ref<FloatSetVal> fsv = eval_floatset(envi, domain);
++      if (fsv->empty()) {
++        calls.emplace_back(Call::a(iloc, "absent", {vd->id()}));
++      } else {
++        auto sl = make<SetLit>(iloc, fsv);
++        calls.emplace_back(
++            Call::a(iloc, envi.constants.ids.mzn_set_in_internal, {vd->id(), sl}));
++      }
++    } else if (vd->type().isOpt()) {
+       calls.emplace_back(Call::a(iloc, "var_dom", {vd->id(), domain}));
+     } else if (vd->type().isIntSet()) {
+       assert(Expression::type(domain).isint() || Expression::type(domain).isIntSet());

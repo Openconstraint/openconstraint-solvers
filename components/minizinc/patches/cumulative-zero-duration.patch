@@ -1,0 +1,60 @@
+Do not count the resource of a task without a duration in cumulative.
+
+When the times span more than 5000, or for MIP solvers when there are many of them, MiniZinc checks
+the capacity at the start of each task j. It added r[j] there even if d[j] was 0, although such a
+task consumes nothing. This lost solutions, or gave wrong ones in a condition. MiniZinc corrected it
+only in fzn_cumulative_task, see https://github.com/MiniZinc/libminizinc/issues/589.
+
+Add r[j] only if d[j] > 0. If d[j] cannot be 0, the translation stays the same.
+
+--- a/share/minizinc/linear/fzn_cumulative.mzn
++++ b/share/minizinc/linear/fzn_cumulative.mzn
+@@ -96,7 +96,8 @@ predicate cumulative_task_decomp(
+   let {
+     set of int: tasks = {i | i in index_set(s) where ub(r[i]) > 0 /\ ub(d[i]) > 0};
+   } in forall (j in tasks) (
+-    b - r[j] >=
++    % If j has a duration of 0, then it is not considered.
++    b - (if lb(d[j]) > 0 then r[j] else (d[j] > 0) * r[j] endif) >=
+       sum (
+         i in tasks where i != j /\ lb(s[i]) <= ub(s[j]) /\ lb(s[j]) < ub(s[i] + d[i]), %% -- seems slower on mspsp ???
+       ) (
+--- a/share/minizinc/std/fzn_cumulative_opt_decomp.mzn
++++ b/share/minizinc/std/fzn_cumulative_opt_decomp.mzn
+@@ -39,8 +39,9 @@ predicate fzn_cumulative_opt_task(
+   } in (
+     forall (j in Tasks) (
+       occurs(s[j]) ->
++        % If j has a duration of 0, then it is not considered.
+         b >=
+-          r[j] +
++          (if lb(d[j]) > 0 then r[j] else (d[j] > 0) * r[j] endif) +
+             sum (i in Tasks where i != j) (
+               (occurs(s[i]) /\ deopt(s[i]) <= deopt(s[j]) /\ deopt(s[j]) < deopt(s[i]) + d[i]) *
+                 r[i]
+--- a/share/minizinc/std/fzn_cumulative_opt_reif.mzn
++++ b/share/minizinc/std/fzn_cumulative_opt_reif.mzn
+@@ -62,8 +62,9 @@ predicate fzn_cumulative_opt_task_reif(
+     bb <->
+       forall (j in Tasks) (
+         occurs(s[j]) ->
++          % If j has a duration of 0, then it is not considered.
+           b >=
+-            r[j] +
++            (if lb(d[j]) > 0 then r[j] else (d[j] > 0) * r[j] endif) +
+               sum (i in Tasks where i != j) (
+                 (occurs(s[i]) /\ deopt(s[i]) <= deopt(s[j]) /\ deopt(s[j]) < deopt(s[i]) + d[i]) *
+                   r[i]
+--- a/share/minizinc/std/fzn_cumulative_reif.mzn
++++ b/share/minizinc/std/fzn_cumulative_reif.mzn
+@@ -51,6 +51,9 @@ predicate fzn_cumulative_task_reif(
+   } in (
+     bb <->
+       forall (j in Tasks) (
+-        b >= r[j] + sum (i in Tasks where i != j) ((s[i] <= s[j] /\ s[j] < s[i] + d[i]) * r[i])
++        % If j has a duration of 0, then it is not considered.
++        b >=
++          (if lb(d[j]) > 0 then r[j] else (d[j] > 0) * r[j] endif) +
++            sum (i in Tasks where i != j) ((s[i] <= s[j] /\ s[j] < s[i] + d[i]) * r[i])
+       )
+   );

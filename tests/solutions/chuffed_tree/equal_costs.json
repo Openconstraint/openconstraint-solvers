@@ -1,0 +1,5 @@
+[
+{"edge": [true, false, true, true, false], "node": [true, true, true, true], "total": 3},
+{"edge": [true, true, false, true, false], "node": [true, true, true, true], "total": 3},
+{"edge": [true, true, true, false, false], "node": [true, true, true, true], "total": 3}
+]

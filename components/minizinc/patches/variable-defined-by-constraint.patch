@@ -1,0 +1,149 @@
+Accept a local variable in every context if a constraint gives it its value.
+
+"let { var D: y; constraint y = e; } in f" means the same as "let { var D: y = e; } in f". But in
+the first form MiniZinc only sees a free variable. Where the let expression is negated or in a
+condition, as in "not", "<->" and bool2int, it refuses the model with "free variable in non-positive
+context".
+
+There, the constraint now becomes the value of the variable, and the other constraints stay
+conditions. The value can use variables that are declared later, but not in a circle.
+
+In a function that promises to be total, MiniZinc 2.11.1 accepts any free variable, and its answers
+can be wrong. value-of-total-function.patch and value-only-in-one-context.patch refuse many of these
+variables, also where the answer was right by chance, as in
+"w + bool2int(w > 0 /\ next_price(w) > 3) > 2". Most of them have such a constraint.
+
+MiniZinc still refuses the others, for example with "2 * y = x" or "y > x", and arrays, tuples and
+optional variables. It does not look for the value inside a conjunction.
+
+This patch needs value-of-total-function.patch.
+
+--- a/lib/flatten/flatten_let.cpp
++++ b/lib/flatten/flatten_let.cpp
+@@ -9,6 +9,7 @@
+  * License, v. 2.0. If a copy of the MPL was not distributed with this
+  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
+ 
++#include <minizinc/astiterator.hh>
+ #include <minizinc/flat_exp.hh>
+ 
+ namespace MiniZinc {
+@@ -24,6 +25,83 @@ bool has_free_variable(EnvI& env, const Let* let) {
+   return false;
+ }
+ 
++/// The value that the constraint \a c gives the variable \a vd, as in "y = x + 1", or nullptr
++Expression* defined_value(const VarDecl* vd, Expression* c) {
++  auto* bo = Expression::dynamicCast<BinOp>(c);
++  if (bo == nullptr || (bo->op() != BOT_EQ && bo->op() != BOT_EQUIV) ||
++      (bo->decl() != nullptr && bo->decl()->e() != nullptr)) {
++    return nullptr;
++  }
++  auto isScalar = [](const Type& type) {
++    return type.dim() == 0 && !type.structBT() && type.isPresent();
++  };
++  auto isVariable = [&](Expression* e) {
++    auto* ident = Expression::dynamicCast<Id>(e);
++    return ident != nullptr && ident->decl() == vd;
++  };
++  Expression* value = isVariable(bo->lhs()) ? bo->rhs() : bo->lhs();
++  if ((!isVariable(bo->lhs()) && !isVariable(bo->rhs())) || !isScalar(vd->type()) ||
++      !isScalar(Expression::type(value))) {
++    return nullptr;
++  }
++  return value;
++}
++
++/// Give the free variables of \a let the values that its constraints say they have, and add them to
++/// \a defined. Returns the items without these constraints, in an order where each variable comes
++/// after those that its value uses.
++std::vector<Expression*> define_free_variables(EnvI& env, const Let* let,
++                                               std::unordered_set<VarDecl*>& defined) {
++  std::vector<Expression*> waiting(let->let().begin(), let->let().end());
++  std::unordered_set<const VarDecl*> later;
++  for (auto* item : waiting) {
++    if (auto* vd = Expression::dynamicCast<VarDecl>(item)) {
++      later.insert(vd);
++    }
++  }
++  auto usesLater = [&](Expression* e) {
++    class Find : public EVisitor {
++    public:
++      const std::unordered_set<const VarDecl*>& later;
++      bool found = false;
++      Find(const std::unordered_set<const VarDecl*>& later0) : later(later0) {}
++      bool enter(Expression* /*e*/) const { return !found; }
++      void vId(const Id* ident) { found = found || later.count(ident->decl()) > 0; }
++    } find(later);
++    top_down(find, e);
++    return find.found;
++  };
++  std::vector<Expression*> items;
++  for (bool changed = true; changed;) {
++    changed = false;
++    for (auto*& item : waiting) {
++      auto* vd = Expression::dynamicCast<VarDecl>(item);
++      if (vd == nullptr || usesLater(vd)) {
++        continue;
++      }
++      if (vd->e() == nullptr && !Expression::ann(vd).contains(env.constants.ann.promise_total)) {
++        auto definition = std::find_if(waiting.begin(), waiting.end(), [&](Expression* c) {
++          Expression* value = defined_value(vd, c);
++          return value != nullptr && !usesLater(value);
++        });
++        if (definition == waiting.end()) {
++          continue;
++        }
++        vd->e(defined_value(vd, *definition));
++        defined.insert(vd);
++        *definition = nullptr;
++      }
++      items.push_back(vd);
++      later.erase(vd);
++      item = nullptr;
++      changed = true;
++    }
++  }
++  std::copy_if(waiting.begin(), waiting.end(), std::back_inserter(items),
++               [](Expression* item) { return item != nullptr; });
++  return items;
++}
++
+ /// Give the flat variable \a var, or each element of an array, one value where \a guard is false.
+ /// Nothing constrains it there, and a solver would list a solution once for each of its values.
+ void fix_unguarded(EnvI& env, const Location& loc, Expression* guard, Expression* var) {
+@@ -80,12 +158,20 @@ EE flatten_let(EnvI& env, const Ctx& ctx, Expression* e, VarDecl* r, VarDecl* b)
+   {
+     LetFlatScope lfs(let);
+     LetPushBindings lpb(let);
+-    for (unsigned int i = 0; i < let->let().size(); i++) {
+-      Expression* le = let->let()[i];
++    std::vector<Expression*> items(let->let().begin(), let->let().end());
++    std::unordered_set<VarDecl*> defined;
++    if (!promised && (let_ctx.b == C_NEG || let_ctx.b == C_MIX) && has_free_variable(env, let)) {
++      items = define_free_variables(env, let, defined);
++    }
++    for (Expression* le : items) {
+       if (auto* vd = Expression::dynamicCast<VarDecl>(le)) {
++        const bool isDefined = defined.count(vd) > 0;
+         Expression* let_e = nullptr;
+         std::vector<VarDecl*> refs;
+-        Ref<Let> def = deferrable_bool_def(env, vd, refs);
++        Ref<Let> def;
++        if (!isDefined) {
++          def = deferrable_bool_def(env, vd, refs);
++        }
+         if (def != nullptr) {
+           // Flatten the definition once all uses are known (see defer_bool_def)
+           CallStackItem csi_vd(env, vd);
+@@ -119,6 +205,10 @@ EE flatten_let(EnvI& env, const Ctx& ctx, Expression* e, VarDecl* r, VarDecl* b)
+           } else if (Expression::type(vd->e()).isbool()) {
+             nctx.b = C_MIX;
+           }
++          if (isDefined) {
++            // The body can use the variable in any context
++            nctx.i = C_MIX;
++          }
+           if (Expression::type(vd->e()).bt() == Type::BT_BOOL &&
+               Expression::type(vd->e()).dim() > 0) {
+             // It is not known which elements are needed

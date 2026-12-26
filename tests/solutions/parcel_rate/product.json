@@ -1,0 +1,9 @@
+[
+{"charged": false, "weight": 1},
+{"charged": false, "weight": 2},
+{"charged": false, "weight": 3},
+{"charged": false, "weight": 4},
+{"charged": true, "weight": 2},
+{"charged": true, "weight": 3},
+{"charged": true, "weight": 4}
+]

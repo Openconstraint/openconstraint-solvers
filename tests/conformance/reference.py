@@ -1931,6 +1931,19 @@ def parcel_quote(lightest: int, rejected: set[int]) -> Iterator[dict]:
             yield {"weight": weight, "rule": rule}
 
 
+def parcel_rate(form: str) -> Iterator[dict]:
+    weight: int
+    charged: bool
+    for weight, charged in product(range(1, 5), (False, True)):
+        if form == "product":
+            # The charge is optional for parcels weighing at least two units.
+            if charged and weight < 2:
+                continue
+        elif charged != (weight >= 3):
+            continue
+        yield {"weight": weight, "charged": charged}
+
+
 def medium_parcel(form: int) -> Iterator[dict]:
     # All forms say the same
     for weight, waived in product(range(1, 6), (False, True)):

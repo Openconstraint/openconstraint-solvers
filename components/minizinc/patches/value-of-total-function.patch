@@ -20,7 +20,9 @@ which. So it refuses the let expression there, with "free variable in non-positi
 A function that such a body calls, and that does not promise to be total itself, can have a let
 expression with a free variable too, as product does for three factors. If its result is not a
 Boolean, it keeps the promise where the value needs the call in any case: no operand on the way to
-it is a Boolean, as in "x + price(x) > 3". Elsewhere MiniZinc refuses the free variable.
+it is a Boolean, as in "x + price(x) > 3". Its local constraints must hold even in a positive
+context, so that intermediate values such as the partial products keep their bounds. A call that
+returns a tuple or an optional value can itself be needed even if not all its parts are.
 
 --- a/include/minizinc/flat_exp.hh
 +++ b/include/minizinc/flat_exp.hh
@@ -110,7 +112,7 @@ it is a Boolean, as in "x + price(x) > 3". Elsewhere MiniZinc refuses the free v
    }
 --- a/lib/flatten/flat_exp.cpp
 +++ b/lib/flatten/flat_exp.cpp
-@@ -137,6 +137,22 @@ EE flat_exp(EnvI& env, const Ctx& ctx, Expression* e, VarDecl* r, VarDecl* b) {
+@@ -137,6 +137,23 @@ EE flat_exp(EnvI& env, const Ctx& ctx, Expression* e, VarDecl* r, VarDecl* b) {
  
    int dispatch = is_par ? 0 : Expression::eid(e) - Expression::E_INTLIT + 1;
  
@@ -122,9 +124,10 @@ it is a Boolean, as in "x + price(x) > 3". Elsewhere MiniZinc refuses the free v
 +    nctx.needed = true;
 +    return flattener_dispatch[dispatch](env, nctx, e, r, b);
 +  }
-+  if (ctx.needed && (Expression::type(e).bt() == Type::BT_BOOL || Expression::type(e).isOpt() ||
-+                     Expression::type(e).structBT())) {
-+    // The value may not depend on everything in this operand
++  if (ctx.needed && (Expression::type(e).bt() == Type::BT_BOOL ||
++                     (!Expression::isa<Call>(e) && (Expression::type(e).isOpt() ||
++                                                   Expression::type(e).structBT())))) {
++    // A call can be needed to produce the result even if only one field is used
 +    Ctx nctx = ctx;
 +    nctx.needed = false;
 +    return flattener_dispatch[dispatch](env, nctx, e, r, b);
@@ -494,16 +497,21 @@ it is a Boolean, as in "x + price(x) > 3". Elsewhere MiniZinc refuses the free v
  }  // namespace MiniZinc
 --- a/lib/flatten/flatten_let.cpp
 +++ b/lib/flatten/flatten_let.cpp
-@@ -13,11 +13,70 @@
+@@ -13,11 +13,77 @@
  
  namespace MiniZinc {
  
 +bool has_free_variable(EnvI& env, const Let* let) {
++  // During recursion vd->e() can still hold the binding of the outer call. Read the original
++  // values in the same order as Let::pushbindings, skipping the index sets of each array.
++  unsigned int index = 0;
 +  for (Expression* le : let->let()) {
-+    auto* vd = Expression::dynamicCast<VarDecl>(le);
-+    if (vd != nullptr && vd->e() == nullptr &&
-+        !Expression::ann(vd).contains(env.constants.ann.promise_total)) {
-+      return true;
++    if (auto* vd = Expression::dynamicCast<VarDecl>(le)) {
++      if (let->letOrig()[index] == nullptr &&
++          !Expression::ann(vd).contains(env.constants.ann.promise_total)) {
++        return true;
++      }
++      index += 1 + vd->ti()->ranges().size();
 +    }
 +  }
 +  return false;
@@ -553,8 +561,10 @@ it is a Boolean, as in "x + price(x) > 3". Elsewhere MiniZinc refuses the free v
 +  bool only_guarded = true;
 +  // In a function that promises to be total, the constraints hold whatever the value is
 +  Ctx let_ctx = ctx.total ? Ctx() : ctx;
-+  // Elsewhere in it, they do so only where a free variable would not be allowed otherwise
-+  const bool promised = !ctx.total && ctx.promised && (ctx.b == C_NEG || ctx.b == C_MIX) &&
++  // A required operand needs its local definitions even in positive context. Otherwise a
++  // one-sided implication can leave the variables unbounded when the result is false.
++  const bool promised = !ctx.total && ctx.promised &&
++                        (ctx.needed || ctx.b == C_NEG || ctx.b == C_MIX) &&
 +                        has_free_variable(env, let);
 +  if (promised && ctx.guard == nullptr) {
 +    let_ctx = Ctx();
@@ -565,7 +575,7 @@ it is a Boolean, as in "x + price(x) > 3". Elsewhere MiniZinc refuses the free v
    {
      LetFlatScope lfs(let);
      LetPushBindings lpb(let);
-@@ -33,7 +92,7 @@ EE flatten_let(EnvI& env, const Ctx& ctx, Expression* e, VarDecl* r, VarDecl* b)
+@@ -33,7 +99,7 @@ EE flatten_let(EnvI& env, const Ctx& ctx, Expression* e, VarDecl* r, VarDecl* b)
            auto ti = make<TypeInst>(Location().introduce(), Type::varbool());
            Ref<VarDecl> nvd = new_vardecl(env, Ctx(), ti, nullptr, vd, nullptr, false);
            if (!defer_bool_def(env, nvd, def, std::move(refs))) {
@@ -574,7 +584,7 @@ it is a Boolean, as in "x + price(x) > 3". Elsewhere MiniZinc refuses the free v
              nctx.neg = false;
              nctx.b = C_MIX;
              cs.push_back(flat_exp(env, nctx, vd->e(), nvd, nctx.partialityVar(env)));
-@@ -42,8 +101,8 @@ EE flatten_let(EnvI& env, const Ctx& ctx, Expression* e, VarDecl* r, VarDecl* b)
+@@ -42,8 +108,8 @@ EE flatten_let(EnvI& env, const Ctx& ctx, Expression* e, VarDecl* r, VarDecl* b)
            vd->e(let_e);
            flatten_vardecl_annotations(env, vd, nullptr, vd);
          } else if (vd->e() != nullptr) {
@@ -585,7 +595,7 @@ it is a Boolean, as in "x + price(x) > 3". Elsewhere MiniZinc refuses the free v
            nctx.neg = false;
            if (Expression::ann(vd).contains(env.constants.ctx.promise_monotone)) {
              if (Expression::type(vd->e()).bt() == Type::BT_BOOL) {
-@@ -60,6 +119,11 @@ EE flatten_let(EnvI& env, const Ctx& ctx, Expression* e, VarDecl* r, VarDecl* b)
+@@ -60,6 +126,11 @@ EE flatten_let(EnvI& env, const Ctx& ctx, Expression* e, VarDecl* r, VarDecl* b)
            } else if (Expression::type(vd->e()).isbool()) {
              nctx.b = C_MIX;
            }
@@ -597,7 +607,7 @@ it is a Boolean, as in "x + price(x) > 3". Elsewhere MiniZinc refuses the free v
  
            CallStackItem csi_vd(env, vd);
            EE ee = flat_exp(env, nctx, vd->e(), nullptr, nctx.partialityVar(env));
-@@ -80,24 +144,26 @@ EE flatten_let(EnvI& env, const Ctx& ctx, Expression* e, VarDecl* r, VarDecl* b)
+@@ -80,24 +151,26 @@ EE flatten_let(EnvI& env, const Ctx& ctx, Expression* e, VarDecl* r, VarDecl* b)
            vd->e(let_e);
            flatten_vardecl_annotations(env, vd, nullptr, vd);
          } else {
@@ -629,7 +639,7 @@ it is a Boolean, as in "x + price(x) > 3". Elsewhere MiniZinc refuses the free v
            nctx.neg = false;
            EE ee = flat_exp(env, nctx, le, nullptr, env.constants.varTrue);
            ee.b = ee.r;
-@@ -105,6 +171,20 @@ EE flatten_let(EnvI& env, const Ctx& ctx, Expression* e, VarDecl* r, VarDecl* b)
+@@ -105,6 +178,20 @@ EE flatten_let(EnvI& env, const Ctx& ctx, Expression* e, VarDecl* r, VarDecl* b)
          }
        }
      }

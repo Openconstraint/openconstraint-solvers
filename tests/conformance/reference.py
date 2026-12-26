@@ -2252,6 +2252,31 @@ def grid_lookup(data: list[list[int]]) -> Iterator[dict]:
             yield {"row": row, "column": index - 1, "value": value, "diagonal": row == index}
 
 
+def reused_cost(form: int, highest: int) -> Iterator[dict]:
+    solutions: set[tuple[int, bool, bool]] = set()
+    for units, limited, cheap in product(range(6), (False, True), (False, True)):
+        value: int | None = 10 * units + 3 * (units > 2)
+        if form > 1:
+            value = 12 // units + (units > 3) if units else None
+        if form == 3:
+            enough: bool = value is not None and value >= 6
+            if (enough or not limited) and cheap == (value is not None and value >= 5):
+                solutions.add((0, limited, cheap))
+        elif value is not None and (31 if form == 1 else 4) <= value <= highest:
+            if not limited and cheap == (value <= (40 if form == 1 else 5)):
+                solutions.add((value, limited, cheap))
+    for total, limited, cheap in solutions:
+        yield {"total": total, "limited": limited, "cheap": cheap}
+
+
+def crate_order(lightest: int) -> Iterator[dict]:
+    for weight, *flags in product(range(lightest, 5), *[(False, True)] * 3):
+        stacked, insured, signed = flags
+        rule: bool = weight + abs(weight) + 1 > 3
+        if (rule or not (stacked or insured)) and (signed or not rule):
+            yield {"weight": weight, "stacked": stacked, "insured": insured, "signed": signed}
+
+
 def shared_choice(parity: int) -> Iterator[dict]:
     x: int
     y: bool

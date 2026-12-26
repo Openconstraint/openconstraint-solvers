@@ -171,15 +171,21 @@ DETECTED_BY: dict[str, tuple[str, ...]] = {
     # operator.json was the only failure when both operator reuse checks were removed.
     # reused_inverse and reused_pair failed before the patch kept the call's definedness.
     # The exact cases also failed when the call was flattened in root context.
+    # The other reused_cost cases pass without the patch. On builds that flattened a call again and
+    # did not require equal results, low_unsat and price failed. share failed if the second call was
+    # not in root context, and price if only the values had to be equal, not the definedness.
+    # crate_order also failed if a reused operator did not mark the function around it.
     # shared_choice failed when every free variable in a positive context forced a fresh call.
     "minizinc/patches/value-only-in-one-context.patch": (
         "test_solution_set[chuffed-insured_parcel/total.json]",
+        "test_solution_set[gecode-crate_order/signed.json]",
         "test_solution_set[gecode-insured_parcel/guarded.json]",
         "test_solution_set[gecode-insured_parcel/number.json]",
         "test_solution_set[gecode-insured_parcel/operator.json]",
         "test_solution_set[gecode-insured_parcel/total.json]",
         "test_solution_set[gecode-insured_parcel/total_number.json]",
         "test_solution_set[gecode-medium_parcel/numbers.json]",
+        "test_solution_set[gecode-reused_cost/cost.json]",
         "test_solution_set[gecode-reused_inverse/required.json]",
         "test_solution_set[gecode-reused_pair/array.json]",
         "test_solution_set[gecode-reused_pair/array_exact.json]",

@@ -27,6 +27,7 @@ COUNTS = {
     "code_pair/rejected.json": 1,
     "colour_cycle/three.json": 3,
     "concert_program/two_acts_in_five_slots.json": 18,
+    "crate_order/signed.json": 22,  # 5 light crates * 2, 3 heavy ones * 4
     "defined_price/every_weight.json": 24,
     "defined_price/special.json": 6,
     "delivery_flow/three_units.json": 7,
@@ -110,6 +111,10 @@ COUNTS = {
     "repeated_sets/intersect_unsat.json": 0,
     "repeated_sets/singleton.json": 4,
     "repeated_sets/union_unsat.json": 0,
+    "reused_cost/cost.json": 3,  # 3, 4 or 5 units
+    "reused_cost/low_unsat.json": 0,
+    "reused_cost/price.json": 3,  # limited implies cheap
+    "reused_cost/share.json": 3,  # 12, 6 or 4
     "reused_inverse/required.json": 2,  # 1 is second, so 2 and 3 can swap places
     "reused_pair/array.json": 2,
     "reused_pair/array_exact.json": 1,

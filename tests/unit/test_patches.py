@@ -77,12 +77,15 @@ DETECTED_BY: dict[str, tuple[str, ...]] = {
     # fail if that bound is 1e-9 beyond the limit. The last one passes without the patch, and fails
     # without the check for a single value. gecode_large_loads/cancelled also passes without the
     # patch, and fails if the patch rounds the sum after every step. one_float does too, and fails
-    # if a bound leaves two neighbouring floats.
+    # if a bound leaves two neighbouring floats. largest and lowest pass without the patch as well,
+    # and fail without the check for the largest float.
     "gecode/patches/02-strict-float-bounds.patch": (
         "test_solution_set[gecode-float_ranking/two_scores.json]",
         "test_solution_set[gecode-float_trend/half_units.json]",
         "test_solution_set[gecode-gecode_large_loads/at_most.json]",
         "test_solution_set[gecode-gecode_large_loads/below.json]",
+        "test_solution_set[gecode-gecode_large_loads/largest.json]",
+        "test_solution_set[gecode-gecode_large_loads/lowest.json]",
         "test_solution_set[gecode-load_alarm/at_most_other.json]",
         "test_solution_set[gecode-load_alarm/below_other.json]",
         "test_solution_set[gecode-load_alarm/below_other_if_on.json]",

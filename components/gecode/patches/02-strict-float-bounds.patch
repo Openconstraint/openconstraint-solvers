@@ -302,8 +302,8 @@ The code that joins the terms of one variable moved to its own function without 
 +  template<class CtrlView>
 +  void
 +  post_relq(Home home, Term* t, int n, FloatNum c, CtrlView b, ReifyMode rm) {
-+    if (n == 0) {
-+      // The sum is zero
++    if ((n == 0) || (c == Limits::max)) {
++      // The sum of no terms is zero. Rounded down, no sum is more than the largest float.
 +      if (0.0 <= c) {
 +        if (rm != RM_IMP)
 +          GECODE_ME_FAIL(b.one(home));

@@ -107,8 +107,7 @@ DETECTED_BY: dict[str, tuple[str, ...]] = {
         "test_solution_set[gecode-light_parity/three.json]",
         "test_solution_set[gecode-optional_votes/tie.json]",
     ),
-    # Seen on 2026-12-26. No test notices the part for bool2int: value-only-in-one-context.patch
-    # also corrects medium_parcel/numbers.json.
+    # Seen on 2026-12-26. value-only-in-one-context.patch corrects medium_parcel/numbers.json.
     "minizinc/patches/reused-condition.patch": (
         "test_solution_set[chuffed-medium_parcel/total_function.json]",
         "test_solution_set[gecode-medium_parcel/function.json]",
@@ -168,6 +167,7 @@ DETECTED_BY: dict[str, tuple[str, ...]] = {
         "test_solution_set[gecode-insured_parcel/operator.json]",
         "test_solution_set[gecode-insured_parcel/total.json]",
         "test_solution_set[gecode-insured_parcel/total_number.json]",
+        "test_solution_set[gecode-medium_parcel/numbers.json]",
         "test_solution_set[highs-insured_parcel/heavy_unsat.json]",
         "test_solution_set[or-tools-insured_parcel/total.json]",
         "test_reused_local_variable[gecode]",

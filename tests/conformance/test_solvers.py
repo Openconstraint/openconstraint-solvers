@@ -582,6 +582,18 @@ def test_chuffed_tree_refuses(
     assert (result.solutions, result.status) == ([], "ERROR")
 
 
+def test_gecode_bound_that_leaves_one_value(make_target, project, pytestconfig):
+    """Gecode needs two decisions for each tank, and no search for the water."""
+    if pytestconfig.getoption("--solver") not in (None, "gecode"):
+        pytest.skip("another solver was chosen")
+    solver: str = project.components["gecode"].solver.id
+    options: tuple[str, ...] = ("--fzn-flags", "-node 1000", "-D", "tanks = 100;")
+    result: Result = make_target().solve(solver, "gecode_full_tanks/model.mzn", *options)
+    assert (result.status, result.errors, result.exit_code) == (None, [], 0)
+    full: dict = {"water": [0.0] * 100, "stone": [1] * 100, "fits": [True] * 100}
+    assert result.solutions == [full]
+
+
 def test_cumulative(solve):
     result = solve("cumulative01/model.mzn")
     assert len(result.solutions) == 1

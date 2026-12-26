@@ -1,0 +1,11 @@
+[
+{"alert": false, "count": [0, 0]},
+{"alert": false, "count": [0, 1]},
+{"alert": false, "count": [0, 2]},
+{"alert": false, "count": [1, 0]},
+{"alert": false, "count": [1, 1]},
+{"alert": true, "count": [1, 2]},
+{"alert": true, "count": [2, 0]},
+{"alert": true, "count": [2, 1]},
+{"alert": true, "count": [2, 2]}
+]

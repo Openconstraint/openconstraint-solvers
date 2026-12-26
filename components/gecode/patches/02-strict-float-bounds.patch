@@ -1,115 +1,308 @@
-Fix b <-> x <= c and b <-> x < c for a float variable x and a constant c.
+Fix b <-> sum <= c and b <-> sum < c for a sum of float variables and a constant c.
 
-If b is false for x <= c, x must be greater than c. The propagator can only set the bound of x to c,
-which leaves c itself in the domain. It then removed itself, unless x had a value already, so x = c
-was accepted. The same happened if b is true for x < c. Now the propagator stays until c is excluded.
+If b is false for sum <= c, the sum must be greater than c. Gecode compared a helper variable for
+the sum with c. It can only set the bound of that variable to c, which leaves c itself in the
+domain, and then it stopped, so sum = c was accepted. The same happened if b is true for sum < c.
 
-Conditions on a sum, and on two variables, had the same error: Gecode compares a helper variable for
-the sum with c.
+The helper variable cannot give the right answer in all cases. Its value is an interval, and it
+counts as assigned if its bounds are neighbouring floats. Above 4.5e15 these are 1.0 or more apart,
+so the sum can count as assigned while some terms are still open. It also hides the rounding errors.
 
-The value of a float variable is an interval. If a sum is equal to c on paper, rounding can give it
-the interval from c to the next float. It must count as equal to c, or both values of b fail. So
-x > c and x < c fail if the interval contains c, and x <= c and x >= c fail only if all of it is
-beyond c.
+The new propagator has no helper variable. It adds up the terms in a fixed order, always rounded
+down, and compares the result with c. So a sum that is equal to c on paper is also equal to c here,
+and not greater because of a rounding error. If a term increases, this sum never decreases. So the
+same sum shows which values of a term are impossible, if all other terms are as small as possible.
+This needs no fixed tolerance, and the bounds are exact if nothing is rounded.
 
-For that, x <= c and x >= c must not cut the domain of x at c. They cut it a little beyond c. That
-distance must be larger than the rounding errors of the sum. If it was only one float, 1.0 could
-become the interval from the float below 1.0 to 1.0, and x < c accepted two equal numbers again.
+The code that joins the terms of one variable moved to its own function without other changes.
 
---- a/gecode/float/rel/lq-le.hpp
-+++ b/gecode/float/rel/lq-le.hpp
-@@ -219,6 +219,13 @@
-     return home.ES_SUBSUMED(*this);
+--- a/gecode/float/linear/post.cpp
++++ b/gecode/float/linear/post.cpp
+@@ -115,6 +115,31 @@
+     }
    }
  
-+  /// How far beyond c the bound of x can be if x <= c or x >= c. It only leaves room for rounding
-+  /// errors and does not accept more: x fails if all of it is beyond c.
-+  forceinline FloatNum
-+  room(const FloatVal& c) {
-+    return 1e-9 * std::max(1.0, std::max(std::fabs(c.min()), std::fabs(c.max())));
++  /// Join coefficients for aliased variables and return the new number of terms
++  int
++  join(Term* t, int n) {
++    // Group same variables
++    TermLess tl;
++    Support::quicksort<Term,TermLess>(t,n,tl);
++
++    // Join adjacent variables
++    int i = 0;
++    int j = 0;
++    while (i < n) {
++      Limits::check(t[i].a,"Float::linear");
++      FloatVal a = t[i].a;
++      FloatView x = t[i].x;
++      while ((++i < n) && (t[i].x == x)) {
++        a += t[i].a;
++        Limits::check(a,"Float::linear");
++      }
++      if (a != 0.0) {
++        t[j].a = a; t[j].x = x; j++;
++      }
++    }
++    return j;
 +  }
 +
-   /*
-    * Reified less or equal propagator involving one variable
-    *
-@@ -233,9 +240,13 @@
-   ExecStatus
-   ReLqFloat<View,CtrlView,rm>::post(Home home, View x, FloatVal c, CtrlView b) {
-     if (b.one()) {
--      if (rm != RM_PMI)
--        GECODE_ME_CHECK(x.lq(home,c.max()));
--    } if (b.zero()) {
-+      if (rm != RM_PMI) {
-+        if (x.min() > c.max())
-+          return ES_FAILED;
-+        GECODE_ME_CHECK(x.lq(home,c.max()+room(c)));
-+        (void) new (home) ReLqFloat<View,CtrlView,rm>(home,x,c,b);
+   void
+   dopost(Home home, Term* t, int n, FloatRelType frt, FloatVal c) {
+     Limits::check(c,"Float::linear");
+@@ -131,32 +156,7 @@
+     if ((c < Limits::min) || (c > Limits::max) || overflow(t, n, c))
+       throw OutOfLimits("Float::linear");
+ 
+-    /*
+-     * Join coefficients for aliased variables:
+-     *
+-     */
+-    {
+-      // Group same variables
+-      TermLess tl;
+-      Support::quicksort<Term,TermLess>(t,n,tl);
+-
+-      // Join adjacent variables
+-      int i = 0;
+-      int j = 0;
+-      while (i < n) {
+-        Limits::check(t[i].a,"Float::linear");
+-        FloatVal a = t[i].a;
+-        FloatView x = t[i].x;
+-        while ((++i < n) && (t[i].x == x)) {
+-          a += t[i].a;
+-          Limits::check(a,"Float::linear");
+-        }
+-        if (a != 0.0) {
+-          t[j].a = a; t[j].x = x; j++;
+-        }
+-      }
+-      n = j;
+-    }
++    n = join(t,n);
+ 
+     Term *t_p, *t_n;
+     int n_p, n_n;
+@@ -250,9 +250,221 @@
+     dopost(home, t, n, frt, c);
+   }
+ 
++  /**
++   * \brief Propagator for \f$b\Leftrightarrow\sum_i a_i\cdot x_i\leq c\f$
++   *
++   * It compares the terms themselves with c. A variable for the sum is not enough: it counts as
++   * assigned if its bounds are neighbouring floats, even if some terms are still open.
++   *
++   * The sum counts as at most c if it is so when it is added up in the order of the terms, always
++   * rounded down. A sum that is equal to c on paper is then equal to c despite rounding errors.
++   * This sum never decreases if a term increases. So if it is more than c for a value of a term,
++   * with all other terms as small as possible, no solution has that value.
++   */
++  template<class CtrlView, ReifyMode rm>
++  class ReLqSum : public Propagator {
++  protected:
++    /// Terms
++    ViewArray<ScaleView> x;
++    /// Largest sum for which b is true
++    FloatNum c;
++    /// Control view
++    CtrlView b;
++
++    /// Return term \a i for the value \a v, rounded down
++    FloatNum term(int i, FloatNum v) const {
++      return (x[i].scale() * v).min();
++    }
++    /// Return the value for which term \a i is smallest
++    FloatNum lowest(int i) const {
++      return (x[i].scale().min() > 0.0) ? x[i].base().min() : x[i].base().max();
++    }
++    /// Return the value for which term \a i is largest
++    FloatNum highest(int i) const {
++      if (x[i].assigned())
++        return lowest(i);
++      return (x[i].scale().min() > 0.0) ? x[i].base().max() : x[i].base().min();
++    }
++    /// Test whether the sum of \a t is at most c if term \a i has the value \a v
++    bool fits(Rounding& r, const FloatNum* t, int i, FloatNum v) const {
++      FloatNum s = 0.0;
++      for (int j = 0; j < x.size(); j++)
++        s = r.add_down(s, (i == j) ? term(i,v) : t[j]);
++      return s <= c;
++    }
++    /// Move \a v towards \a end by \a d, but at least to the next float
++    static FloatNum move(FloatNum v, FloatNum end, FloatNum d) {
++      if (end > v)
++        return std::min(end, std::max(v+d, nextafter(v,end)));
++      return std::max(end, std::min(v-d, nextafter(v,end)));
++    }
++    /// Make the sum at most c, or more than c, if the other terms are \a t
++    ExecStatus prune(Space& home, Rounding& r, const FloatNum* t, bool more);
++
++    /// Constructor for cloning \a p
++    ReLqSum(Space& home, ReLqSum& p)
++      : Propagator(home,p), c(p.c) {
++      x.update(home,p.x); b.update(home,p.b);
++    }
++  public:
++    /// Constructor for creation
++    ReLqSum(Home home, ViewArray<ScaleView>& x0, FloatNum c0, CtrlView b0)
++      : Propagator(home), x(x0), c(c0), b(b0) {
++      x.subscribe(home,*this,PC_FLOAT_BND);
++      b.subscribe(home,*this,Int::PC_BOOL_VAL);
++    }
++    /// Create copy during cloning
++    virtual Actor* copy(Space& home) {
++      return new (home) ReLqSum(home,*this);
++    }
++    /// Cost function
++    virtual PropCost cost(const Space&, const ModEventDelta&) const {
++      return PropCost::linear(PropCost::LO, x.size());
++    }
++    /// Schedule function
++    virtual void reschedule(Space& home) {
++      x.reschedule(home,*this,PC_FLOAT_BND);
++      b.reschedule(home,*this,Int::PC_BOOL_VAL);
++    }
++    /// Delete propagator and return its size
++    virtual size_t dispose(Space& home) {
++      x.cancel(home,*this,PC_FLOAT_BND);
++      b.cancel(home,*this,Int::PC_BOOL_VAL);
++      (void) Propagator::dispose(home);
++      return sizeof(*this);
++    }
++    /// Perform propagation
++    virtual ExecStatus propagate(Space& home, const ModEventDelta& med);
++  };
++
++  template<class CtrlView, ReifyMode rm>
++  ExecStatus
++  ReLqSum<CtrlView,rm>::prune(Space& home, Rounding& r, const FloatNum* t, bool more) {
++    ExecStatus es = ES_FIX;
++    FloatNum size = std::fabs(c);
++    for (int i = x.size(); i--; )
++      size += std::fabs(t[i]);
++    for (int i = x.size(); i--; ) {
++      if (x[i].assigned())
++        continue;
++      FloatView y = x[i].base();
++      // The end of the domain that is lost first
++      const FloatNum end = more ? lowest(i) : highest(i);
++      if (fits(r,t,i,end) != more)
++        continue;
++      const FloatVal a = x[i].scale();
++      const bool upper = (end == y.max());
++      FloatVal rest = c;
++      for (int j = x.size(); j--; )
++        if (i != j)
++          rest -= t[j];
++      rest /= a;
++      // The bound if the sum had no rounding errors. A sum equal to c must fail for "more than c",
++      // so that bound stays in the domain, and there is nothing else to do.
++      FloatNum v = upper ? std::min(rest.max(),end) : std::max(rest.min(),end);
++      if (!more) {
++        if (upper ? (v <= lowest(i)) : (v >= lowest(i))) {
++          // Only the lowest value is left. With room for rounding, the search would halve the
++          // domain again and again, about 1,000 times if this value is zero.
++          v = lowest(i);
++        } else if (fits(r,t,i,nextafter(v,end))) {
++          // Rounding allows more. Find a value that it does not allow, in steps that start at
++          // about the rounding error of the sum.
++          FloatNum step = std::numeric_limits<FloatNum>::epsilon() * size / std::fabs(a.med());
++          do {
++            v = move(v,end,step); step *= 2.0;
++          } while (fits(r,t,i,v));
++        }
 +      }
-+    } else if (b.zero()) {
-       if (rm != RM_IMP) {
-         GECODE_ME_CHECK(x.gq(home,c.min()));
-         if (x.assigned() && (x.min() <= c.max()))
-@@ -277,8 +288,14 @@
-   ExecStatus
-   ReLqFloat<View,CtrlView,rm>::propagate(Space& home, const ModEventDelta&) {
-     if (b.one()) {
--      if (rm != RM_PMI)
--        GECODE_ME_CHECK(x0.lq(home,c.max()));
-+      if (rm != RM_PMI) {
-+        if (x0.min() > c.max())
-+          return ES_FAILED;
-+        GECODE_ME_CHECK(x0.lq(home,c.max()+room(c)));
-+        // Part of x0 is still above c
-+        if (!x0.assigned() && (x0.max() > c.min()))
-+          return ES_FIX;
++      ModEvent me = upper ? y.lq(home,v) : y.gq(home,v);
++      if (me_failed(me))
++        return ES_FAILED;
++      if (me_modified(me))
++        es = ES_NOFIX;
++    }
++    return es;
++  }
++
++  template<class CtrlView, ReifyMode rm>
++  ExecStatus
++  ReLqSum<CtrlView,rm>::propagate(Space& home, const ModEventDelta&) {
++    Region re;
++    Rounding r;
++    FloatNum* low = re.alloc<FloatNum>(x.size());
++    FloatNum* high = re.alloc<FloatNum>(x.size());
++    FloatNum min = 0.0, max = 0.0;
++    for (int i = 0; i < x.size(); i++) {
++      low[i] = term(i,lowest(i)); high[i] = term(i,highest(i));
++      min = r.add_down(min,low[i]); max = r.add_down(max,high[i]);
++    }
++    if (max <= c) {
++      if (rm != RM_IMP)
++        GECODE_ME_CHECK(b.one(home));
++    } else if (min > c) {
++      if (rm != RM_PMI)
++        GECODE_ME_CHECK(b.zero(home));
++    } else if (b.one() && (rm != RM_PMI)) {
++      return prune(home,r,low,false);
++    } else if (b.zero() && (rm != RM_IMP)) {
++      return prune(home,r,high,true);
++    } else if (b.none()) {
++      return ES_FIX;
++    }
++    return home.ES_SUBSUMED(*this);
++  }
++
++  /// Post propagator for \f$b\Leftrightarrow\sum_i t_i\leq c\f$
++  template<class CtrlView>
++  void
++  post_relq(Home home, Term* t, int n, FloatNum c, CtrlView b, ReifyMode rm) {
++    if (n == 0) {
++      // The sum is zero
++      if (0.0 <= c) {
++        if (rm != RM_IMP)
++          GECODE_ME_FAIL(b.one(home));
++      } else if (rm != RM_PMI) {
++        GECODE_ME_FAIL(b.zero(home));
 +      }
-     } else if (b.zero()) {
-       if (rm != RM_IMP)
-       {
-@@ -286,6 +303,9 @@
-         if (x0.assigned()) {
-           return (x0.min() <= c.max()) ? ES_FAILED : home.ES_SUBSUMED(*this);
-         }
-+        // The bound c itself is still in the domain, but not allowed
-+        if (x0.min() <= c.max())
-+          return ES_FIX;
-       }
-     } else {
-       switch (rtest_lq(x0,c)) {
-@@ -328,8 +348,12 @@
-         (void) new (home) ReLeFloat<View,CtrlView,rm>(home,x,c,b);
-       }
-     } else if (b.zero()) {
--      if (rm != RM_IMP)
--        GECODE_ME_CHECK(x.gq(home,c.min()));
-+      if (rm != RM_IMP) {
-+        if (x.max() < c.min())
-+          return ES_FAILED;
-+        GECODE_ME_CHECK(x.gq(home,c.min()-room(c)));
-+        (void) new (home) ReLeFloat<View,CtrlView,rm>(home,x,c,b);
++      return;
++    }
++    ViewArray<ScaleView> x(home,n);
++    for (int i = n; i--; )
++      x[i] = ScaleView(t[i].a,t[i].x);
++    switch (rm) {
++    case RM_EQV:
++      (void) new (home) ReLqSum<CtrlView,RM_EQV>(home,x,c,b); break;
++    case RM_IMP:
++      (void) new (home) ReLqSum<CtrlView,RM_IMP>(home,x,c,b); break;
++    case RM_PMI:
++      (void) new (home) ReLqSum<CtrlView,RM_PMI>(home,x,c,b); break;
++    default: throw Int::UnknownReifyMode("Float::linear");
++    }
++  }
++
+   void
+   post(Home home, Term* t, int n, FloatRelType frt, FloatVal c, Reify r) {
+     Region re;
++    if ((frt != FRT_EQ) && (frt != FRT_NQ)) {
++      Limits::check(c,"Float::linear");
++      if (overflow(t,n,0.0))
++        throw OutOfLimits("Float::linear");
++      n = join(t,n);
++      // Write all relations as sum <= c or its negation
++      if ((frt == FRT_GQ) || (frt == FRT_LE)) {
++        for (int i=n; i--; )
++          t[i].a = -t[i].a;
++        c = -c;
 +      }
-     } else {
-       switch (rtest_le(x,c)) {
-       case RT_TRUE:
-@@ -371,10 +395,19 @@
-         if (x0.assigned()) {
-           return (x0.max() >= c.min()) ? ES_FAILED : home.ES_SUBSUMED(*this);
-         }
-+        // The bound c itself is still in the domain, but not allowed
-+        if (x0.max() >= c.min())
-+          return ES_FIX;
-       }
-     } else if (b.zero()) {
--      if (rm != RM_IMP)
--        GECODE_ME_CHECK(x0.gq(home,c.min()));
-+      if (rm != RM_IMP) {
-+        if (x0.max() < c.min())
-+          return ES_FAILED;
-+        GECODE_ME_CHECK(x0.gq(home,c.min()-room(c)));
-+        // Part of x0 is still below c
-+        if (!x0.assigned() && (x0.min() < c.max()))
-+          return ES_FIX;
++      if ((frt == FRT_LQ) || (frt == FRT_GQ)) {
++        post_relq(home,t,n,c.max(),Int::BoolView(r.var()),r.mode());
++      } else {
++        ReifyMode rm = r.mode();
++        if (rm != RM_EQV)
++          rm = (rm == RM_IMP) ? RM_PMI : RM_IMP;
++        post_relq(home,t,n,c.max(),Int::NegBoolView(r.var()),rm);
 +      }
-     } else {
-       switch (rtest_le(x0,c)) {
-       case RT_TRUE:
++      return;
++    }
+     rel(home, extend(home,re,t,n), frt, c, r);
+     dopost(home, t, n, FRT_EQ, 0.0);
+   }

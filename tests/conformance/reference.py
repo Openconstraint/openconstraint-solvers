@@ -2074,6 +2074,13 @@ def gecode_roots(degree: int) -> Iterator[dict]:
                 yield {"number": number, "root": root}
 
 
+def gecode_large_loads(load: list[float], limit: float, strict: bool) -> Iterator[dict]:
+    # The loads are whole numbers, and Python's integers are exact, however large.
+    for taken in product(range(2), repeat=len(load)):
+        total: int = sum(map(mul, map(int, load), taken))
+        yield {"taken": taken, "within": total < limit if strict else total <= limit}
+
+
 def gecode_ranking(high: int) -> Iterator[dict]:
     for score in product(range(high + 1), repeat=2):
         for rank in permutations((0, 1)):

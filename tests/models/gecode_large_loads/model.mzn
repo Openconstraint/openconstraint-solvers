@@ -1,0 +1,17 @@
+% Does the total load stay within a limit so large that the next float is 1.0 higher? The search
+% decides it first. All totals are exact. Gecode 6.6.3 finds no answer for both items together, or
+% two. A patch that leaves room for rounding accepted a total that is 1.0 above the limit.
+% Only for Gecode: such a limit is too large for the tolerances of CBC, HiGHS and SCIP.
+array[int] of float: load;
+float: limit;
+bool: strict;
+array[index_set(load)] of var 0..1: taken;
+var bool: within;
+constraint
+  if strict then within <-> sum(i in index_set(load))(load[i] * taken[i]) < limit
+  else within <-> sum(i in index_set(load))(load[i] * taken[i]) <= limit
+  endif;
+solve :: seq_search([
+  bool_search([within], input_order, indomain_max),
+  int_search(taken, input_order, indomain_max)
+]) satisfy;

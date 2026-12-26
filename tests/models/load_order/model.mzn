@@ -1,6 +1,6 @@
 % Is the first machine loaded more than the second, or at most as much? The loads are in half units,
-% so they are exact in binary. If the bounds in our patch for Gecode 6.6.3 leave too little room for
-% rounding, two equal loads get a wrong answer.
+% so they are exact in binary. Gecode 6.6.3 gives two equal loads a wrong answer, and so does a patch
+% that puts a bound one float too far.
 int: high;
 array[1..2] of var 0..high: units;
 array[1..2] of var 0.0..int2float(high) / 2.0: load =

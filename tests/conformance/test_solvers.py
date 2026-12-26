@@ -508,11 +508,22 @@ def test_large_float_bound(component, solve, high_cost: float, expected_x: int):
         "local_array",
         "nested_local_array",
         "branch",
+        "function",
+        "function_bool2int",
     ],
 )
 def test_unneeded_local_variable(solve, form: str):
     """MiniZinc must refuse a local variable that may be unneeded, and not lose weights silently."""
     result: Result = solve("unneeded_price/model.mzn", "-D", f'form = "{form}";')
+    assert (result.solutions, result.status, result.exit_code) == ([], None, 1)
+    assert len(result.errors) == 1
+    assert "free variable in non-positive context" in result.errors[0]
+
+
+def test_reused_local_variable(solve):
+    """MiniZinc must refuse the second use of a rule if its price is free after the first."""
+    data: str = "form = 6; lightest = -3; unsigned = false;"
+    result: Result = solve("insured_parcel/model.mzn", "-D", data)
     assert (result.solutions, result.status, result.exit_code) == ([], None, 1)
     assert len(result.errors) == 1
     assert "free variable in non-positive context" in result.errors[0]

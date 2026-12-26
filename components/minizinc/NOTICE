@@ -32,6 +32,9 @@ sum-set-in-condition.patch: sum_set works in a condition if the values are not 1
 value-of-total-function.patch: ~=, ~!= and other Boolean functions with the annotation promise_total
 can be negated and used in conditions.
 
+value-only-in-one-context.patch: a call that is used twice is right in both places if it contains a
+let expression with a free variable, or a bool2int.
+
 variable-without-occurrences.patch: the optimiser does not crash when it simplifies a linear
 condition twice.
 

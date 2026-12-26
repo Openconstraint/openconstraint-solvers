@@ -1,0 +1,18 @@
+[
+{"insured": false, "signed": false, "weight": -1},
+{"insured": false, "signed": false, "weight": -2},
+{"insured": false, "signed": false, "weight": -3},
+{"insured": false, "signed": false, "weight": 0},
+{"insured": false, "signed": false, "weight": 1},
+{"insured": false, "signed": false, "weight": 2},
+{"insured": false, "signed": true, "weight": -1},
+{"insured": false, "signed": true, "weight": -2},
+{"insured": false, "signed": true, "weight": -3},
+{"insured": false, "signed": true, "weight": 0},
+{"insured": false, "signed": true, "weight": 1},
+{"insured": false, "signed": true, "weight": 2},
+{"insured": false, "signed": true, "weight": 3},
+{"insured": false, "signed": true, "weight": 4},
+{"insured": true, "signed": true, "weight": 3},
+{"insured": true, "signed": true, "weight": 4}
+]

@@ -17,6 +17,11 @@ hold, the free variable gets one value, so that a solver does not list a solutio
 Other operators and functions with Boolean operands may not need them all, and MiniZinc cannot tell
 which. So it refuses the let expression there, with "free variable in non-positive context".
 
+A function that such a body calls, and that does not promise to be total itself, can have a let
+expression with a free variable too, as product does for three factors. If its result is not a
+Boolean, it keeps the promise where the value needs the call in any case: no operand on the way to
+it is a Boolean, as in "x + price(x) > 3". Elsewhere MiniZinc refuses the free variable.
+
 --- a/include/minizinc/flat_exp.hh
 +++ b/include/minizinc/flat_exp.hh
 @@ -37,6 +37,33 @@ Id* defer_bool_expr(EnvI& env, Expression* e);
@@ -55,7 +60,7 @@ which. So it refuses the let expression there, with "free variable in non-positi
    std::vector<std::pair<VarDecl*, Ref<VarDecl>>> _saved;
 --- a/include/minizinc/model.hh
 +++ b/include/minizinc/model.hh
-@@ -502,16 +502,33 @@ struct Ctx {
+@@ -502,16 +502,45 @@ struct Ctx {
    BCtx i;
    /// Boolen negation flag
    bool neg;
@@ -67,9 +72,19 @@ which. So it refuses the let expression there, with "free variable in non-positi
 +  bool promised;
 +  /// If not null, the constraints of such a let expression only have to hold if this is true
 +  Expression* guard;
++  /// Whether such a value needs this expression in any case, because no operand on the way to it is
++  /// a Boolean. A function called here then keeps the promise.
++  bool needed;
    /// Default constructor (root context)
 -  Ctx() : b(C_ROOT), i(C_MIX), neg(false) {}
-+  Ctx() : b(C_ROOT), i(C_MIX), neg(false), total(false), promised(false), guard(nullptr) {}
++  Ctx()
++      : b(C_ROOT),
++        i(C_MIX),
++        neg(false),
++        total(false),
++        promised(false),
++        guard(nullptr),
++        needed(false) {}
    /// Copy constructor
 -  Ctx(const Ctx& ctx) : b(ctx.b), i(ctx.i), neg(ctx.neg) {}
 +  Ctx(const Ctx& ctx)
@@ -78,7 +93,8 @@ which. So it refuses the let expression there, with "free variable in non-positi
 +        neg(ctx.neg),
 +        total(ctx.total),
 +        promised(ctx.promised),
-+        guard(ctx.guard) {}
++        guard(ctx.guard),
++        needed(ctx.needed) {}
    /// Assignment operator
    Ctx& operator=(const Ctx& ctx) {
      if (this != &ctx) {
@@ -88,12 +104,13 @@ which. So it refuses the let expression there, with "free variable in non-positi
 +      total = ctx.total;
 +      promised = ctx.promised;
 +      guard = ctx.guard;
++      needed = ctx.needed;
      }
      return *this;
    }
 --- a/lib/flatten/flat_exp.cpp
 +++ b/lib/flatten/flat_exp.cpp
-@@ -137,6 +137,14 @@ EE flat_exp(EnvI& env, const Ctx& ctx, Expression* e, VarDecl* r, VarDecl* b) {
+@@ -137,6 +137,22 @@ EE flat_exp(EnvI& env, const Ctx& ctx, Expression* e, VarDecl* r, VarDecl* b) {
  
    int dispatch = is_par ? 0 : Expression::eid(e) - Expression::E_INTLIT + 1;
  
@@ -102,6 +119,14 @@ which. So it refuses the let expression there, with "free variable in non-positi
 +    // Only the value itself is total, not its operands
 +    Ctx nctx = ctx;
 +    nctx.total = false;
++    nctx.needed = true;
++    return flattener_dispatch[dispatch](env, nctx, e, r, b);
++  }
++  if (ctx.needed && (Expression::type(e).bt() == Type::BT_BOOL || Expression::type(e).isOpt() ||
++                     Expression::type(e).structBT())) {
++    // The value may not depend on everything in this operand
++    Ctx nctx = ctx;
++    nctx.needed = false;
 +    return flattener_dispatch[dispatch](env, nctx, e, r, b);
 +  }
 +
@@ -333,11 +358,12 @@ which. So it refuses the let expression there, with "free variable in non-positi
  // NOLINTNEXTLINE(readability-function-size): TODO??
  EE flatten_call(EnvI& env, const Ctx& input_ctx, Expression* e, VarDecl* r, VarDecl* b) {
    EE ret;
-@@ -189,11 +242,37 @@ EE flatten_call(EnvI& env, const Ctx& input_ctx, Expression* e, VarDecl* r, VarD
+@@ -189,11 +242,38 @@ EE flatten_call(EnvI& env, const Ctx& input_ctx, Expression* e, VarDecl* r, VarD
    }
  
    Ctx ctx = input_ctx;
 +  ctx.total = false;
++  ctx.needed = input_ctx.total || input_ctx.needed;
    Ctx nctx = ctx;
    nctx.neg = false;
    ASTString cid = c->id();
@@ -371,7 +397,7 @@ which. So it refuses the let expression there, with "free variable in non-positi
    if (cid == env.constants.ids.assume && c->argCount() == 1) {
      // Assumptions are a global, top-level directive; they are meaningless when reified or
      // negated, so `assume` may only appear in a root context.
-@@ -1084,11 +1163,11 @@ EE flatten_call(EnvI& env, const Ctx& input_ctx, Expression* e, VarDecl* r, VarD
+@@ -1084,11 +1164,12 @@ EE flatten_call(EnvI& env, const Ctx& input_ctx, Expression* e, VarDecl* r, VarD
            if (ctx.b == C_ROOT && r == env.constants.varTrue) {
              (void)flat_exp(env, Ctx(), decl->e(), r, env.constants.varTrue);
            } else {
@@ -385,16 +411,19 @@ which. So it refuses the let expression there, with "free variable in non-positi
 +            nctx.total = input_ctx.total || is_total(env, decl);
 +            nctx.promised = nctx.total;
 +            nctx.guard = nullptr;
++            nctx.needed = false;
              EE ee = flat_exp(env, nctx, decl->e(), nullptr, env.constants.varTrue);
              ee.b = ee.r;
              args_ee.push_back(ee);
-@@ -1101,7 +1180,10 @@ EE flatten_call(EnvI& env, const Ctx& input_ctx, Expression* e, VarDecl* r, VarD
+@@ -1101,7 +1182,12 @@ EE flatten_call(EnvI& env, const Ctx& input_ctx, Expression* e, VarDecl* r, VarD
              EE ee = flat_exp(env, nctx, decl->e(), r, env.constants.varTrue);
              ret.r = bind(env, ctx, r, ee.r);
            } else {
 -            ret = flat_exp(env, ctx, decl->e(), r, ctx.partialityVar(env));
 +            Ctx nctx = ctx;
-+            nctx.promised = false;
++            // Only constraints on a free variable then always hold. The others can be there to say
++            // where the function is defined, as in the library's division.
++            nctx.promised = ctx.needed;
 +            nctx.guard = nullptr;
 +            ret = flat_exp(env, nctx, decl->e(), r, ctx.partialityVar(env));
              args_ee.push_back(ret);

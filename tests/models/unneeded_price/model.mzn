@@ -2,6 +2,8 @@
 string: form;
 var -3..4: weight;
 predicate implies(var bool: a, var bool: b) = a -> b;
+function var int: next_price(var int: w) =
+  let { var 0..8: price; constraint price = w + 1; } in price;
 predicate both(array[int] of var bool: a) = a[1] /\ a[2];
 function var bool: dear(var int: w) :: promise_total =
   if form = "xorall" then
@@ -42,6 +44,10 @@ function var bool: dear(var int: w) :: promise_total =
     } in forall(rule)
   elseif form = "branch" then
     if w > 0 then let { var 0..8: price; constraint price = w + 1; } in price > 3 else false endif
+  elseif form = "function" then
+    w > 0 /\ next_price(w) > 3
+  elseif form = "function_bool2int" then
+    w + bool2int(w > 0 /\ next_price(w) > 3) > 2
   else
     assert(false, "unknown form " ++ form)
   endif;

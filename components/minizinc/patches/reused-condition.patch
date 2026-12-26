@@ -1,0 +1,33 @@
+Correct the operands of a Boolean result that is used again in another context.
+
+MiniZinc calculates equal calls once. If a condition is first negated and later posted, its result
+must be right in both directions, and so must the Booleans that it depends on. MiniZinc went on to
+them only if they were in an array. So with "p \/ not f(x)" before "f(x)", where the body of f is
+"(x > 1) > (x > 3)", x > 3 was still only an implication, and f(x) accepted x = 4.
+
+An operand that is not in an array is now followed too: MiniZinc added a null pointer to the list
+instead. So is the Boolean in bool2int, whose integer has no context of its own.
+
+--- a/lib/flatten.cpp
++++ b/lib/flatten.cpp
+@@ -6492,7 +6492,10 @@
+         stack.push_back(redirect);
+       } else if (auto* c = Expression::dynamicCast<Call>(ident->decl()->e())) {
+         BCtx vdCtx = std::get<0>(env.annToCtx(ident->decl()));
+-        if ((!first || vdCtx != newCtx) && vdCtx != C_ROOT && vdCtx != C_MIX) {
++        if (c->id() == env.constants.ids.bool2int) {
++          // The integer has no context of its own, but the Boolean has
++          stack.push_back(c->arg(0));
++        } else if ((!first || vdCtx != newCtx) && vdCtx != C_ROOT && vdCtx != C_MIX) {
+           env.addCtxAnn(ident->decl(), (first && newCtx == C_ROOT) ? C_ROOT : C_MIX);
+           for (unsigned int i = 0; i < c->argCount(); i++) {
+             if (auto* al = Expression::dynamicCast<ArrayLit>(c->arg(i))) {
+@@ -6500,7 +6503,7 @@
+                 stack.push_back((*al)[i]);
+               }
+             } else if (auto* arg = Expression::dynamicCast<Id>(c->arg(i))) {
+-              stack.push_back(redirect);
++              stack.push_back(arg);
+             }
+           }
+         }

@@ -107,6 +107,14 @@ DETECTED_BY: dict[str, tuple[str, ...]] = {
         "test_solution_set[gecode-light_parity/three.json]",
         "test_solution_set[gecode-optional_votes/tie.json]",
     ),
+    # Seen on 2026-12-26. No test notices the part for bool2int: value-only-in-one-context.patch
+    # also corrects medium_parcel/numbers.json.
+    "minizinc/patches/reused-condition.patch": (
+        "test_solution_set[chuffed-medium_parcel/total_function.json]",
+        "test_solution_set[gecode-medium_parcel/function.json]",
+        "test_solution_set[gecode-medium_parcel/total_function.json]",
+        "test_solution_set[or-tools-medium_parcel/function.json]",
+    ),
     "minizinc/patches/scip-order-of-rows.patch": (
         "test_solution_set[scip-badge_grid/equal_rows.json]",
         "test_solution_set[scip-lamp_rows/four.json]",
@@ -129,9 +137,15 @@ DETECTED_BY: dict[str, tuple[str, ...]] = {
         "test_solution_set[gecode-package_deal/wrong_total.json]",
     ),
     # MiniZinc itself also refuses bool2int and equal_arrays. These two fail without the parts of
-    # the patch that refuse calls and operators.
+    # the patch that refuse calls and operators. The parcel_quote tests fail without the part for
+    # functions that such a function calls. The forms function and function_bool2int fail if these
+    # always keep the promise. We saw both on 2026-12-26.
     "minizinc/patches/value-of-total-function.patch": (
         "test_solution_set[gecode-optional_totals/different.json]",
+        "test_solution_set[chuffed-parcel_quote/all_rules.json]",
+        "test_solution_set[gecode-parcel_quote/all_rules.json]",
+        "test_solution_set[gecode-parcel_quote/rejected.json]",
+        "test_solution_set[or-tools-parcel_quote/all_rules.json]",
         "test_solution_set[gecode-parcel_price/refund.json]",
         "test_solution_set[gecode-parcel_price/rejected.json]",
         "test_solution_set[highs-parcel_price/rejected_no_price.json]",
@@ -139,9 +153,24 @@ DETECTED_BY: dict[str, tuple[str, ...]] = {
         "test_solution_set[or-tools-parcel_price/refund.json]",
         "test_unneeded_local_variable[gecode-bool2int]",
         "test_unneeded_local_variable[gecode-equal_arrays]",
+        "test_unneeded_local_variable[gecode-function]",
+        "test_unneeded_local_variable[gecode-function_bool2int]",
         "test_unneeded_local_variable[gecode-index]",
         "test_unneeded_local_variable[gecode-nested_local_array]",
         "test_unneeded_local_variable[gecode-tuple]",
+    ),
+    # Seen on 2026-12-26. Only number.json notices the part for bool2int alone, and operator.json
+    # the check for operators of the model. No test reaches that check for operators on numbers.
+    "minizinc/patches/value-only-in-one-context.patch": (
+        "test_solution_set[chuffed-insured_parcel/total.json]",
+        "test_solution_set[gecode-insured_parcel/guarded.json]",
+        "test_solution_set[gecode-insured_parcel/number.json]",
+        "test_solution_set[gecode-insured_parcel/operator.json]",
+        "test_solution_set[gecode-insured_parcel/total.json]",
+        "test_solution_set[gecode-insured_parcel/total_number.json]",
+        "test_solution_set[highs-insured_parcel/heavy_unsat.json]",
+        "test_solution_set[or-tools-insured_parcel/total.json]",
+        "test_reused_local_variable[gecode]",
     ),
     "minizinc/patches/variable-without-occurrences.patch": (
         "test_solution_set[chuffed-parcel_price/light.json]",

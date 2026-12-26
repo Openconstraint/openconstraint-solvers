@@ -58,6 +58,8 @@ COUNTS = {
     "grid_lookup/repeated.json": 6,
     "guarded_logic/signed.json": 11,
     "guest_numbers/tables.json": 15,  # partitions of four guests
+    "insured_parcel/guarded.json": 16,
+    "insured_parcel/heavy_unsat.json": 0,
     "island_bridges/no_circle.json": 17,  # 8 edgeless, 6 with one edge, 3 with two
     "knight_moves/two_on_3x3.json": 16,
     "lamp_rows/two.json": 1,  # only the first lamp of each row
@@ -68,6 +70,7 @@ COUNTS = {
     "long_jump/negative.json": 8,
     "machine_assignment/five_jobs.json": 5,
     "magic_square/order_3.json": 8,
+    "medium_parcel/numbers.json": 2,
     "memberships/two.json": 16,
     "nonogram/diamond.json": 1,
     "nurse_rostering/five_days.json": 20,
@@ -80,6 +83,7 @@ COUNTS = {
     "optional_trip/two_towns.json": 2,
     "optional_votes/abstentions.json": 9,
     "parcel_loads/four_in_three_bins.json": 14,
+    "parcel_quote/all_rules.json": 8,
     "partial_lookup/outside.json": 12,
     "phone_lines/spanning.json": 3,
     "powers/fixed_exponent.json": 3,

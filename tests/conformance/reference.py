@@ -1916,6 +1916,42 @@ def parcel_price(lightest: int, rejected: set[int]) -> Iterator[dict]:
         }
 
 
+def parcel_quote(lightest: int, rejected: set[int]) -> Iterator[dict]:
+    for weight in range(lightest, 5):
+        price: int = abs(weight) + 1
+        rule: list[bool] = [
+            weight + price > 3,
+            2 * price - weight > 5,
+            weight * price * weight > 8,
+            price != 2 and int(12 / (price - 2)) > 4,
+            sum(abs(weight - i) + 1 for i in (1, 2)) > 6,
+            (weight > 0) + price > 3,
+        ]
+        if not any(rule[i - 1] for i in rejected):
+            yield {"weight": weight, "rule": rule}
+
+
+def medium_parcel(form: int) -> Iterator[dict]:
+    # All forms say the same
+    for weight, waived in product(range(1, 6), (False, True)):
+        medium: bool = 1 < weight <= 3
+        if medium and waived:
+            yield {"weight": weight, "waived": waived}
+
+
+def insured_parcel(form: int, lightest: int, unsigned: bool) -> Iterator[dict]:
+    for weight, insured, signed in product(range(lightest, 5), (False, True), (False, True)):
+        rule: bool = [
+            weight + abs(weight) + 1 > 3,
+            weight > 0 and weight + 1 > 3,
+            weight + abs(weight) + 1 > 3,
+            weight + abs(weight) > 2,
+            weight + abs(weight) + 1 > 3,
+        ][form - 1]
+        if (rule or not insured) and (signed or not rule) and not (unsigned and signed):
+            yield {"weight": weight, "insured": insured, "signed": signed}
+
+
 def partial_lookup(price: list[int]) -> Iterator[dict]:
     for item, divisor in product(range(len(price) + 2), range(3)):
         valid: bool = 1 <= item <= len(price)

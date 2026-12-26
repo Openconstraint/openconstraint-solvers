@@ -16,6 +16,14 @@ The same is done for the result of a function with a bool2int inside whose Boole
 or only implies. An integer has no context that could be corrected, so with "bool2int(x + abs(x) >
 2)" as the body of k, "c -> k(x) >= 1" before "k(x) <= 0 \/ d" gave wrong answers too.
 
+A let that only declares free variables and returns their identifiers, alone or in a tuple or
+array, has no condition to enforce. Reuse those variables, as in MiniZinc's tuple_var_ite test.
+
+An access such as "inverse(x)[1] = 2" at the root needs the call to be defined. Keep that
+requirement when flattening the array or tuple so that a later condition can use another
+component. In "b -> inverse(x)[1] = 2" the call need not be defined when b is false. Reusing
+it in "b <-> inverse(x)[2] = 3" could then give a wrong answer.
+
 This patch needs value-of-total-function.patch.
 
 --- a/include/minizinc/flatten_internal.hh
@@ -33,19 +41,18 @@ This patch needs value-of-total-function.patch.
      WW(Expression* r0, Expression* b0) : r(canonical(r0)), b(canonical(b0)) {}
      /// A variable's own Id lives as long as the variable; a copy of the Id may not
      static Expression* canonical(Expression* e) {
-@@ -416,6 +422,11 @@ public:
+@@ -416,6 +422,10 @@ public:
      }
    };
    using CSEMap = KeepAliveMap<WW>;
-+  /// How often a let expression with a free variable was flattened in a positive context. If the
-+  /// value is false, nothing constrains that variable, so the value is of no use in other contexts.
++  /// Count positive lets with free variables whose constraints or body may be one-sided.
 +  unsigned int oneSidedLets = 0;
 +  /// How often a bool2int was flattened whose operand is only implied, or only implies
 +  unsigned int oneSidedValues = 0;
    bool ignorePartial;
    bool ignoreUnknownIds;
    struct CallStackEntry {
-@@ -630,6 +641,12 @@ public:
+@@ -630,6 +640,12 @@ public:
    void minId(long long int i) { _ids = std::max(_ids, i + 1); }
    void cseMapInsert(Expression* e, const EE& ee);
    CSEMap::iterator cseMapFind(Expression* e);
@@ -58,6 +65,19 @@ This patch needs value-of-total-function.patch.
    void cseMapRemove(Expression* e);
    CSEMap::iterator cseMapEnd();
    void dump();
+--- a/lib/flatten/flatten_arrayaccess.cpp
++++ b/lib/flatten/flatten_arrayaccess.cpp
+@@ -37,5 +37,9 @@ EE flatten_arrayaccess(EnvI& env, const Ctx& ctx, Expression* e, VarDecl* r, Var
+   // element constraint uses the whole array.
++  // A required non-Boolean access needs the call to be defined, even though its elements
++  // have positive context. Field access already passes this requirement to the tuple.
++  const bool required = ctx.b == C_ROOT && aa->type().bt() != Type::BT_BOOL &&
++                        Expression::isa<Call>(aa->v());
+   EE eev = Expression::isa<Id>(aa->v()) && Expression::type(aa->v()).isvar()
+                ? flatten_id(env, nctx, aa->v(), nullptr, nctx.partialityVar(env), false, true)
+-               : flat_exp(env, nctx, aa->v(), nullptr, nctx.partialityVar(env));
++               : flat_exp(env, nctx, aa->v(), nullptr, required ? b : nctx.partialityVar(env));
+   std::vector<EE> ees;
 --- a/lib/flatten/flatten_binop.cpp
 +++ b/lib/flatten/flatten_binop.cpp
 @@ -421,7 +421,7 @@ EE flatten_nonbool_op(EnvI& env, const C
@@ -152,7 +172,18 @@ This patch needs value-of-total-function.patch.
        if (Expression::type(e).isbool() && !Expression::type(e).isOpt()) {
          cse_result_change_ctx(env, cit->second.r.get(), ctx.b);
          ret.b = bind(env, Ctx(), b, env.constants.literalTrue);
-@@ -1226,6 +1268,7 @@ EE flatten_call(EnvI& env, const Ctx& in
+@@ -1188,5 +1230,9 @@ EE flatten_call(EnvI& env, const Ctx& in
+             nctx.promised = ctx.needed;
+             nctx.guard = nullptr;
+-            ret = flat_exp(env, nctx, decl->e(), r, ctx.partialityVar(env));
++            // Pass the requirement to the body without posting its equalities early. They
++            // could otherwise replace an argument with a constant and change the cache key.
++            const bool required = b == env.constants.varTrue && ctx.b == C_POS &&
++                                  (c->type().dim() > 0 || c->type().structBT());
++            ret = flat_exp(env, nctx, decl->e(), r, required ? b : ctx.partialityVar(env));
+             args_ee.push_back(ret);
+             if (Expression::type(decl->e()).dim() > 0) {
+@@ -1226,6 +1272,7 @@ EE flatten_call(EnvI& env, const Ctx& in
          }
          if (!ctx.neg && !Expression::type(cr).isAnn()) {
            env.cseMapInsert(cr, ret);
@@ -162,17 +193,31 @@ This patch needs value-of-total-function.patch.
          // Restore previous mapping
 --- a/lib/flatten/flatten_let.cpp
 +++ b/lib/flatten/flatten_let.cpp
-@@ -150,6 +150,10 @@ EE flatten_let(EnvI& env, const Ctx& ctx
-             throw FlatteningError(env, Expression::loc(vd),
-                                   "free variable in non-positive context");
-           }
-+          if (let_ctx.b == C_POS &&
-+              !Expression::ann(vd).contains(env.constants.ann.promise_total)) {
-+            env.oneSidedLets++;
-+          }
-           CallStackItem csi_vd(env, vd);
-           Ref<TypeInst> ti = eval_typeinst(env, let_ctx, vd);
-           Ref<VarDecl> nvd = new_vardecl(env, let_ctx, ti, nullptr, vd, nullptr);
+@@ -178,6 +178,24 @@ EE flatten_let(EnvI& env, const Ctx& ctx
+         }
+       }
+     }
++    // For an array or tuple, b requires the let constraints themselves. For a Boolean,
++    // they are part of the result, which may still be false.
++    const bool required = b == env.constants.varTrue &&
++                          (let->type().dim() > 0 || let->type().structBT());
++    if (let_ctx.b == C_POS && !required && !free_vars.empty() && has_free_variable(env, let)) {
++      // If the let only declares variables and returns them directly, there is no conditional
++      // definition to enforce. Later uses of the call must share those variables.
++      bool direct = Expression::isa<Id>(let->in());
++      if (auto* al = Expression::dynamicCast<ArrayLit>(let->in())) {
++        direct = true;
++        for (unsigned int i = 0; i < al->size(); i++) {
++          direct = direct && Expression::isa<Id>((*al)[i]);
++        }
++      }
++      if (!direct || free_vars.size() != let->let().size()) {
++        env.oneSidedLets++;
++      }
++    }
+     if (promised && ctx.guard != nullptr) {
+       Ctx nctx;
+       nctx.b = C_MIX;
 --- a/lib/flatten.cpp
 +++ b/lib/flatten.cpp
 @@ -1377,6 +1377,41 @@ EnvI::CSEMap::iterator EnvI::cseMapFind(

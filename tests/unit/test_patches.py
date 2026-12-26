@@ -169,6 +169,9 @@ DETECTED_BY: dict[str, tuple[str, ...]] = {
     ),
     # number.json, total_number.json and medium_parcel/numbers.json notice the bool2int change.
     # operator.json was the only failure when both operator reuse checks were removed.
+    # reused_inverse and reused_pair failed before the patch kept the call's definedness.
+    # The exact cases also failed when the call was flattened in root context.
+    # shared_choice failed when every free variable in a positive context forced a fresh call.
     "minizinc/patches/value-only-in-one-context.patch": (
         "test_solution_set[chuffed-insured_parcel/total.json]",
         "test_solution_set[gecode-insured_parcel/guarded.json]",
@@ -177,6 +180,12 @@ DETECTED_BY: dict[str, tuple[str, ...]] = {
         "test_solution_set[gecode-insured_parcel/total.json]",
         "test_solution_set[gecode-insured_parcel/total_number.json]",
         "test_solution_set[gecode-medium_parcel/numbers.json]",
+        "test_solution_set[gecode-reused_inverse/required.json]",
+        "test_solution_set[gecode-reused_pair/array.json]",
+        "test_solution_set[gecode-reused_pair/array_exact.json]",
+        "test_solution_set[gecode-reused_pair/tuple.json]",
+        "test_solution_set[gecode-reused_pair/tuple_exact.json]",
+        "test_solution_set[gecode-shared_choice/odd.json]",
         "test_solution_set[highs-insured_parcel/heavy_unsat.json]",
         "test_solution_set[or-tools-insured_parcel/total.json]",
         "test_reused_local_variable[gecode]",

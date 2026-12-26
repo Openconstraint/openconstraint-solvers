@@ -520,6 +520,15 @@ def test_unneeded_local_variable(solve, form: str):
     assert "free variable in non-positive context" in result.errors[0]
 
 
+def test_guarded_inverse(solve):
+    """Without an unconditional definition, reusing the inverse would also admit b = false."""
+    data: str = "guarded = true;"
+    result: Result = solve("reused_inverse/model.mzn", "-D", data)
+    assert (result.solutions, result.status, result.exit_code) == ([], None, 1)
+    assert len(result.errors) == 1
+    assert "free variable in non-positive context" in result.errors[0]
+
+
 def test_reused_local_variable(solve):
     """MiniZinc must refuse the second use of a rule if its price is free after the first."""
     data: str = "form = 6; lightest = -3; unsigned = false;"

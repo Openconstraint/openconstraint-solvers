@@ -110,6 +110,11 @@ COUNTS = {
     "repeated_sets/intersect_unsat.json": 0,
     "repeated_sets/singleton.json": 4,
     "repeated_sets/union_unsat.json": 0,
+    "reused_inverse/required.json": 2,  # 1 is second, so 2 and 3 can swap places
+    "reused_pair/array.json": 2,
+    "reused_pair/array_exact.json": 1,
+    "reused_pair/tuple.json": 2,
+    "reused_pair/tuple_exact.json": 1,
     "round_trip/circuit.json": 6,  # fix one town, permute the other three
     "score_ranking/around_zero.json": 19,
     "score_ranking/fixed_lowest.json": 2,
@@ -119,6 +124,8 @@ COUNTS = {
     "separate_rooms/shared_booking.json": 4,
     "separate_rooms/two_groups.json": 26,
     "set_extremes/signed.json": 7,
+    "shared_choice/even.json": 2,
+    "shared_choice/odd.json": 1,
     "shift_pattern/three_of_six_days.json": 14,
     "signed_product/negative.json": 4,
     "sparse_search/gaps.json": 6,

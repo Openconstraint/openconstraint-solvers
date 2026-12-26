@@ -35,7 +35,9 @@ value-of-total-function.patch: ~=, ~!= and other Boolean functions with the anno
 can be negated and used in conditions.
 
 value-only-in-one-context.patch: a call that is used twice is right in both places if it contains a
-let expression with a free variable, or a bool2int.
+let expression with a free variable, or a bool2int. A required array or tuple call such as
+inverse(x) in "inverse(x)[1] = 2" can be used again in a condition. A let that simply returns
+its free variables shares them across calls.
 
 variable-defined-by-constraint.patch: a local variable that a constraint defines, as in
 "let { var int: y; constraint y = x + 1; } in y > 3", can be used in every context.

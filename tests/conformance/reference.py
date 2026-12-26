@@ -81,6 +81,24 @@ def first_index(first: int, size: int) -> Iterator[dict]:
         yield {"x": x, "y": y, "place": first + x.index(max(x))}
 
 
+def reused_inverse(guarded: bool) -> Iterator[dict]:
+    x: tuple[int, ...]
+    b: bool
+    for x, b in product(permutations(range(1, 4)), (False, True)):
+        if guarded and x != (3, 1, 2):
+            continue
+        if ((guarded and not b) or x[1] == 1) and b == (x[2] == 2):
+            yield {"x": x, "b": b}
+
+
+def reused_pair(as_array: bool, exact: bool) -> Iterator[dict]:
+    x: int
+    b: bool
+    for x, b in product(range(1, 4), (False, True)):
+        if (x == 2 if exact else x <= 2) and b == (x + 1 == 3):
+            yield {"x": x, "b": b}
+
+
 def race_order(runners: int, faster: int, slower: int, not_winner: int) -> Iterator[dict]:
     for runner in permutations(range(1, runners + 1)):
         place = [runner.index(r) + 1 for r in range(1, runners + 1)]
@@ -2232,6 +2250,14 @@ def grid_lookup(data: list[list[int]]) -> Iterator[dict]:
     for row, values in enumerate(data):
         for index, value in enumerate(values):
             yield {"row": row, "column": index - 1, "value": value, "diagonal": row == index}
+
+
+def shared_choice(parity: int) -> Iterator[dict]:
+    x: int
+    y: bool
+    for x, y in product(range(10, 13), (False, True)):
+        if x % 2 == parity and y == (x in (10, 12)):
+            yield {"use_choice": True, "selected": [x, y]}
 
 
 def repeated_sets(use_union: bool, shared: int, size: int) -> Iterator[dict]:

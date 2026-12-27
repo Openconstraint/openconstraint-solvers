@@ -326,6 +326,10 @@ def test_wrong_optimum(
             "large_float_bound/excluding",
             {"x": 999999.00005, "cost": 999999.5, "_objective": 999999.5},
         ),
+        ("knapsack", {"x": [1.0, 0, 0, 1, 0, 0, 1, 1], "_objective": 59.00005}),
+        ("negative_optimum/1", {"x": 1.0, "double": 2, "rest": 1, "_objective": 4}),
+        ("negative_optimum/1", {"x": 1, "double": 2.0, "rest": 1, "_objective": 4.00005}),
+        ("negative_optimum/1", {"x": 1, "double": 2, "rest": 1.0, "_objective": 4.00005}),
     ],
 )
 def test_tolerance_is_not_for_integer_variables(case: str, solution: dict[str, object]) -> None:

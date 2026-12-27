@@ -42,9 +42,10 @@ def is_valid_queens_solution(solution: Mapping[str, object]) -> bool:
 
 
 def is_valid_knapsack_solution(solution: Mapping[str, object]) -> bool:
-    x: list[int] = cast(list[int], solution["x"])
-    weight: int = sum(w * taken for w, taken in zip(WEIGHTS, x, strict=True))
-    return all(taken in (0, 1) for taken in x) and weight <= CAPACITY
+    x: object = solution["x"]
+    if not _is_integer_sequence_in_domain(x, len(WEIGHTS), range(2)):
+        return False
+    return sum(w * taken for w, taken in zip(WEIGHTS, x, strict=True)) <= CAPACITY
 
 
 def calculate_knapsack_value(solution: Mapping[str, object]) -> int:
@@ -209,10 +210,16 @@ def evaluate_knapsack_solution(solution: Mapping[str, object]) -> int | None:
 
 
 def evaluate_negative_optimum_solution(solution: Mapping[str, object], sign: int) -> int | None:
-    x: int = cast(int, solution["x"])
-    double: int = cast(int, solution["double"])
-    rest: int = cast(int, solution["rest"])
-    if not (x in (-1, 0, 1) and double == 2 * x and rest == sign * x):
+    x: object = solution["x"]
+    double: object = solution["double"]
+    rest: object = solution["rest"]
+    if not (
+        _is_integer_in_domain(x, range(-1, 2))
+        and _is_integer_in_domain(double, range(-2, 3))
+        and _is_integer_in_domain(rest, range(-3, 4))
+    ):
+        return None
+    if double != 2 * x or rest != sign * x:
         return None
     return 2 * rest + sign * double
 

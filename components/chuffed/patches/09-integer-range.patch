@@ -1,0 +1,67 @@
+Refuse an integer that does not fit into an int.
+
+Chuffed read every integer of a FlatZinc model with atoi, so a larger one became another number. A
+domain then lost values, and Chuffed called a wrong answer optimal: for a * b with a up to 102261127
+and b up to 102, it gave b = 18 as the largest b. It now stops with an error, as Gecode does. CMake
+compiles the generated lexer if it does not find flex, so both files are changed.
+
+--- a/chuffed/flatzinc/lexer.lxx
++++ b/chuffed/flatzinc/lexer.lxx
+@@ -42,6 +42,14 @@ const char* stringbuf;
+ int stringbuflen;
+ int stringbufpos;
+ 
++#include <climits>
++
++// atoi reads a number that does not fit into an int as another one.
++static bool fits_int(const char* text) {
++  const long long value = strtoll(text, nullptr, 10);
++  return value >= INT_MIN && value <= INT_MAX;
++}
++
+ int yy_input_proc(char* buf, int size, yyscan_t yyscanner);
+ #define YY_INPUT(buf, result, max_size) \
+   result = yy_input_proc(buf, max_size, yyscanner);
+@@ -55,7 +63,11 @@ int yy_input_proc(char* buf, int size, y
+ 
+ "true"            { yylval->iValue = 1; return BOOL_LIT; }
+ "false"           { yylval->iValue = 0; return BOOL_LIT; }
+--?[0-9]+          { yylval->iValue = atoi(yytext); return INT_LIT; }
++-?[0-9]+          {
++  if (!fits_int(yytext)) {
++    yyerror("Integer out of range");
++  }
++  yylval->iValue = atoi(yytext); return INT_LIT; }
+ -?0x[0-9A-Fa-f]+  { yylval->iValue = atoi(yytext); return INT_LIT; }
+ -?0o[0-7]+        { yylval->iValue = atoi(yytext); return INT_LIT; }
+ -?[0-9]+\.[0-9]+  { yylval->dValue = atof(yytext); return FLOAT_LIT; }
+--- a/chuffed/flatzinc/generated_parser/lexer.yy.cpp
++++ b/chuffed/flatzinc/generated_parser/lexer.yy.cpp
+@@ -626,6 +626,14 @@ const char* stringbuf;
+ int stringbuflen;
+ int stringbufpos;
+ 
++#include <climits>
++
++// atoi reads a number that does not fit into an int as another one.
++static bool fits_int(const char* text) {
++  const long long value = strtoll(text, nullptr, 10);
++  return value >= INT_MIN && value <= INT_MAX;
++}
++
+ int yy_input_proc(char* buf, int size, yyscan_t yyscanner);
+ #define YY_INPUT(buf, result, max_size) \
+   result = yy_input_proc(buf, max_size, yyscanner);
+@@ -989,7 +997,11 @@ YY_RULE_SETUP
+ 	YY_BREAK
+ case 6:
+ YY_RULE_SETUP
+-{ yylval->iValue = atoi(yytext); return INT_LIT; }
++{
++  if (!fits_int(yytext)) {
++    yyerror("Integer out of range");
++  }
++  yylval->iValue = atoi(yytext); return INT_LIT; }
+ 	YY_BREAK
+ case 7:
+ YY_RULE_SETUP

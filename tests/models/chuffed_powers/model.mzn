@@ -1,4 +1,4 @@
-% Integer powers with a variable exponent, which the Picat front ends do not support.
+% Integer powers with a variable exponent, in cases that only Chuffed runs.
 int: low_base;
 int: high_base;
 int: low_exp;

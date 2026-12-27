@@ -40,7 +40,7 @@ predicate array_bool_xor(array[int] of var bool: xs) =
 % are a number that z cannot have. MiniZinc itself excludes a negative exponent of 0. Like MiniZinc,
 % leave out powers that do not fit into 64 bits.
 test picat_pow_fits(int: a, int: b) =
-  if b < 0 then a != 0 else abs(a) <= 1 \/ b * log(2.0, abs(a)) < 62.0 endif;
+  if b < 0 then a != 0 else abs(a) <= 1 \/ b * log(2.0, abs(a)) < 63.0 endif;
 predicate int_pow(var int: x, var int: y, var int: z) =
   if has_bounds(x) /\ has_bounds(y) /\ (ub(x) - lb(x) + 1) * (ub(y) - lb(y) + 1) <= 10000 then
     let {
@@ -57,9 +57,9 @@ predicate int_pow(var int: x, var int: y, var int: z) =
       endif
   else
     let {
-      array[lb(y)..ub(y)] of var int: power = [
+      array[lb(y)..ub(y)] of var int: power = array1d(lb(y)..ub(y), [
         if i in dom(y) then pow(x, i) default lb(z) else lb(z) endif | i in lb(y)..ub(y)
-      ];
+      ]);
     } in z = power[y]
   endif;
 

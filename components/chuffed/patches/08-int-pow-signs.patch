@@ -7,13 +7,15 @@ sign. The propagator is registered a second time, as chuffed_int_pow, so that in
 
 --- a/chuffed/flatzinc/mznlib/redefinitions.mzn
 +++ b/chuffed/flatzinc/mznlib/redefinitions.mzn
-@@ -89,6 +89,27 @@ predicate array_bool_xor(array[int] of var bool: bs) =
+@@ -89,6 +89,30 @@ predicate array_bool_xor(array[int] of v
  predicate int_mod(var int: x, var int: y, var int: z) =
    x=(x div y)*y+z;
  
 +% Chuffed can raise only a non-negative base to a positive exponent. Otherwise, let it raise the
 +% absolute value of the base, and add the sign and the cases y = 0 and y < 0. MiniZinc defines
 +% pow(x, y) as 1 div pow(x, -y) for y < 0, and excludes x = 0 there itself.
++% The bound of the power must fit into an int. MiniZinc would give z the bounds of the power if
++% they were equated, and so hide that z itself can be too large. It does not for an implication.
 +predicate chuffed_int_pow(var int: x, var int: y, var int: z);
 +predicate int_pow(var int: x, var int: y, var int: z) =
 +  if lb(x) >= 0 /\ lb(y) > 0 then
@@ -22,14 +24,15 @@ sign. The propagator is registered a second time, as chuffed_int_pow, so that in
 +    let {
 +      var int: base = abs(x);
 +      var int: exponent = max(y, 1);
-+      var 0..max([ub(base), abs(lb(z)), abs(ub(z))]): power;
++      var 0..min(2147483646, max([ub(base), abs(lb(z)), abs(ub(z))])): power;
 +      var bool: negative = (x < 0 /\ y mod 2 != 0);
 +      constraint chuffed_int_pow(base, exponent, power);
 +    } in
-+      z = if y > 0 then if negative then -power else power endif
-+        elseif y = 0 \/ x = 1 then 1
-+        elseif x = -1 then if negative then -1 else 1 endif
-+        else 0 endif
++      (y > 0 /\ negative -> z = -power) /\
++      (y > 0 /\ not negative -> z = power) /\
++      (y = 0 \/ x = 1 -> z = 1) /\
++      (y < 0 /\ x = -1 -> z = if negative then -1 else 1 endif) /\
++      (y < 0 /\ x != 1 /\ x != -1 -> z = 0)
 +  endif;
 +
  predicate bool_eq_imp(var bool: a, var bool: b, var bool: r);

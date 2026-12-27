@@ -73,7 +73,12 @@ DETECTED_BY: dict[str, tuple[str, ...]] = {
         "test_solution_set[chuffed-separate_rooms/two_groups.json]",
         "test_chuffed_without_explanations",
     ),
-    "chuffed/patches/08-int-pow-signs.patch": ("test_solution_set[chuffed-powers/signed.json]",),
+    "chuffed/patches/08-int-pow-signs.patch": (
+        "test_solution_set[chuffed-powers/signed.json]",
+        "test_solution_set[chuffed-chuffed_powers/large_bound.json]",
+        "test_solution_set[chuffed-chuffed_powers/wrapped_bound.json]",
+    ),
+    "chuffed/patches/09-integer-range.patch": ("test_chuffed_refuses_large_integers",),
     "gecode/patches/01-channel-set-to-booleans.patch": (
         "test_solution_set[gecode-prize_tour/little_time.json]",
     ),

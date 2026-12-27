@@ -398,7 +398,7 @@ def check_optimal_solution(solver_result: Result, case: str, proven: bool = True
             # An integer objective must be printed as one.
             or (type(last) is int and type(objective) is not int)
         ):
-            validation_errors.append(f"objective {objective} instead of {last}: {solution}")
+            validation_errors.append(f"objective {str(objective)} instead of {last}: {solution}")
     if last is None or abs(last - optimum) > TOLERANCE:
         validation_errors.append(f"the last value is {last}, not {optimum}")
     status: str | None = "OPTIMAL_SOLUTION" if proven else None

@@ -141,6 +141,32 @@ def test_chuffed_tree_refuses(
     assert (solver_result.solutions, solver_result.status) == ([], "ERROR")
 
 
+def test_chuffed_refuses_large_integers(
+    create_test_target: CreateTestTarget,
+    select_solver: Callable[[str], str],
+) -> None:
+    solver: str = select_solver("chuffed")
+    solver_result: Result = create_test_target().solve(solver, "chuffed_wide_integers/model.mzn")
+    assert (solver_result.solutions, solver_result.status) == ([], "ERROR")
+
+
+@pytest.mark.parametrize("name", ["picat", "picat-cp"])
+def test_picat_refuses_large_powers(
+    create_test_target: CreateTestTarget,
+    select_solver: Callable[[str], str],
+    name: str,
+) -> None:
+    """5 ^ 27 fits into 64 bits but not into Picat's numbers, so the model is not unsatisfiable."""
+    solver: str = select_solver(name)
+    # With one exponent left, MiniZinc would calculate the power itself.
+    powers: str = (
+        "low_base = 5; high_base = 5; low_exp = 26; high_exp = 27;"
+        " low_value = 7450580596923828125; high_value = 7450580596923828125;"
+    )
+    solver_result: Result = create_test_target().solve(solver, "powers/model.mzn", "-D", powers)
+    assert (solver_result.solutions, solver_result.status) == ([], "UNKNOWN")
+
+
 @timing
 @one_or_two_threads
 def test_time_limit(

@@ -10,6 +10,7 @@ COPY patches/ /patches/
 # libraries cannot be set from outside. Without the grep, sed would not notice a changed name.
 # Only parsers of other file formats use RE2. The program does not need them, so both are left out.
 # Without CMAKE_SKIP_RPATH the program would look for libraries in lib/, which solvers do not share.
+# A patch changes parser.yy, so bison generates the parser again.
 RUN for name in or-tools abseil bzip2 protobuf zlib; do \
       mkdir -p "/src/${name}" \
       && tar -xzf "/sources/${name}.tar.gz" -C "/src/${name}" --strip-components=1 || exit 1; \
@@ -22,6 +23,7 @@ RUN for name in or-tools abseil bzip2 protobuf zlib; do \
  && for patch in /patches/*.patch; do \
       patch -d /src/or-tools -p1 --fuzz=0 < "${patch}" || exit 1; \
     done \
+ && (cd /src/or-tools/ortools/flatzinc && bison -t -o parser.tab.cc -d parser.yy) \
  && for option in BUILD_SHARED_LIBS protobuf_BUILD_SHARED_LIBS; do \
       grep -q "set(${option} ON)" /src/or-tools/cmake/dependencies/CMakeLists.txt \
       && sed -i "s/set(${option} ON)/set(${option} OFF)/" \

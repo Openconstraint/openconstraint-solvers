@@ -1,0 +1,13 @@
+Fix the reified forms of all_disjoint and partition_set.
+
+They use the reified form of disjoint, but did not include its file. If the solver has its own
+disjoint, as Gecode and CP-SAT do, MiniZinc refused the model unless it included disjoint.mzn too.
+
+--- a/share/minizinc/std/fzn_all_disjoint_reif.mzn
++++ b/share/minizinc/std/fzn_all_disjoint_reif.mzn
+@@ -1,4 +1,5 @@
+ include "fzn_disjoint.mzn";
++include "fzn_disjoint_reif.mzn";
+ 
+ predicate fzn_all_disjoint_reif(array [int] of var set of int: xs, var bool: b) =
+   b <-> forall (i, j in index_set(xs) where i < j) (fzn_disjoint(xs[i], xs[j]));

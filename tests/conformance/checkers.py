@@ -234,6 +234,20 @@ def evaluate_negative_optimum_solution(solution: Mapping[str, object], sign: int
     return 2 * rest + sign * double
 
 
+def evaluate_signed_choice_solution(
+    solution: Mapping[str, object], values: list[int], step_weight: int, value_weight: int
+) -> int | None:
+    step: object = solution["step"]
+    value: object = solution["value"]
+    if not (
+        _is_integer_in_domain(step, range(-2, len(values) - 2))
+        and _is_integer_in_domain(value, range(min(values), max(values) + 1))
+        and value == values[step + 2]
+    ):
+        return None
+    return step_weight * step + value_weight * value
+
+
 def evaluate_search_strategy_solution(solution: Mapping[str, object]) -> int | None:
     x: object = solution["x"]
     if not _is_integer_sequence_in_domain(x, 3, range(-1, 3)) or sum(x) != 1 or x[0] == x[1]:
@@ -289,6 +303,7 @@ OBJECTIVES: dict[str, Callable[..., float | None]] = {
     "graph_coloring": evaluate_graph_coloring_solution,
     "knapsack": evaluate_knapsack_solution,
     "negative_optimum": evaluate_negative_optimum_solution,
+    "signed_choice": evaluate_signed_choice_solution,
     "search_strategy_opt": evaluate_search_strategy_solution,
     "float_bound_opt": evaluate_float_bound_solution,
     "float_objective": evaluate_float_objective_solution,
@@ -305,6 +320,9 @@ class CaseData(TypedDict, total=False):
     rate: float
     fee: float
     most: int
+    values: list[int]
+    step_weight: int
+    value_weight: int
 
 
 def _bounded(rate: float, fee: float, low_cost: float, high_cost: float, most: int) -> CaseData:
@@ -323,6 +341,15 @@ OPTIMA: dict[str, tuple[CaseData, float | None]] = {
     # Picat SAT lost solutions once the search for the optimum had fixed the sign of a variable.
     "negative_optimum/1": (CaseData(sign=1), 4),
     "negative_optimum/-1": (CaseData(sign=-1), 4),
+    # Picat SAT 4.0#1 got the first wrong. 4.0#4 crashed after the optimum of the second.
+    "signed_choice/four": (
+        CaseData(values=[-2, 4, -1, 1], step_weight=3, value_weight=-4),
+        4,
+    ),
+    "signed_choice/five": (
+        CaseData(values=[0, 1, -5, 25, -125], step_weight=3, value_weight=1),
+        28,
+    ),
     # The strategy is the data, and test_search_strategy_optimisation gives it.
     "search_strategy_opt": (CaseData(), 4),
     # CP-SAT must refuse the float variable, not take it for the objective and drop its bounds.
@@ -371,7 +398,7 @@ def check_optimal_solution(solver_result: Result, case: str, proven: bool = True
             # An integer objective must be printed as one.
             or (type(last) is int and type(objective) is not int)
         ):
-            validation_errors.append(f"objective {objective} instead of {last}: {solution}")
+            validation_errors.append(f"objective {str(objective)} instead of {last}: {solution}")
     if last is None or abs(last - optimum) > TOLERANCE:
         validation_errors.append(f"the last value is {last}, not {optimum}")
     status: str | None = "OPTIMAL_SOLUTION" if proven else None

@@ -1,0 +1,13 @@
+Fix the reified form of nvalue.
+
+"b <-> n == c /\ ortools_nvalue(c, x)" means "b <-> (n == c /\ ortools_nvalue(c, x))", so the
+constraint was in a reified context, where MiniZinc refuses it.
+
+--- a/ortools/flatzinc/mznlib/fzn_nvalue_reif.mzn
++++ b/ortools/flatzinc/mznlib/fzn_nvalue_reif.mzn
+@@ -5,4 +5,4 @@ predicate fzn_nvalue_reif(var int: n, array [int] of var int: x, var bool: b) =
+     int: lx = lb_array(x);
+     int: ux = ub_array(x);
+     var 1..ux-lx+1: c;
+-  } in b <-> n == c /\ ortools_nvalue(c, x)
++  } in ortools_nvalue(c, x) /\ (b <-> n == c)

@@ -393,6 +393,26 @@ def test_negative_optimum(sign: int) -> None:
     )
 
 
+@pytest.mark.parametrize("name", ["four", "five"])
+def test_signed_choice_optimum(name: str) -> None:
+    data: checkers.CaseData
+    optimum: float | None
+    data, optimum = checkers.OPTIMA[f"signed_choice/{name}"]
+    values: list[int] = data["values"]
+    weights: tuple[int, int] = (data["step_weight"], data["value_weight"])
+    found: list[int | None] = [
+        checkers.evaluate_signed_choice_solution(
+            {"step": index - 2, "value": value}, values, *weights
+        )
+        for index, value in enumerate(values)
+    ]
+    assert max(objective for objective in found if objective is not None) == optimum
+    assert (
+        checkers.evaluate_signed_choice_solution({"step": -2, "value": values[1]}, values, *weights)
+        is None
+    )
+
+
 def test_search_strategy_optimum() -> None:
     values: dict[tuple[int, ...], int | None] = {
         x: checkers.evaluate_search_strategy_solution({"x": list(x)})

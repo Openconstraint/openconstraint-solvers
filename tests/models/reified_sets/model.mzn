@@ -1,6 +1,6 @@
 % Reified set global constraints.
-% Gecode 6.6.3 and CP-SAT 9.15 fail to flatten reified all_disjoint and partition_set when
-% disjoint.mzn is not included separately, because fzn_disjoint has no reified form in scope.
+% Without our patch, MiniZinc 2.11.1 refuses reified all_disjoint and partition_set with Gecode
+% and CP-SAT unless disjoint.mzn is included separately.
 include "all_disjoint.mzn";
 include "all_equal.mzn";
 include "alldifferent.mzn";

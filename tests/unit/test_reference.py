@@ -25,8 +25,10 @@ COUNTS: dict[str, int] = {
     "chuffed_powers/base_zero.json": 3,
     "chuffed_powers/between_unsat.json": 0,
     "chuffed_powers/fixed_base.json": 2,
+    "chuffed_powers/large_bound.json": 74,
     "chuffed_powers/tight_value.json": 7,
     "chuffed_powers/wide_value.json": 1,
+    "chuffed_powers/wrapped_bound.json": 73,
     "chuffed_priority/three.json": 8,
     "chuffed_tree/equal_costs.json": 3,  # the cheapest edge and two of three equal ones
     "chuffed_tree/one_node.json": 1,
@@ -118,6 +120,7 @@ COUNTS: dict[str, int] = {
     "phone_lines/spanning.json": 3,
     "powers/fixed_exponent.json": 3,
     "powers/fixed_exponent_unsat.json": 0,
+    "powers/many_exponents.json": 1,
     "powers/positive.json": 9,
     "powers/signed.json": 20,
     "price_alerts/above.json": 9,  # one alert for each pair of counts

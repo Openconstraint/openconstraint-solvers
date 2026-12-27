@@ -1,0 +1,28 @@
+Fix a crash of sat in the search for the optimum.
+
+When no better value is left, the engine asks Espresso for the clauses of a number with 0 bits. The
+vector of its bits is then the atom {}, but c_call_espresso read it as a structure. Such a number is
+0, so the answer is known without Espresso.
+
+--- a/emu/espresso_bp.c
++++ b/emu/espresso_bp.c
+@@ -53,6 +53,19 @@
+     InFlag = ARG(3, 5); DEREF_NONVAR(InFlag);
+     Cls = ARG(4, 5);
+     ClsR = ARG(5, 5);
++
++    if (ISATOM(BNVect)) {
++        /* No Boolean variables: the only value is 0. Is it one of the values? */
++        int has_zero = 0;
++        if (ISLIST(Vals)) {
++            BPLONG first = FOLLOW((BPLONG_PTR)UNTAGGED_ADDR(Vals)); DEREF_NONVAR(first);
++            if (ISSTRUCT(first)) {  /* an interval */
++                first = FOLLOW((BPLONG_PTR)UNTAGGED_ADDR(first)+1); DEREF_NONVAR(first);
++            }
++            has_zero = INTVAL(first) == 0;
++        }
++        return has_zero == INTVAL(InFlag) ? unify(Cls, ClsR) : BP_FALSE;
++    }
+ 
+     ptrBNVect = (BPLONG_PTR)UNTAGGED_ADDR(BNVect);
+     sym_ptr = (SYM_REC_PTR)FOLLOW(ptrBNVect);

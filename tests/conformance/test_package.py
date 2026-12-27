@@ -80,7 +80,7 @@ def test_version_matches_pin(
     versions: dict[str, str] = {
         solver["id"]: solver["version"] for solver in json.loads(done.stdout)
     }
-    # CBC reports "2.10.13/1.17.11", with the version of Clp. SCIP reports four numbers, "10.1.0.0".
+    # CBC reports "2.10.13/1.17.11", with the version of Clp. SCIP reports four numbers, "10.1.1.0".
     assert component.solver is not None
     reported: str = versions[component.solver.id].partition("/")[0]
     assert reported in (component.version, f"{component.version}.0")

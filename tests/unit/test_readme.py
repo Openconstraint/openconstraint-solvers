@@ -37,7 +37,7 @@ def test_table_has_the_version_of_every_solver_we_build() -> None:
         if component.solver:
             row: dict[str, str]
             (row,) = [r for name, r in table.items() if component_in(name) == component.name]
-            # Picat calls its release 4.0#1, which cannot be part of an image tag.
+            # Picat calls its version 4.0#4, which cannot be part of an image tag.
             assert row["Version"].replace("#", ".") == component.version, component.name
             assert row["Status"] == "Works", component.name
 

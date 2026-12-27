@@ -1,0 +1,16 @@
+Accept a fixed position in arg_max and arg_min.
+
+The final check of a solution expected a variable, and stopped the program after it had printed the
+solution: https://github.com/google/or-tools/issues/5849.
+
+--- a/ortools/flatzinc/checker.cc
++++ b/ortools/flatzinc/checker.cc
+@@ -301,7 +301,7 @@ bool CheckArrayVarIntElement(
+ bool CheckOrToolsArgMaxInt(
+     const Constraint& ct, const std::function<int64_t(Variable*)>& evaluator,
+     const std::function<std::vector<int64_t>(Variable*)>& set_evaluator) {
+-  const int rank = evaluator(ct.arguments[1].Var());
++  const int64_t rank = Eval(ct.arguments[1], evaluator);
+   const int min_index = ct.arguments[2].Value();
+   const int multiplier = ct.arguments[3].Value();
+   int index = -1;

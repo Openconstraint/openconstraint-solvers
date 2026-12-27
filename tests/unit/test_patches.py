@@ -50,6 +50,11 @@ DETECTED_BY: dict[str, tuple[str, ...]] = {
     # Without the check for a graph in two parts, Chuffed finds the same answer later. The last two
     # tests need only the check for two edges between the same nodes. Without the whole patch,
     # Chuffed crashes on every graph, which they cannot tell from an error message.
+    "chuffed/patches/05-value-choice-is-a-hint.patch": (
+        "test_search_strategy[chuffed-indomain_middle]",
+        "test_search_strategy[chuffed-indomain_random]",
+        "test_search_strategy[chuffed-bool_search_random]",
+    ),
     "chuffed/patches/06-minimum-spanning-tree.patch": (
         "test_solution_set[chuffed-chuffed_tree/equal_costs.json]",
         "test_solution_set[chuffed-chuffed_tree/one_node.json]",
@@ -68,6 +73,12 @@ DETECTED_BY: dict[str, tuple[str, ...]] = {
         "test_solution_set[chuffed-separate_rooms/two_groups.json]",
         "test_chuffed_without_explanations",
     ),
+    "chuffed/patches/08-int-pow-signs.patch": (
+        "test_solution_set[chuffed-powers/signed.json]",
+        "test_solution_set[chuffed-chuffed_powers/large_bound.json]",
+        "test_solution_set[chuffed-chuffed_powers/wrapped_bound.json]",
+    ),
+    "chuffed/patches/09-integer-range.patch": ("test_chuffed_refuses_large_integers",),
     "gecode/patches/01-channel-set-to-booleans.patch": (
         "test_solution_set[gecode-prize_tour/little_time.json]",
     ),
@@ -109,6 +120,12 @@ DETECTED_BY: dict[str, tuple[str, ...]] = {
         "test_gecode_neighbouring_floats[above_zero-price_first]",
         "test_gecode_neighbouring_floats[below_zero-price_first]",
     ),
+    "gecode/patches/03-no-restarts-for-all-solutions.patch": (
+        "test_search_strategy[gecode-restart_luby]",
+        "test_search_strategy[gecode-restart_geometric]",
+        "test_search_strategy[gecode-restart_linear]",
+        "test_search_strategy[gecode-restart_constant]",
+    ),
     "minizinc/patches/condition-decomposed-later.patch": (
         "test_solution_set[chuffed-filtered_items/zero.json]",
         "test_solution_set[highs-filtered_items/zero.json]",
@@ -147,6 +164,10 @@ DETECTED_BY: dict[str, tuple[str, ...]] = {
     ),
     "minizinc/patches/optional-branch.patch": (
         "test_solution_set[gecode-optional_branch/default.json]",
+    ),
+    "minizinc/patches/reified-all-disjoint.patch": (
+        "test_solution_set[gecode-reified_sets/partition.json]",
+        "test_solution_set[or-tools-reified_sets/partition.json]",
     ),
     "minizinc/patches/reified-iffall.patch": (
         "test_solution_set[gecode-light_parity/none.json]",
@@ -268,19 +289,26 @@ DETECTED_BY: dict[str, tuple[str, ...]] = {
         "test_zero_divisor[or-tools-highest]",
         "test_zero_divisor[or-tools-always]",
     ),
+    "or-tools/patches/04-reified-nvalue.patch": (
+        "test_solution_set[or-tools-reified_nvalue/three_items.json]",
+    ),
+    "or-tools/patches/05-number-in-annotation.patch": (
+        "test_search_strategy[or-tools-restart_geometric]",
+        "test_search_strategy_optimisation[or-tools-restart_geometric]",
+    ),
+    "or-tools/patches/06-fixed-position-in-arg-max.patch": (
+        "test_solution_set[or-tools-first_index/fixed_place.json]",
+        "test_solution_set[or-tools-score_ranking/fixed_lowest.json]",
+    ),
     "picat/patches/double-in-condition.sed": (
         "test_solution_set[picat-exact_multiple/double.json]",
         "test_solution_set[picat-exact_multiple/negative_double.json]",
         "test_solution_set[picat-parcel_price/refund.json]",
     ),
+    "picat/patches/espresso-without-bits.patch": ("test_optimum[picat-signed_choice/five]",),
     "picat/patches/known-sign.sed": (
         "test_optimum[picat-negative_optimum/1]",
         "test_optimum[picat-negative_optimum/-1]",
-    ),
-    "picat/patches/truncated-division.sed": (
-        "test_solution_set[picat-quotient/negative_mod.json]",
-        "test_all_solutions[picat-division_neg_divisor-fixed]",
-        "test_all_solutions[picat-division_neg_var_divisor-free]",
     ),
     "picat-cp/patches/all-solutions.patch": (
         "test_solution_set[picat-cp-optional_totals/signed.json]",
@@ -288,6 +316,7 @@ DETECTED_BY: dict[str, tuple[str, ...]] = {
         "test_all_solutions[picat-cp-enumerate-free]",
         "test_num_solutions[picat-cp-free]",
     ),
+    "picat-cp/patches/empty-sum.patch": ("test_solution_set[picat-cp-team_skills/no_skills.json]",),
     "picat-cp/patches/ignored-annotations.patch": (
         "test_search_strategy[picat-cp-partial_int]",
         "test_search_strategy[picat-cp-conflicting_hint]",

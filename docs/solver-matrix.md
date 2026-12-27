@@ -27,7 +27,7 @@ This is an engineering assessment, not legal advice.
 | Yuck | Local search | MPL-2.0 | Default |
 | Pumpkin | LCG | MIT OR Apache-2.0 | Default |
 | Huub | LCG | MPL-2.0 | Default |
-| [Picat SAT](#picat-sat) | SAT | Engine MPL-2.0; front end has no licence | Default, with a **licence exception** |
+| [Picat SAT](#picat-sat) | SAT | Engine MPL-2.0; front end under Picat's licence and CMPL-1.1 | Default, with patches |
 | [Picat CP](#picat-cp) | CP | Engine MPL-2.0; front end under Picat's licence and CMPL-1.1 | Default, with patches |
 | [JaCoP](#deferred-jacop) | CP | AGPL-3.0 | Deferred |
 | [Mistral](#not-included) | CP | AGPL-3.0 | Not included: dormant, no releases |
@@ -48,24 +48,23 @@ These are the latest stable releases on 2026-12-22 **[V]**.
 | [Chuffed](https://github.com/chuffed/chuffed/tree/0.14.0) | 0.14.0 | `f698d5623bb0c2bcd497388ba966f0436d62caf4` | 2026-07-12 |
 | [HiGHS](https://github.com/ERGO-Code/HiGHS/releases/tag/v1.16.1) | 1.16.1 | `ae2dc9ee986af5687dc9c0bf2759f3d5e8b558da` | 2026-12-02 |
 | [CBC](https://github.com/coin-or/Cbc/releases/tag/releases%2F2.10.13) | 2.10.13 | `8e898d0a4ab7bb5b202c2ebbf3f2d2c0823c1e9d` | 2026-03-11 |
-| [SCIP](https://github.com/scipopt/scip/releases/tag/v10.1.0) | 10.1.0 | `c8e5737a847219d2811f7dfbd7cc6aa5b96df684` | 2026-09-17 |
-| [SoPlex](https://github.com/scipopt/soplex/releases/tag/v8.1.0) (for SCIP) | 8.1.0 | `a00610534e044f35aa298059eb963312336c4c9c` | 2026-09-13 |
-| [PaPILO](https://github.com/scipopt/papilo/releases/tag/v3.0.2) (for SCIP) | 3.0.2 | `3f1ba692ee0adf94f7da7fafb8c86cc829adaf79` | 2026-09-17 |
-| [Boost](https://github.com/boostorg/boost/releases/tag/boost-1.92.0) headers (for SCIP) | 1.92.0 | `afdfa32505af73e3d208144b3f623f0096cb62b6` | 2026-08-05 |
+| [SCIP](https://github.com/scipopt/scip/releases/tag/v10.1.1) | 10.1.1 | `9d1779cff509027e29d9ae4f45b09bca1dfbee40` | 2026-12-22 |
+| [SoPlex](https://github.com/scipopt/soplex/releases/tag/v8.1.1) (for SCIP) | 8.1.1 | `58d6837b3c8c5e1eb270ebba96022fe7d5c4b675` | 2026-12-22 |
+| [PaPILO](https://github.com/scipopt/papilo/releases/tag/v3.0.3) (for SCIP) | 3.0.3 | `13dae973cb2689f5db9edaf7329b279d7591018c` | 2026-12-21 |
+| [Boost](https://github.com/boostorg/boost/releases/tag/boost-1.93.0) headers (for SCIP) | 1.93.0 | `7b29ce9925907d4aa7c464f17207b49dd1c02d76` | 2026-12-09 |
 | [Choco](https://github.com/chocoteam/choco-solver/releases/tag/v6.0.5) | 6.0.5 | `8cf28f880192435b21e93c99b50e8ff858afd97e` | 2026-12-18 |
 | [Yuck](https://github.com/informarte/yuck/releases/tag/20260620) | 20260620 | See the note below | |
 | [Pumpkin](https://github.com/ConSol-Lab/Pumpkin/tree/pumpkin-solver-v0.5.0) | 0.5.0 | `b2574d46f8d5b64665f289e7f94e542994a73750` | 2026-08-05 |
 | [Huub](https://github.com/huub-solver/huub/releases/tag/huub-v100.1.0) | 100.1.0 | `3b8a437c9676b46366798bb3307754bf840902ac` | 2026-06-01 |
-| [Picat](https://picat-lang.org/download.html) | 4.0#1 | `01e79c2a60215ff7a72ca78b43e00b4ef7ce6f3a` | 2026-11-30 |
+| [Picat](https://github.com/picat-lang/Picat/tree/05816b3ec203a025788d95fc58446cc975d32689) | 4.0#4, not a release | `05816b3ec203a025788d95fc58446cc975d32689` | 2026-12-24 |
 | Picat 3.7 sources (for Picat CP) | 3.7 | `6f1c17bc658936c8a44c7586f81a66419e18cd77` | 2025-12-31 |
 
 Notes on the pins:
 
 - **OR-Tools 10.0-rc.1** exists but is a [pre-release](https://github.com/google/or-tools/releases/tag/v10.0-rc.1) **[V]**, so it is not selected.
 - **Yuck's tag has moved** **[V]**. The release assets date from 2026-06-20, but tag `20260620` now resolves to `aeef087cd8f64699663cb742fb560ebc47227202`, committed 2026-09-12. Building "the tag" would not reproduce the published binary. The last commit before the release is `4c26cdb15c` (2026-06-20 16:07 UTC). **[O]** Confirm with upstream which commit is intended.
-- **Picat has no tags.** The commit above matches the release date. The official `picat40_1_src.tar.gz` (SHA-256 `85118248a0a91b320e5e9c6c8c9602d67ff46b16664986a319666352937c89bb`) differs from it in a few files **[T]**, so pin the archive and record the commit.
+- **Picat 4.0#4 is not a release.** On 2026-12-25 the [website](https://picat-lang.org/download.html) offered 4.0#1, and the repository has no tags. The commit above is the latest of `main`, whose README says "Current version 4.0#4" **[V]**. We pin it because 4.0#1 [gives wrong solutions](#picat-sat-and-choices-from-negative-numbers) that we cannot correct. Go back to releases with the next one.
 - **Picat 3.7** came out on 2024-08-26. The repository then held only a README **[V]**. The commit above is a later one, whose three files that we use are the same as in the archive, byte for byte **[T]**. The repository has not had them since 2026-10-24. The archives of 3.8, 3.9 and 4.0 do not have them either, so 3.7 is the last release with this front end **[V]**.
-- **Boost 1.93.0** has been out [since 2026-12-11](https://github.com/boostorg/boost/releases/tag/boost-1.93.0) **[V]**. We built and tested SCIP with 1.92.0, and use only its headers.
 - **PaPILO must not go below 3.0.** It is Apache-2.0 [from 3.0.0 on](https://github.com/scipopt/papilo/blob/v3.0.0/LICENSE), and was [LGPL-3.0 before](https://github.com/scipopt/papilo/blob/v2.4.4/COPYING.LESSER) **[V]**.
 - **OR-Tools** also needs Abseil, Protobuf, zlib and bzip2, all pinned in [`components/or-tools/component.toml`](../components/or-tools/component.toml). bzip2 is pinned to a commit of its branch `master`, because no release of it can be built with CMake. On 2026-12-25 the tags of the others still pointed at our pinned commits **[V]**.
 - CBC also needs Clp, Cgl, Osi and CoinUtils. Their pins are in [`components/cbc/component.toml`](../components/cbc/component.toml). On 2026-12-23 every tag used in Phase 1 still pointed at our pinned commit **[V]**.
@@ -80,7 +79,7 @@ Notes on the pins:
 | Chuffed | [MIT](https://github.com/chuffed/chuffed/blob/0.14.0/LICENSE) **[V]** | MiniSat (MIT text) and MurmurHash3 (public domain), with notices only in the source files; the [cp-profiler integration](#cp-profiler-integration) is left out **[V]** | Ship licence and our `NOTICE`, which also says what we [changed](#chuffed-division) |
 | HiGHS | [MIT](https://github.com/ERGO-Code/HiGHS/blob/v1.16.1/LICENSE.txt) **[V]** | [Listed notices](https://github.com/ERGO-Code/HiGHS/blob/v1.16.1/THIRD_PARTY_NOTICES.md): pdqsort (Zlib) and [cuPDLP-C](https://github.com/ERGO-Code/HiGHS/blob/v1.16.1/highs/pdlp/cupdlp/LICENSE) (MIT) are compiled in. AMD, METIS and QDLDL only if HiPO is on (off by default) **[V]** | Ship licences and notices, keep HiPO off. The recipe fails if a symbol of theirs is in the library |
 | CBC | [EPL-2.0 at the root](https://github.com/coin-or/Cbc/blob/releases/2.10.13/LICENSE), [EPL-1.0 in `Cbc/`](https://github.com/coin-or/Cbc/blob/releases/2.10.13/Cbc/LICENSE) **[V]** | Clp, Cgl, Osi, CoinUtils | Ship both texts and a source statement. `ocs` writes one, `SOURCE`, for every component. Our `NOTICE` says what we [changed](#cbc-time-limit) |
-| SCIP | [Apache-2.0](https://github.com/scipopt/scip/blob/v10.1.0/LICENSE), as is [SoPlex](https://github.com/scipopt/soplex/blob/v8.1.0/LICENSE) and [PaPILO](https://github.com/scipopt/papilo/blob/v3.0.2/LICENSE) **[V]** | [Nauty, dejavu, CppAD, TinyCThread, fmt, pdqsort and Boost headers](#scip-third-party-code) are compiled in **[T]**. Upstream's prebuilt library also links GMP, MPFR, Ipopt, TBB, OpenBLAS, METIS and libgfortran **[T]** | Ship licences and our `NOTICE`, and keep those libraries off |
+| SCIP | [Apache-2.0](https://github.com/scipopt/scip/blob/v10.1.1/LICENSE), as is [SoPlex](https://github.com/scipopt/soplex/blob/v8.1.1/LICENSE) and [PaPILO](https://github.com/scipopt/papilo/blob/v3.0.3/LICENSE) **[V]** | [Nauty, dejavu, CppAD, TinyCThread, fmt, pdqsort and Boost headers](#scip-third-party-code) are compiled in **[T]**. Upstream's prebuilt library also links GMP, MPFR, Ipopt, TBB, OpenBLAS, METIS and libgfortran **[T]** | Ship licences and our `NOTICE`, and keep those libraries off |
 | Choco | [BSD-3-Clause](https://github.com/chocoteam/choco-solver/blob/v6.0.5/LICENSE) **[V]** | [xcsp3-tools, ANTLR](https://github.com/chocoteam/choco-solver/blob/v6.0.5/parsers/pom.xml) **[V]**; their licences are not yet checked **[O]** | Ship licences |
 | Yuck | [MPL-2.0](https://github.com/informarte/yuck/blob/master/LICENSE) **[V]** | 12 JARs; the archive ships ASL-2.0, EPL-1.0, MPL-2.0, Scala and scopt licence texts **[T]** | Ship licences and a source statement |
 | Pumpkin | [MIT](https://github.com/ConSol-Lab/Pumpkin/blob/pumpkin-solver-v0.5.0/LICENSE-MIT) OR [Apache-2.0](https://github.com/ConSol-Lab/Pumpkin/blob/pumpkin-solver-v0.5.0/LICENSE-APACHE) **[V]** | Crates are all permissively licensed **[T]** | Generate crate notices |
@@ -106,21 +105,21 @@ Checked on 2026-12-23 in the pinned sources, and in the dependency files that th
 
 | Compiled in | Licence **[V]** | Used for |
 |---|---|---|
-| [SoPlex](https://github.com/scipopt/soplex/blob/v8.1.0/LICENSE) 8.1.0 | Apache-2.0 | Linear programs |
-| [PaPILO](https://github.com/scipopt/papilo/blob/v3.0.2/LICENSE) 3.0.2 | Apache-2.0 | Presolving |
-| [Boost](https://github.com/boostorg/boost/blob/boost-1.92.0/LICENSE_1_0.txt) 1.92.0, headers only | BSL-1.0 | PaPILO |
-| [pdqsort](https://github.com/scipopt/papilo/blob/v3.0.2/src/papilo/external/pdqsort/license.txt) | Zlib | PaPILO |
-| [fmt](https://github.com/scipopt/papilo/blob/v3.0.2/src/papilo/external/fmt/LICENSE.rst) | MIT | PaPILO and SoPlex |
-| [Nauty](https://github.com/scipopt/scip/blob/v10.1.0/src/nauty/COPYRIGHT) 2.8.8 | Apache-2.0 | Symmetries |
-| [dejavu](https://github.com/scipopt/scip/blob/v10.1.0/src/dejavu/LICENSE), which SCIP calls sassy | MIT | Symmetries |
-| [CppAD](https://github.com/scipopt/scip/blob/v10.1.0/src/cppad/COPYING) | EPL-1.0 | Derivatives |
-| [TinyCThread](https://github.com/scipopt/scip/blob/v10.1.0/src/tinycthread/COPYRIGHT) 1.2 | Zlib | Threads |
+| [SoPlex](https://github.com/scipopt/soplex/blob/v8.1.1/LICENSE) 8.1.1 | Apache-2.0 | Linear programs |
+| [PaPILO](https://github.com/scipopt/papilo/blob/v3.0.3/LICENSE) 3.0.3 | Apache-2.0 | Presolving |
+| [Boost](https://github.com/boostorg/boost/blob/boost-1.93.0/LICENSE_1_0.txt) 1.93.0, headers only | BSL-1.0 | PaPILO |
+| [pdqsort](https://github.com/scipopt/papilo/blob/v3.0.3/src/papilo/external/pdqsort/license.txt) | Zlib | PaPILO |
+| [fmt](https://github.com/scipopt/papilo/blob/v3.0.3/src/papilo/external/fmt/LICENSE.rst) | MIT | PaPILO and SoPlex |
+| [Nauty](https://github.com/scipopt/scip/blob/v10.1.1/src/nauty/COPYRIGHT) 2.8.8 | Apache-2.0 | Symmetries |
+| [dejavu](https://github.com/scipopt/scip/blob/v10.1.1/src/dejavu/LICENSE), which SCIP calls sassy | MIT | Symmetries |
+| [CppAD](https://github.com/scipopt/scip/blob/v10.1.1/src/cppad/COPYING) | EPL-1.0 | Derivatives |
+| [TinyCThread](https://github.com/scipopt/scip/blob/v10.1.1/src/tinycthread/COPYRIGHT) 1.2 | Zlib | Threads |
 
 - **In the archives, but not compiled:** the AMPL reader, zstr, LUSOL, Catch2 and PaPILO's own hash map **[T]**. We do not list their licences.
 - **PaPILO's hash map** does not compile with GCC 14, because it does not include `<limits>`. PaPILO's CMake files then use the one from the standard library without a warning. Upstream's binary has the original. Both took the same time within 2.5%, on 7 models with 9 seeds each **[T]**. The recipe switches it off, so that another compiler does not change this unseen.
-- **MultinomialSeries.jl:** [`expr_sum.c`](https://github.com/scipopt/scip/blob/v10.1.0/src/scip/expr_sum.c) calculates multinomials in a way adapted from this [MIT project](https://github.com/m-j-w/MultinomialSeries.jl/blob/master/LICENSE.md), without its notice **[V]**. Our `NOTICE` has it.
-- **GAOL:** one line of inline assembly in [`intervalarith.c`](https://github.com/scipopt/scip/blob/v10.1.0/src/scip/intervalarith.c), which negates a number, is "taken from GAOL". GAOL is under the [LGPL 2.0](https://github.com/goualard-f/GAOL/blob/master/COPYING.LIB) **[V]**. Section 5 of that licence does not restrict object files that use only inline functions of up to ten lines, so we ship it under SCIP's licence **[A]**.
-- **Nauty's random numbers:** [`naurng.c`](https://github.com/scipopt/scip/blob/v10.1.0/src/nauty/naurng.c) is by George Marsaglia, who published it in a forum without a licence. Nauty's authors say so, and include it under their own **[V]**.
+- **MultinomialSeries.jl:** [`expr_sum.c`](https://github.com/scipopt/scip/blob/v10.1.1/src/scip/expr_sum.c) calculates multinomials in a way adapted from this [MIT project](https://github.com/m-j-w/MultinomialSeries.jl/blob/master/LICENSE.md), without its notice **[V]**. Our `NOTICE` has it.
+- **GAOL:** one line of inline assembly in [`intervalarith.c`](https://github.com/scipopt/scip/blob/v10.1.1/src/scip/intervalarith.c), which negates a number, is "taken from GAOL". GAOL is under the [LGPL 2.0](https://github.com/goualard-f/GAOL/blob/master/COPYING.LIB) **[V]**. Section 5 of that licence does not restrict object files that use only inline functions of up to ten lines, so we ship it under SCIP's licence **[A]**.
+- **Nauty's random numbers:** [`naurng.c`](https://github.com/scipopt/scip/blob/v10.1.1/src/nauty/naurng.c) is by George Marsaglia, who published it in a forum without a licence. Nauty's authors say so, and include it under their own **[V]**.
 
 #### OR-Tools third-party code
 
@@ -149,7 +148,7 @@ Checked on 2026-12-25 in the pinned sources, in the linker's map of `fzn-cp-sat`
 | Chuffed | 0.14.0, July 2026 | FlatZinc, in the official bundle | No GitHub Releases since 0.10.3 of 2018, only tags **[V]**. We patch [`div` and `mod` with negative numbers](#chuffed-division) and [conditional `all_different`](#chuffed-and-all_different-in-a-condition) **[T]** |
 | HiGHS | 1.16.1, December 2026 | Library loaded by MiniZinc | Overran a 5 s limit by about 3 s in one run of the official bundle. [Our build](#our-own-builds-phase-2) stopped within 0.7 s **[T]** |
 | CBC | 2.10.13, March 2026 | Linked into MiniZinc | Overran a 5 s limit by about 4 s in 3 of 3 runs **[T]**. Could answer "unsatisfiable" when it ran out of time, which [we patch](#cbc-time-limit) **[T]** |
-| SCIP | 10.1.0, September 2026 | Library loaded by MiniZinc, **not** in the official bundle | Upstream's archive carries another `libhighs.so.1`, which replaced ours **[T]**. `-p` has [no effect](#our-own-builds-phase-2) **[T]** |
+| SCIP | 10.1.1, December 2026 | Library loaded by MiniZinc, **not** in the official bundle | Upstream's archive carries another `libhighs.so.1`, which replaced ours **[T]**. `-p` has [no effect](#our-own-builds-phase-2) **[T]** |
 | Choco | 6.0.5, December 2026; Challenge medals in Fixed and Parallel | FlatZinc, upstream `.msc` | See [launcher findings](#choco-launcher) **[T]** |
 | Yuck | June 2026 release; bronze in Local Search | FlatZinc, upstream `.msc` | Never proves optimality or infeasibility **[T]** |
 | Pumpkin | 0.5.0, August 2026; silver in Fixed | FlatZinc, upstream `.msc` | `-n` and float variables unsupported. `.msc` has trailing commas, so it is not strict JSON; MiniZinc still reads it **[T]** |
@@ -308,6 +307,17 @@ On 2026-12-25 we ran all 41 instances of these models and [`power_budget`](#pica
 
 Remove each patch when a release has a fix.
 
+### MiniZinc and all_disjoint in a condition
+
+MiniZinc 2.11.1 refuses `all_disjoint` and `partition_set` in a condition with Gecode and CP-SAT. Found and patched on 2026-12-25.
+
+- **What went wrong:** `b <-> partition_set(...)` stopped with "`fzn_disjoint` is used in a reified context but no reified version is available", unless the model included `disjoint.mzn` too **[T]**.
+- **Cause:** the reified form of `all_disjoint` uses the one of `disjoint`, but its file [does not include it](https://github.com/MiniZinc/libminizinc/blob/2.11.1/share/minizinc/std/fzn_all_disjoint_reif.mzn) **[V]**. This matters only for solvers with their own `disjoint`. We have not reported this upstream yet.
+- **What we do:** [`reified-all-disjoint.patch`](../components/minizinc/patches/reified-all-disjoint.patch) adds the line.
+- **Correctness:** the `reified_sets` model. On 200 small random models each, Gecode and CP-SAT gave the answers that we calculated by brute force. For CP-SAT this includes our correction of `nvalue` **[T]**.
+
+Remove the patch when a release has a fix.
+
 ### CBC time limit
 
 CBC 2.10.13 can call a satisfiable model unsatisfiable when its time limit ends pre-processing. Checked on 2026-12-23.
@@ -358,10 +368,16 @@ Chuffed 0.14.0 gives wrong answers for `pow` with a variable exponent. Found and
 - **Cause:** [`PowerPos::propagate_y`](https://github.com/chuffed/chuffed/blob/0.14.0/chuffed/primitives/arithmetic.cpp#L237) calculates an upper bound for the exponent, but sets it on the base **[V]**.
 - **A crash in the same propagator:** `propagate_z` can set a lower bound for the value that does not fit in an `int`. If the value has a range of more than 1000, Chuffed then crashes, for instance for `10000..10001` to the power of `1..3` with a value near 100 million. The wrong bound hid this model's crash behind `UNSATISFIABLE`, but others crashed without the patch too **[T]**.
 - **Upstream:** the branch `develop` was at the commit of 0.14.0 on 2026-12-25, and we found no issue about this **[V]**. We have not reported it yet.
-- **What we do:** [`04-power-bounds.patch`](../components/chuffed/patches/04-power-bounds.patch) sets the bound on the exponent, and limits the bound of the value to one more than its maximum.
-- **Correctness:** the `powers/positive` and `chuffed_powers` instances. Without the patch, `positive`, `fixed_base`, `tight_value` and `wide_value` fail. With only the bound of the exponent corrected, `wide_value` still crashes. On 3,500 small random FlatZinc models and 300 MiniZinc models, each with fixed and with free search, our build gave the answers that we calculated by brute force. They cover all solutions and optima, and exponents up to 20 million. Of 1,000 such FlatZinc runs, the unpatched build got 178 wrong and crashed in 52 **[T]**.
-- **Limits:** a base that can be negative, or an exponent that can be 0 or less, still stops the solver with an error, as in `powers/signed` **[T]**. A loop counts up to the exponent, so exponents near 500 million need up to about a second **[T]**.
+- **What we do:** [`04-power-bounds.patch`](../components/chuffed/patches/04-power-bounds.patch) sets the bound on the exponent, and limits the bound of the value to one more than its maximum. [`08-int-pow-signs.patch`](../components/chuffed/patches/08-int-pow-signs.patch) lets `int_pow` take a negative base and an exponent of 0 or less, which stopped the solver with an error: the library takes the power of the absolute value, and adds the sign.
+- **Correctness:** the `powers/positive` and `chuffed_powers` instances. Without the patch, `positive`, `fixed_base`, `tight_value` and `wide_value` fail. With only the bound of the exponent corrected, `wide_value` still crashes. On 3,500 small random FlatZinc models and 300 MiniZinc models, each with fixed and with free search, our build gave the answers that we calculated by brute force. They cover all solutions and optima, and exponents up to 20 million. Of 1,000 such FlatZinc runs, the unpatched build got 178 wrong and crashed in 52 **[T]**. For the signs: `powers/signed`, and on 2026-12-27, 3,000 small random MiniZinc models with bases from -6 to 6 and exponents from -3 to 6, and 1,500 with the power inside a condition, on all of which our build gave the solutions that we calculated by brute force **[T]**.
+- **Limits:** a loop counts up to the exponent, so exponents near 500 million need up to about a second **[T]**.
 - **Fixed exponents** do not use this propagator: MiniZinc turns them into multiplications **[T]**.
+
+Remove the patches when a release has a fix.
+
+### Chuffed and value choices
+
+Chuffed 0.14.0 stopped with an error at `indomain_middle` and `indomain_random`, although a search annotation is only advice. Found and patched on 2026-12-25. With [`05-value-choice-is-a-hint.patch`](../components/chuffed/patches/05-value-choice-is-a-hint.patch) it ignores them with a warning, as it does with others that it does not know. The `search_strategy` model covers them **[T]**.
 
 Remove the patch when a release has a fix.
 
@@ -429,20 +445,29 @@ Gecode 6.6.3 accepts wrong solutions of conditions such as `b <-> x <= c` for a 
 
 Remove the patch when a release has a fix.
 
+### Gecode and restarts
+
+With `-a` or `-n`, Gecode 6.6.3 printed the first solution for ever if the model has a restart annotation, such as `restart_luby(10)`. Found and patched on 2026-12-25.
+
+- **Cause:** after a restart the search begins again, and nothing excludes the solutions that it has found **[V]** ([source](https://github.com/Gecode/gecode/blob/release-6.6.3/gecode/flatzinc/flatzinc.cpp)). MiniZinc removes the copies, so the user saw one solution and then nothing until the time limit **[T]**.
+- **What we do:** [`03-no-restarts-for-all-solutions.patch`](../components/gecode/patches/03-no-restarts-for-all-solutions.patch) ignores the annotation if more than one solution of a satisfaction problem is wanted. Models with `on_restart` keep their restarts, because they change with each one.
+- **Correctness:** the `search_strategy` model. On 800 small random models with restart annotations it gave the answers that we calculated by brute force **[T]**.
+
+Remove the patch when a release has a fix.
+
 ### CP-SAT and its FlatZinc front end
 
-Our patches to the FlatZinc front end of CP-SAT 9.15 fix [`inverse`](#cp-sat-and-inverse), [float variables](#cp-sat-and-float-variables) and [divisor domains](#cp-sat-and-division). The failures below remain, reproduced with the pinned version **[T]**. The checks of upstream `main` and the issue tracker for the first five rows were on 2026-12-25 **[V]**.
+Our patches to the FlatZinc front end of CP-SAT 9.15 fix [`inverse`](#cp-sat-and-inverse), [float variables](#cp-sat-and-float-variables), [divisor domains](#cp-sat-and-division) and [three smaller errors](#cp-sat-smaller-patches). The failures below remain, reproduced with the pinned version **[T]**. The checks of upstream `main` and the issue tracker for the first four rows were on 2026-12-25 **[V]**.
 
 | Model | What happens **[T]** | Cause **[V]** | Upstream |
 |---|---|---|---|
-| `arg_max` or `arg_min` with a fixed position | The right solutions, then an error | The final check of a solution [expects a variable](https://github.com/google/or-tools/blob/551ad10d94835c99e5e1e684500d3db398c0e345/ortools/flatzinc/checker.cc#L304) | [Reported](https://github.com/google/or-tools/issues/5849), open |
 | A set variable without a possible element | An error | An [empty domain](https://github.com/google/or-tools/blob/551ad10d94835c99e5e1e684500d3db398c0e345/ortools/flatzinc/cp_model_fz_solver.cc#L543) stops the program | [Reported](https://github.com/google/or-tools/issues/5856), open |
 | `global_cardinality` without values | An error | An empty list of values is [refused](https://github.com/google/or-tools/blob/551ad10d94835c99e5e1e684500d3db398c0e345/ortools/flatzinc/cp_model_fz_solver.cc#L2315) | Same check on `main`. No report found |
 | `mod` with a divisor that can be negative | `UNKNOWN` | [CP-SAT requires a positive divisor for `mod`](https://github.com/google/or-tools/blob/551ad10d94835c99e5e1e684500d3db398c0e345/ortools/sat/cp_model_checker.cc#L327). The [divisor patch](#cp-sat-and-division) handles zero | Same check on `main`. No report found |
 | `subcircuit` when a town has no possible next town | `UNKNOWN` instead of "unsatisfiable" | [The translation](https://github.com/google/or-tools/blob/551ad10d94835c99e5e1e684500d3db398c0e345/ortools/flatzinc/cp_model_fz_solver.cc#L1840) leaves an empty domain, which CP-SAT calls an invalid model | Same code on `main`. No report found |
 | `var set of 1..2: s;` with the FlatZinc constraint `set_in(-1, s)` | "Check failed: index != -1" instead of "unsatisfiable" | [The translator](https://github.com/google/or-tools/blob/551ad10d94835c99e5e1e684500d3db398c0e345/ortools/flatzinc/cp_model_fz_solver.cc#L2758) asserts that the constant is in the set's universe | Reproduced on 9.15 and in our build of 2026-12-26 **[T]** |
 
-- **Correctness:** besides these cases, `inverse` and float variables it gave the answers that we calculated by brute force on 4,593 small random models: all solutions of 2,333, the optimum of 1,605, and 655 with `-p 8` **[T]**.
+- **Correctness:** besides these cases and those that we patch it gave the answers that we calculated by brute force on 4,593 small random models: all solutions of 2,333, the optimum of 1,605, and 655 with `-p 8` **[T]**.
 - **`-a` can be slow.** MiniZinc leaves some helper variables free, and CP-SAT goes through all their values. For the 27 solutions of `exam_ranking/ties` it prints 55,164, of which MiniZinc drops the copies. That takes 4 s on the desktop and can take more than 10 s on GitHub's runners. Gecode, Chuffed and both Picat front ends need up to 0.2 s **[T]**.
 
 Update this table with each release of OR-Tools.
@@ -472,6 +497,18 @@ CP-SAT has no float variables, but 9.15 does not always say so. Found and patche
 
 Remove the patch when a stable release has a fix.
 
+### CP-SAT, smaller patches
+
+Found and patched on 2026-12-25:
+
+| Patch | What went wrong without it **[T]** | Upstream **[V]** |
+|---|---|---|
+| [`04-reified-nvalue.patch`](../components/or-tools/patches/04-reified-nvalue.patch) | MiniZinc refused `nvalue` in a condition: "`ortools_nvalue` is used in a reified context" (`reified_nvalue/three_items`) | No report found |
+| [`05-number-in-annotation.patch`](../components/or-tools/patches/05-number-in-annotation.patch) | A syntax error for `restart_geometric(1.5, 10)`, because the parser accepts no number with a decimal point in an annotation (`search_strategy`) | Version 10 has another parser |
+| [`06-fixed-position-in-arg-max.patch`](../components/or-tools/patches/06-fixed-position-in-arg-max.patch) | The right solutions of `arg_max` or `arg_min` with a fixed position, and then an error (`first_index/fixed_place`, `score_ranking/fixed_lowest`). The final check of a solution [expects a variable](https://github.com/google/or-tools/blob/551ad10d94835c99e5e1e684500d3db398c0e345/ortools/flatzinc/checker.cc#L304) | [Reported](https://github.com/google/or-tools/issues/5849), open |
+
+Remove each patch when a stable release has a fix.
+
 ### CP-SAT and inverse
 
 CP-SAT 9.15 has two errors with `inverse`. Found and patched on 2026-12-25. Upstream's binary has both **[T]**.
@@ -488,13 +525,13 @@ Remove the patch when a stable release has both fixes.
 
 Picat SAT took silver in Free and Parallel in the [2026 Challenge](https://www.minizinc.org/challenge/2026/results). We ship three parts of Picat besides [Picat CP](#picat-cp), since 2026-12-23:
 
-- **The engine**, version 4.0#1, with its SAT solver Kissat.
+- **The engine**, version 4.0#4, with its SAT solver Kissat.
 - **The MiniZinc front end**, [`fzn_picat`](https://github.com/nfzhou/fzn_picat). We replace [`fzn_cumulative.mzn`](#picat-sat-and-tasks-without-a-duration) and add `redefinitions-2.2.1.mzn`. The solver configuration and the launcher are ours, because upstream's `picat.msc.in` has placeholders and names version 3.0.2. The archive also has a compiled `fzn_picat_sat`, which we do not ship.
 - **The `picat` command**, for programs in the Picat language. Its modules `cp`, `sat`, `planner` and `mip` pass our tests, `mip` with our `scip`. `smt` needs Z3 or CVC4, and stops with `existence_error(smt_solver)` without one **[T]**.
 
 The neural network module `nn` is left out, because it needs FANN, which is under the LGPL. A program that uses it stops with "Undefined procedure" **[T]**.
 
-**Licence exception.** The pinned [`fzn_picat` revision](https://github.com/nfzhou/fzn_picat/tree/a4baee3bbac1fb59b25506b8ee63cbc941868724) lacks a licence file. We [asked for one](https://github.com/picat-lang/Picat/issues/7) on 2026-12-23. On 2026-12-24 upstream [added only a licence file](https://github.com/nfzhou/fzn_picat/compare/a4baee3bbac1fb59b25506b8ee63cbc941868724...a05e4411616970adb696c741315fcec87142f5e2) **[V]**. The maintainer's exception still applies to our pinned revision. The manifest records this as `license_exception`, and the package says it in `licenses/picat/SOURCE` and `NOTICE`. The [README](../README.md#solvers) says which files to delete to go without the front end. We tried it: `picat` and the other solvers still work **[T]**.
+**Licence.** `fzn_picat` had none until 2026-12-24, and the maintainer had decided to ship it as an exception. Now it has a [licence file](https://github.com/nfzhou/fzn_picat/blob/a05e4411616970adb696c741315fcec87142f5e2/LICENSE) with the text of Picat's own: free "for any purposes, including commercial ones" **[V]**. We pin the commit that added it, which changes nothing else **[T]**, so the exception is over.
 
 **Correctness.** Two "wrong UNSAT" reports are still open ([#4](https://github.com/nfzhou/fzn_picat/issues/4), [#6](https://github.com/nfzhou/fzn_picat/issues/6)). Our build gives correct answers to both models, which are now regression tests. On 115 small random models with integer, Boolean and set variables it found exactly the same solutions as Gecode, 67 times none **[T]**. Five more models hit the time limit and were not compared.
 
@@ -502,15 +539,27 @@ The neural network module `nn` is left out, because it needs FANN, which is unde
 
 ### Picat and negative divisors
 
-Picat 4.0#1 loses solutions of `div` and `mod` when the dividend cannot be negative and the divisor can. Found on 2026-12-24, and patched in our build since the same day.
+Picat 4.0#1 lost solutions of `div` and `mod` when the dividend cannot be negative and the divisor can. For `x` from 5 to 7, `x div -3` has three solutions, and Picat SAT and Picat CP both said `UNSATISFIABLE` **[T]**. We patched the engine on 2026-12-24 and [reported](https://github.com/picat-lang/Picat/issues/10) it. Version 4.0#3 has a fix **[V]**, so our patch is gone.
 
-- **What went wrong:** for `x` from 5 to 7, `x div -3` has three solutions, and Picat SAT and Picat CP both said `UNSATISFIABLE`. For `x` from 0 to 4 they found 3 of 5, and said that there are no others. A wider domain for `x` did not help if other constraints stopped it from being negative: `abs(x) div -3` lost solutions too **[T]**.
-- **Programs for the `picat` command** lost the same solutions with `//`, with `cp` and with `sat`. They also did if 0 was the smallest value of the divisor. MiniZinc removes that 0 first **[T]**.
-- **Cause:** two errors in the engine, in the predicate `lp_canonical_form_idiv_rem`. It replaces `X // Y` by a quotient `Q` and a remainder `R`. If `X` cannot be negative and `Y` can be negative or 0, it took the smallest value of `X` as the lower bound of `Q`, although `Q` can be negative. It also posted `abs(R) $< Y` instead of `abs(R) $< abs(Y)` **[T]**. The archive has only the bytecode of this predicate, in `emu/picat_bc.h` **[V]**. We reported this upstream on 2026-12-24 ([#10](https://github.com/picat-lang/Picat/issues/10)).
-- **What we do:** [`truncated-division.sed`](../components/picat/patches/truncated-division.sed) corrects both in the bytecode. The recipe checks the result by its SHA-256, so it fails if a new version of Picat changes this code.
-- **Correctness:** the division cases cover a fixed and a variable negative divisor. On 4,000 small random models with `div` and `mod`, Picat CP gave the answers that we calculated by brute force. So did Picat SAT on the 1,993 of them without an objective. Of the 2,007 others it got 17 wrong, because of [another error](#picat-sat-and-wrong-optima), which we have fixed since **[T]**.
+**Correctness:** the division cases cover a fixed and a variable negative divisor. On 520 small random models with `div` and `mod`, half of them with each front end, 4.0#4 gave the answers that we calculated by brute force **[T]**.
 
-Remove the script when a release has a fix.
+### Picat SAT and choices from negative numbers
+
+Picat SAT 4.0#1 gives wrong solutions, and 4.0#4 can crash, in the search for an optimum. Found on 2026-12-25.
+
+- **4.0#1:** with the values `[-2, 4, -1, 1]` to choose from, it said that the last one is -1 instead of 1, and called this the optimum **[T]**. This happens without our patches too **[T]**. 4.0#4 is right. We do not know the exact cause: the archive has only bytecode.
+- **4.0#4:** when no better value was left, the engine stopped with a segmentation fault, after the last solution and before `==========`, so MiniZinc reported an error **[T]**. The engine asks Espresso for the clauses of a number with 0 bits. The vector of its bits is then the atom `{}`, and [`c_call_espresso`](https://github.com/picat-lang/Picat/blob/05816b3ec203a025788d95fc58446cc975d32689/emu/espresso_bp.c#L40) reads it as a structure **[V]**. We have not reported this upstream yet.
+- **What we do:** use 4.0#4 with [`espresso-without-bits.patch`](../components/picat/patches/espresso-without-bits.patch). A number with 0 bits is 0, so the answer is known without Espresso.
+- **Correctness:** the `signed_choice` cases of `test_optimum`. On 900 small random models with a choice from negative numbers, 600 with `pow` and 520 with linear equations it gave the answers that we calculated by brute force **[T]**.
+
+Remove the patch when a version has a fix.
+
+### Picat, pow and sums of nothing
+
+MiniZinc library definitions of our own, since 2026-12-25, in [`redefinitions-2.2.1.mzn`](../components/picat/files/redefinitions-2.2.1.mzn) for Picat SAT and [`redefinitions.mzn`](../components/picat-cp/files/redefinitions.mzn) for Picat CP:
+
+- **`pow` with a variable exponent:** the engine printed debug text, `decomp_pow_vcv(...)`, which MiniZinc could not read. Picat CP said `UNKNOWN` **[T]**. The text comes from the engine's bytecode. **Programs for the `picat` command** still print it for `X ** Y` with `sat` **[T]**. For up to 10,000 combinations of base and exponent we take the powers from a table, and otherwise one power for each exponent. The `powers` model covers this. On 220 small random models Picat CP gave the answers that we calculated by brute force. On 2026-12-27 both front ends gave the solutions that we calculated by brute force on 800 models with bases from -6 to 6 and exponents from -3 to 6, and on 300 with the power inside a condition **[T]**.
+- **A sum of nothing** made Picat SAT say `UNKNOWN` (`team_skills/no_skills`) **[T]**. The library gives it the value 0. For Picat CP a patch does this.
 
 ### Picat SAT, sliding_sum and arg_max
 
@@ -524,7 +573,7 @@ Remove the script when a release has a fix.
 
 ### Picat SAT and tasks without a duration
 
-Picat SAT 4.0#1 loses solutions of `cumulative` if a duration is a variable and can be 0. Found on 2026-12-25, and corrected in our build since the same day.
+Picat SAT loses solutions of `cumulative` if a duration is a variable and can be 0. Found in 4.0#1 on 2026-12-25, and corrected in our build since the same day. 4.0#4 still does: without our file it calls `kitchen_power/zero_duration` "unsatisfiable" (2026-12-27) **[T]**.
 
 - **What went wrong:** `kitchen_power/zero_duration` was "unsatisfiable", although two tasks with a duration of 0 fit **[T]**. MiniZinc's own library has [a similar error](#minizinc-and-its-library-of-global-constraints), but Picat SAT does not use that part of it.
 - **Cause:** two errors in the engine's `cumulative`. A task could never need more than the capacity, because the predicate `cumulative_constrain_task_resources` adds the resource of a task to the load at its start even if its duration is 0. And if all tasks need the same and no two fit together, the engine takes its constraint for tasks that must not overlap, which does not let an empty task start while another one runs. A duration that is fixed at 0 was right, because the engine leaves out such tasks first. The archive has only the bytecode, in `emu/picat_bc.h` **[T]**. We have not reported this upstream yet.
@@ -545,7 +594,7 @@ Found and corrected on 2026-12-25. We have not reported these upstream yet.
 
 ### Picat SAT and conditions with a factor of 2
 
-In a condition, Picat SAT 4.0#1 takes `2 * x` for `3 * x`. Found on 2026-12-24, and patched in our build since the same day.
+In a condition, Picat SAT 4.0#4 takes `2 * x` for `3 * x`. Found in 4.0#1 on 2026-12-24, and patched in our build since the same day.
 
 - **What went wrong:** `b <-> (y = 2 * x)` had wrong solutions, and right ones were missing. With `b` true, Picat SAT accepted `x = 1`, `y = 3`, and rejected `x = 1`, `y = 2` **[T]**.
 - **When:** only for an equation, or `!=`, that is a part of a condition, has two variables, one with twice the factor of the other, and no constant. `y = 2 * x` alone was right, and so were the factors 3 and 4, `y = 2 * x + 1`, and `<=` **[T]**. The engine also puts such equations together itself, so a different definition in MiniZinc's library was not enough **[T]**.
@@ -557,7 +606,7 @@ Remove the script when a release has a fix.
 
 ### Picat SAT and wrong optima
 
-Picat SAT 4.0#1 can report a wrong optimum when a variable can be negative. Found on 2026-12-24, and patched in our build since the same day.
+Picat SAT 4.0#4 can report a wrong optimum when a variable can be negative. Found in 4.0#1 on 2026-12-24, and patched in our build since the same day.
 
 - **What went wrong:** the search stopped too early and said `==========`. For `x` from -1 to 1, `q = 2 * x` and `r = x - q`, the largest value of `2 * r - q` is 4, and Picat SAT said 0. No division is needed **[T]**.
 - **When:** only with an objective, as far as we have seen. Picat SAT searches for the optimum in steps, and each step limits the objective to a smaller range. That can fix the sign of a variable, while its domain still has values with the other sign **[T]**.
@@ -569,7 +618,7 @@ Remove the script when a release has a fix.
 
 ## Picat CP
 
-Picat CP is Picat's constraint solver, behind the older MiniZinc front end from the official [Picat 3.7 source archive](https://picat-lang.org/download/picat37_src.tar.gz). It runs on the same engine as Picat SAT, version 4.0#1. The current `fzn_picat` supports only SAT.
+Picat CP is Picat's constraint solver, behind the older MiniZinc front end from the official [Picat 3.7 source archive](https://picat-lang.org/download/picat37_src.tar.gz). It runs on the same engine as Picat SAT, version 4.0#4. The current `fzn_picat` supports only SAT.
 
 In Phase 0 it reported all solutions found after 1 of 3 on a set model, so we left it out. The cause is now known, and we ship it since 2026-12-23 with patches, in [`components/picat-cp/patches/`](../components/picat-cp/patches):
 
@@ -581,15 +630,16 @@ In Phase 0 it reported all solutions found after 1 of 3 on a set model, so we le
 | `remainder` | Remainders of negative numbers were rounded down, as in Picat SAT. [Negative divisors](#picat-and-negative-divisors) needed a change in the engine |
 | `split` | With `indomain_split` or `indomain_reverse_split`, the search never ended if a variable could be negative. This happened in 23 of 200 random optimisation models |
 | `no-searches` | `UNKNOWN` for `seq_search` with an empty list. Added on 2026-12-25 |
+| `empty-sum` | `UNKNOWN` for a sum of nothing, which MiniZinc makes of the size of an empty set (`team_skills/no_skills`). Added on 2026-12-25 |
 | `print-text` | MiniZinc could not read the output. The later front end has [this fix](https://github.com/nfzhou/fzn_picat/issues/3) |
 
-- **The engine is the cause of the lost solutions.** In Picat's module `cp`, a call of `solve` that follows an earlier one can find only one solution. For three variables from 0 to 1 with the sum 2, `solve([A]), solve([B,C])` finds two of the three solutions. Upstream's binaries of 3.7 and 4.0#1 do the same **[T]**. The front end calls `solve` for every search annotation, and then twice more. Our patch calls it once. **Programs for the `picat` command have the same problem**: pass all variables to one call of `solve`, or use `sat`.
-- **The engine also causes the endless search.** `X :: -1..0, solve([split], [X])` never ends, nor does it in upstream's binary of 4.0#1 **[T]**. Programs for the `picat` command should not use `split` or `reverse_split` with negative numbers.
+- **The engine was the cause of the lost solutions.** In Picat's module `cp`, up to 4.0#1, a call of `solve` that follows an earlier one can find only one solution. For three variables from 0 to 1 with the sum 2, `solve([A]), solve([B,C])` found two of the three solutions. We [reported](https://github.com/picat-lang/Picat/issues/8) this, and 4.0#4 finds all three **[T]**. The front end calls `solve` for every search annotation, and then twice more. Our patch calls it once.
+- **The engine also caused the endless search.** `X :: -1..0, solve([split], [X])` never ended up to 4.0#1. We [reported](https://github.com/picat-lang/Picat/issues/9) this, and it ends with 4.0#4 **[T]**.
+- **The patches `all-solutions` and `split` may no longer be needed** with 4.0#4. We have not tried it without them **[O]**.
 - **What the patches cost:** with `-a` or `-n` and several search annotations, only the options of the first one are used. The order of the variables stays. Values are tried one by one instead of splitting the domain, which may be slower for large domains **[A]**.
 - **Correctness:** on 400 small random FlatZinc models with search annotations it found exactly the same solutions as Gecode, 172 times none. On 400 more it agreed on whether there is a solution, or on the optimum. It also found the same solutions of 101 random MiniZinc models with sets and negative numbers, and worked with all 428 combinations of search options and domains that we tried **[T]**.
 - **Compiled modules:** Picat compiles the modules `fzn_parser` and `fzn_tokenizer` into `.qi` files next to their sources on first use. Unpatched, this failed in a read-only directory, and sometimes when 20 solvers started at once **[T]**. So the recipe compiles them, and leaves out their sources. With them, Picat compiles again if a source is at least a second newer, which can happen after `cp -r` **[T]**.
 - **Speed:** in an earlier trial on 15 benchmark problems it proved 2 optimal within 6 s, Picat SAT 7 and Chuffed 8 **[T]**. Picat's own `all_different` and `cumulative` were not faster, so MiniZinc decomposes all global constraints.
-- **`pow`** with a variable exponent is not supported. Picat CP then says `UNKNOWN` **[T]**.
 
 ### Picat third-party code
 
@@ -597,17 +647,17 @@ Checked on 2026-12-23 in the pinned archives, and in the dependency files that t
 
 | Compiled in | Licence **[V]** |
 |---|---|
-| [Picat engine](https://github.com/picat-lang/Picat/blob/01e79c2a60215ff7a72ca78b43e00b4ef7ce6f3a/LICENSE) | "Free of charge, for any purposes, including commercial ones"; C sources MPL-2.0 |
-| [Kissat](https://github.com/picat-lang/Picat/blob/01e79c2a60215ff7a72ca78b43e00b4ef7ce6f3a/emu/kissat/LICENSE) | MIT |
-| [Espresso](https://github.com/picat-lang/Picat/blob/01e79c2a60215ff7a72ca78b43e00b4ef7ce6f3a/emu/espresso/COPYING), from UC Berkeley | Its own, which asks only for its notice |
-| [getline](https://github.com/picat-lang/Picat/blob/01e79c2a60215ff7a72ca78b43e00b4ef7ce6f3a/emu/getline.c), by Chris Thewalt | HPND. The notice is only in the source file, so our `NOTICE` has it |
-| A hash function by Bob Jenkins, in [`loader.c`](https://github.com/picat-lang/Picat/blob/01e79c2a60215ff7a72ca78b43e00b4ef7ce6f3a/emu/loader.c) | Free for any use |
+| [Picat engine](https://github.com/picat-lang/Picat/blob/05816b3ec203a025788d95fc58446cc975d32689/LICENSE) | "Free of charge, for any purposes, including commercial ones"; C sources MPL-2.0 |
+| [Kissat](https://github.com/picat-lang/Picat/blob/05816b3ec203a025788d95fc58446cc975d32689/emu/kissat/LICENSE) | MIT |
+| [Espresso](https://github.com/picat-lang/Picat/blob/05816b3ec203a025788d95fc58446cc975d32689/emu/espresso/COPYING), from UC Berkeley | Its own, which asks only for its notice |
+| [getline](https://github.com/picat-lang/Picat/blob/05816b3ec203a025788d95fc58446cc975d32689/emu/getline.c), by Chris Thewalt | HPND. The notice is only in the source file, so our `NOTICE` has it |
+| A hash function by Bob Jenkins, in [`loader.c`](https://github.com/picat-lang/Picat/blob/05816b3ec203a025788d95fc58446cc975d32689/emu/loader.c) | Free for any use |
 
 - **Not compiled:** FANN **[T]**. The recipe fails if a symbol of it is in the engine.
 - **`fzn_parser.pi`**, in both front ends, has a licence of its own: the [Cisco-style MPL 1.1](https://eclipseclp.org/license/) **[V]**. Our `NOTICE` has its text, because the address in the file no longer leads to it.
 - **`fzn_tokenizer.pi`**, in both front ends, has no notice, but it is a port of the second half of the same [file from ECLiPSe](https://github.com/bugix/eclipse-clp/blob/master/ZincInterface/flatzinc_parser.ecl), down to its comments **[T]**. So the same licence applies.
 - **`fzn_picat_cp.pi`**, the main file of Picat CP, names only its authors. Picat's licence file calls only the C files MPL-2.0. We read its first sentence, that Picat is free "for any purposes, including commercial ones", as covering the `.pi` files in the archive too **[A]**.
-- **SB-Prolog:** [`token.c`](https://github.com/picat-lang/Picat/blob/01e79c2a60215ff7a72ca78b43e00b4ef7ce6f3a/emu/token.c) and parts of `loader.c` come from [SB-Prolog 3.1](https://www.cs.cmu.edu/afs/cs/project/ai-repository/ai/lang/prolog/impl/prolog/sbprolog/0.html) **[T]**. Its [licence](https://www.cs.cmu.edu/afs/cs/project/ai-repository/ai/lang/prolog/impl/prolog/sbprolog/copying.txt) allows changed versions only under the same terms **[V]**. Picat's authors publish both files under the MPL-2.0. Their guide calls `token.c`, "by Richard O'Keefe", a "public domain module", but it says the same of getline, Espresso and FANN, which have licences, and it does not mention SB-Prolog **[V]**. Whether they have permission is open **[O]**. We follow Picat's licence file.
+- **SB-Prolog:** [`token.c`](https://github.com/picat-lang/Picat/blob/05816b3ec203a025788d95fc58446cc975d32689/emu/token.c) and parts of `loader.c` come from [SB-Prolog 3.1](https://www.cs.cmu.edu/afs/cs/project/ai-repository/ai/lang/prolog/impl/prolog/sbprolog/0.html) **[T]**. Its [licence](https://www.cs.cmu.edu/afs/cs/project/ai-repository/ai/lang/prolog/impl/prolog/sbprolog/copying.txt) allows changed versions only under the same terms **[V]**. Picat's authors publish both files under the MPL-2.0. Their guide calls `token.c`, "by Richard O'Keefe", a "public domain module", but it says the same of getline, Espresso and FANN, which have licences, and it does not mention SB-Prolog **[V]**. Whether they have permission is open **[O]**. We follow Picat's licence file.
 
 ## Deferred: JaCoP
 
@@ -685,7 +735,7 @@ Tested on 2026-12-23 in the same way, with MiniZinc 2.11.1, HiGHS 1.16.1, SCIP 1
 | Picat CP | Yes | Yes | Yes | 15, complete | 2 | No, `UNKNOWN` | Yes |
 
 - **Time limit:** on the 14-mark Golomb model HiGHS stopped 0.6 s after a 3 s limit and 0.3 to 0.4 s after a 5 s limit, in 8 runs on the desktop, with one thread and with `-p 2` **[T]**. SCIP stopped within 0.1 s in 16 such runs, before it had found a solution **[T]**. CP-SAT stopped 0.02 to 0.03 s after a 3 s limit in 10 runs, 5 of them with `-p 2`, also before it had found a solution **[T]**. Picat SAT stopped within 0.1 s in 10 runs, and had found a solution each time **[T]**. Picat CP stopped within 0.1 s in 10 runs **[T]**.
-- **Threads:** the time limit and `SIGTERM` are now tested with `-p 2` too. Gecode, Chuffed, CBC, HiGHS, SCIP, CP-SAT, Picat SAT and Picat CP all accept the flag and leave no process behind **[T]**. CP-SAT [starts 8 workers](https://github.com/google/or-tools/blob/551ad10d94835c99e5e1e684500d3db398c0e345/ortools/flatzinc/cp_model_fz_solver.cc#L3914) for `-p 2` to `-p 7`, and as many as asked for from 8 on **[T]**. With `-a` on a model without an objective it always uses one **[T]**. Picat SAT still uses one core with `-p 4`, and so does Picat CP, to which MiniZinc does not pass the flag **[T]**. So does SCIP with `-p 4` **[T]**: MiniZinc sets SCIP's `lp/threads`, which the interface to SoPlex does not support **[V]** ([MiniZinc](https://github.com/MiniZinc/libminizinc/blob/2.11.1/solvers/MIP/MIP_scip_wrap.cpp#L817), [SCIP](https://github.com/scipopt/scip/blob/v10.1.0/src/lpi/lpi_spx.cpp)).
+- **Threads:** the time limit and `SIGTERM` are now tested with `-p 2` too. Gecode, Chuffed, CBC, HiGHS, SCIP, CP-SAT, Picat SAT and Picat CP all accept the flag and leave no process behind **[T]**. CP-SAT [starts 8 workers](https://github.com/google/or-tools/blob/551ad10d94835c99e5e1e684500d3db398c0e345/ortools/flatzinc/cp_model_fz_solver.cc#L3914) for `-p 2` to `-p 7`, and as many as asked for from 8 on **[T]**. With `-a` on a model without an objective it always uses one **[T]**. Picat SAT still uses one core with `-p 4`, and so does Picat CP, to which MiniZinc does not pass the flag **[T]**. So does SCIP with `-p 4` **[T]**: MiniZinc sets SCIP's `lp/threads`, which the interface to SoPlex does not support **[V]** ([MiniZinc](https://github.com/MiniZinc/libminizinc/blob/2.11.1/solvers/MIP/MIP_scip_wrap.cpp#L817), [SCIP](https://github.com/scipopt/scip/blob/v10.1.1/src/lpi/lpi_spx.cpp)).
 - **CP-SAT's memory:** on two small models it needed up to 31 MB with one worker, and up to 96 MB with 8 **[T]**.
 - **PaPILO makes SCIP faster**, so we include it. These are medians of 5 seeds on the desktop, on two [minizinc-benchmarks](https://github.com/MiniZinc/minizinc-benchmarks) problems. "Without" means that the presolver is switched off with a parameter **[T]**. Upstream's binary uses TBB in PaPILO and ours does not, which made no difference here.
 
@@ -694,7 +744,7 @@ Tested on 2026-12-23 in the same way, with MiniZinc 2.11.1, HiGHS 1.16.1, SCIP 1
   | `tpp` | 1.01 s | 1.88 s | 1.01 s | 1.90 s |
   | `bacp` | 0.56 s | 1.06 s | 0.58 s | 1.07 s |
 
-- **SCIP's version** has four numbers in MiniZinc, `10.1.0.0` **[T]**.
+- **SCIP's version** has four numbers in MiniZinc, such as `10.1.1.0` **[T]**.
 - **The program `scip`** is in `bin/`, for Picat's `mip` module, which calls it by name. It holds all of SCIP and does not need `libscip.so` **[T]**.
 - **Library:** `minizinc` loads HiGHS from `lib/minizinc/highs/` and SCIP from `lib/minizinc/scip/`, also when another `libhighs.so` or `libscip.so` is installed on the system **[T]**. See the [rules for the install tree](architecture.md#install-tree).
 
@@ -706,19 +756,17 @@ The [Python reference](../tests/conformance/brute_force/) enumerates the solutio
 
 The [conformance tests](../tests/conformance/test_correctness.py) compare complete solution sets on Gecode, Chuffed, CP-SAT and both Picat front ends. CBC, HiGHS and SCIP must return one valid solution or prove infeasibility. The float models use quarter or half units. Solvers without float support must reject them or return `UNKNOWN` without a solution. CP-SAT must solve `whole_price`, in which each float is equal to an integer. The tests also check the diagnostic for a regular expression without built-in Gecode, unequal lengths in MIP `lex_lesseq`, and reified Gecode `cumulatives` **[T]**.
 
-With the [pinned versions](#pins), our build of 2026-12-26 has [known failures](../tests/conformance/known_failures.py) in 73 solver and instance combinations across 40 instances, 13 of them on CP-SAT. Of the 73, 28 returned incorrect or incomplete answers, 11 reported false infeasibility, 13 returned `UNKNOWN`, 18 reported a solver error and 3 failed during flattening. Several solvers share the same MiniZinc translation: 4 of CP-SAT's 13 come from it **[T]**. Models without instance files are counted separately. CP-SAT returns `UNKNOWN` for three models that use `mod` with a potentially negative divisor, and [prints one cost wrongly](#cp-sat-and-float-variables). The search-strategy models (`search_strategy` and `search_strategy_opt`, with 44 satisfaction and 11 optimisation strategies) have 9 known failures across Gecode, Chuffed and CP-SAT **[T]**.
+With the [pinned versions](#pins), our build of 2026-12-27 has [known failures](../tests/conformance/known_failures.py) in 61 solver and instance combinations across 33 instances, 9 of them on CP-SAT. Of the 61, 28 returned incorrect or incomplete answers, 11 reported false infeasibility, 9 returned `UNKNOWN` and 13 reported a solver error. Several solvers share the same MiniZinc translation: 4 of CP-SAT's 9 come from it **[T]**. Models without instance files are counted separately. CP-SAT returns `UNKNOWN` for three models that use `mod` with a potentially negative divisor, and [prints one cost wrongly](#cp-sat-and-float-variables). The search-strategy models (`search_strategy` and `search_strategy_opt`, with 44 satisfaction and 11 optimisation strategies) have no known failures **[T]**.
 
 | Configuration | Examples reproduced on 2026-12-24, and on 2026-12-25 for CP-SAT and the later regression cases **[T]** |
 |---|---|
 | All eight | A one-column orbitope accepts an empty row. |
-| CP-SAT | See the [table of its errors](#cp-sat-and-its-flatzinc-front-end). `score_ranking/fixed_lowest` reproduces `arg_min` with a fixed position, `quotient/negative_mod` isolates `mod` while `quotient/mixed_div` passes, `reified_nvalue/three_items` and `reified_sets/partition` fail to flatten reified globals, and `restart_geometric(1.5, 10)` fails to parse in FlatZinc (`unexpected DVALUE`). |
+| CP-SAT | See the [table of its errors](#cp-sat-and-its-flatzinc-front-end). `quotient/negative_mod` isolates `mod` while `quotient/mixed_div` passes. |
 | CBC, HiGHS, SCIP | A subcircuit accepts town 3 in a graph of two towns. MiniZinc aborted on the optional Boolean implication in `optional_switch` until the [patch](#minizinc-and-optional-values-sets-and-floats) of 2026-12-25. |
 | SCIP | `column_order/binary` returns columns in the wrong order. |
-| Picat SAT | `van_loads/zero_based` assigns both parcels to van 1 and reports the load in van 0. `optional_trip/two_towns` loses both solutions. `powers/positive` and `powers/signed` print `decomp_pow_vcv(...)` debug text to stdout, causing a MiniZinc syntax error. |
-| Picat CP | `powers/positive` and `powers/signed` return `UNKNOWN` because variable exponents in `pow` are unsupported. |
-| Both Picat front ends | `team_skills/no_skills` returns `UNKNOWN` on an empty linear sum (`bool_lin_eq([],[],0)`). |
-| Gecode | `mailing_list/outside` loses four solutions. `set_order/singletons` puts `{2}` before `{1}`. `long_jump/negative` fails on negative indexes in `arg_min`/`arg_max`. `float_trend/half_units` and `float_ranking/two_scores` returned wrong answers on equal floats until the [patch](#gecode-and-float-conditions) of 2026-12-26. `reified_sets/partition` fails to flatten (`fzn_disjoint` has no reified form). Restart annotations loop after one solution under `-a`. |
-| Chuffed | `water_supply/directed_tree` selects the wrong root. `price_lookup/gap_unsat` ends in an error when the price bounds exclude every entry. `powers/signed` errors on non-positive inputs. `powers/positive` lost `(3, 1, 3)` until the [patch](#chuffed-and-powers) of 2026-12-25. `indomain_middle` and `indomain_random` stop with an unsupported-annotation error. |
+| Picat SAT | `van_loads/zero_based` assigns both parcels to van 1 and reports the load in van 0. `optional_trip/two_towns` loses both solutions. |
+| Gecode | `mailing_list/outside` loses four solutions. `set_order/singletons` puts `{2}` before `{1}`. `long_jump/negative` fails on negative indexes in `arg_min`/`arg_max`. `float_trend/half_units` and `float_ranking/two_scores` returned wrong answers on equal floats until the [patch](#gecode-and-float-conditions) of 2026-12-26. Restart annotations looped after one solution under `-a` until the [patch](#gecode-and-restarts) of 2026-12-25. |
+| Chuffed | `water_supply/directed_tree` selects the wrong root. `price_lookup/gap_unsat` ends in an error when the price bounds exclude every entry. `powers/positive` lost `(3, 1, 3)` until the [patch](#chuffed-and-powers) of 2026-12-25, and `powers/signed` stopped with an error until the second patch there. `indomain_middle` and `indomain_random` stopped with an error until [another](#chuffed-and-value-choices). |
 | Both Picat front ends and Chuffed | `excluded_price/fixed` leaves a test declaration in FlatZinc. Chuffed reports an error and both Picat front ends return `UNKNOWN`. |
 
 A known failure is still compared with the correct solutions. A change in exit code, status or solution count fails the check. A correct answer gives a strict `XPASS`. To see the underlying assertion for one case, run `uv run pytest tests/conformance --target archive --solver picat -k zero_based --runxfail` after assembling the archive.

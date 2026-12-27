@@ -19,6 +19,8 @@ negated-exclusive-or.patch: "not (a xor b)" and "not (a <-> b)" are right if a o
 
 optional-branch.patch: a conditional equality can compare a required value with an optional one.
 
+reified-all-disjoint.patch: all_disjoint and partition_set work in a condition with every solver.
+
 reified-iffall.patch: iffall works in a condition and with optional values.
 
 reused-condition.patch: a condition that is used twice is right in both places.

@@ -8,6 +8,9 @@ except for a float objective without bounds that exclude a value. The bounds of 
 that is equal to an integer are rounded inwards.
 03-divisor-domain.patch: div and mod no longer make the model invalid if the domain of the divisor
 contains 0.
+04-reified-nvalue.patch: MiniZinc accepts nvalue in a condition.
+05-number-in-annotation.patch: a number with a decimal point in an annotation is accepted.
+06-fixed-position-in-arg-max.patch: arg_max and arg_min accept a fixed position.
 
 OR-Tools and Abseil contain code from other projects. Their notices are not in these sources, so
 they are repeated here.

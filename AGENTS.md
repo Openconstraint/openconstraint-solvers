@@ -26,7 +26,11 @@ This repository packages MiniZinc and free solvers. It must not contain:
 8. **Both engines.** Every `Containerfile` must build and run with Docker and with Podman.
 9. **Python is for development only.** It must not be in the runtime image or archive.
 10. **English** for all repository content.
-11. **Annotate all Python variables.** Write an explicit type annotation for every variable declaration, even when the type can be inferred. For example, write `city: int = 0`, `visited: set[int] = set()` and `distance: list[list[int]] = [[0, 2], [2, 0]]`.
+11. **Write explicit Python types throughout the repository, including tests.**
+    - Annotate every variable at its first declaration, even when the type is obvious. This includes constants, module and local variables, class and instance attributes. For example, write `city: int = 0` and `visited: set[int] = set()`. Do not repeat the annotation on reassignment.
+    - When Python disallows inline annotations, declare the names before binding them where possible. For example, write `city: int` before `for city in cities:`. For comprehensions, make the element type clear from the annotated iterable.
+    - Annotate every parameter and return type of every function and method, including nested functions, fixtures and tests. Use `-> None` for functions that return no value, including `__init__`. For example, write `def visit(city: int, visited: set[int]) -> None:`.
+    - Use precise types, including collection element types. Do not use `Any` or suppress diagnostics just to satisfy this rule.
 
 ## Adding or updating a solver
 

@@ -3,11 +3,11 @@
 from collections.abc import Callable, Collection, Iterator
 from itertools import combinations, permutations, product
 
+import brute_force
 import checkers
 import pytest
-import reference
+from brute_force import normalize_solution
 from known_failures import BY_CASE, KNOWN_FAILURES
-from reference import normalize_solution
 
 from ocs.runner import Result
 
@@ -106,7 +106,7 @@ def test_enumerate() -> None:
         normalize_solution(x) for x in every if checkers.is_valid_enumeration_solution(x)
     }
     assert len(accepted) == 15
-    assert accepted == reference.find_solutions_by_brute_force("enumerate")
+    assert accepted == brute_force.find_solutions_by_brute_force("enumerate")
 
 
 def test_sets() -> None:

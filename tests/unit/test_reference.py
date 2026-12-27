@@ -4,10 +4,10 @@ from collections.abc import Iterator, Mapping
 from itertools import product
 from pathlib import Path
 
+import brute_force
 import checkers
 import pytest
-import reference
-from reference.arithmetic import trunc_div_mod
+from brute_force.arithmetic import trunc_div_mod
 
 CONFORMANCE: Path = Path(__file__).parents[1] / "conformance"
 
@@ -182,14 +182,14 @@ COUNTS: dict[str, int] = {
 
 
 def texts(*solutions: Mapping[str, object]) -> set[str]:
-    return set(map(reference.normalize_solution, solutions))
+    return set(map(brute_force.normalize_solution, solutions))
 
 
-@pytest.mark.parametrize("case", reference.CASES)
+@pytest.mark.parametrize("case", brute_force.CASES)
 def test_solutions(case: str) -> None:
     """solutions() itself fails if it finds one twice."""
     unsatisfiable: bool = case.endswith("_unsat.json") or case == "pigeonhole"
-    assert (not reference.find_solutions_by_brute_force(case)) == unsatisfiable
+    assert (not brute_force.find_solutions_by_brute_force(case)) == unsatisfiable
 
 
 def test_a_solution_found_twice_is_an_error(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -199,14 +199,14 @@ def test_a_solution_found_twice_is_an_error(monkeypatch: pytest.MonkeyPatch) -> 
         yield {"x": 1}
         yield {"x": 1}
 
-    monkeypatch.setitem(reference.FUNCTIONS, "twice", twice)
+    monkeypatch.setitem(brute_force.FUNCTIONS, "twice", twice)
     with pytest.raises(ValueError, match="twice"):
-        reference.find_solutions_by_brute_force("twice")
+        brute_force.find_solutions_by_brute_force("twice")
 
 
 @pytest.mark.parametrize("case", COUNTS)
 def test_known_count(case: str) -> None:
-    assert len(reference.find_solutions_by_brute_force(case)) == COUNTS[case]
+    assert len(brute_force.find_solutions_by_brute_force(case)) == COUNTS[case]
 
 
 # No solver confirms the next five sets, so they are stated here.
@@ -214,20 +214,22 @@ def test_known_count(case: str) -> None:
 
 def test_code_pair_rejected() -> None:
     only: dict[str, object] = {"digit": [2, 1], "opens": False, "cost": 0}
-    assert reference.find_solutions_by_brute_force("code_pair/rejected.json") == texts(only)
+    assert brute_force.find_solutions_by_brute_force("code_pair/rejected.json") == texts(only)
 
 
 def test_last_shift_pattern() -> None:
     """Three days that end in shift 2."""
     shifts: list[list[int]] = [[1, 1, 2], [1, 2, 2], [2, 1, 2], [2, 2, 2]]
     expected: set[str] = texts(*({"shift": s, "pay": 3, "accepted": True} for s in shifts))
-    assert reference.find_solutions_by_brute_force("last_shift/pattern.json") == expected
+    assert brute_force.find_solutions_by_brute_force("last_shift/pattern.json") == expected
 
 
 def test_marked_columns_one_column() -> None:
     """The grid is fixed and its first row has no mark, so it is in neither order."""
     only: dict[str, object] = {"grid": [[0], [1]], "upward": False, "downward": False}
-    assert reference.find_solutions_by_brute_force("marked_columns/one_column.json") == texts(only)
+    assert brute_force.find_solutions_by_brute_force("marked_columns/one_column.json") == texts(
+        only
+    )
 
 
 def test_seat_swap_outside() -> None:
@@ -239,7 +241,7 @@ def test_seat_swap_outside() -> None:
         )
     )
     assert len(expected) == 9
-    assert reference.find_solutions_by_brute_force("seat_swap/outside.json") == expected
+    assert brute_force.find_solutions_by_brute_force("seat_swap/outside.json") == expected
 
 
 def test_island_bridges_no_circle() -> None:
@@ -257,7 +259,7 @@ def test_island_bridges_no_circle() -> None:
         )
     )
     assert len(expected) == 8 + 3 * 2 + 3
-    assert reference.find_solutions_by_brute_force("island_bridges/no_circle.json") == expected
+    assert brute_force.find_solutions_by_brute_force("island_bridges/no_circle.json") == expected
 
 
 def test_division() -> None:
@@ -269,40 +271,40 @@ def test_division() -> None:
     assert trunc_div_mod(0, -3) == (0, 0)
     negative: list[tuple[int, int, int]] = [(-7, -2, -1), (-6, -2, 0), (-5, -1, -2)]
     expected: set[str] = texts(*({"x": x, "quotient": q, "remainder": r} for x, q, r in negative))
-    assert reference.find_solutions_by_brute_force("division") == expected
-    assert len(reference.find_solutions_by_brute_force("division_mixed")) == 28
+    assert brute_force.find_solutions_by_brute_force("division") == expected
+    assert len(brute_force.find_solutions_by_brute_force("division_mixed")) == 28
 
 
 def test_cumulative() -> None:
     """B = 1 would need 4 of the 2 units in tasks 1 and 4."""
-    assert reference.find_solutions_by_brute_force("cumulative01") == texts({"B": 0})
+    assert brute_force.find_solutions_by_brute_force("cumulative01") == texts({"B": 0})
 
 
 def test_every_model_belongs_to_a_test() -> None:
     """A model whose function or case is missing would otherwise not be tested at all."""
-    cases: set[str] = {case.partition("/")[0] for case in [*reference.CASES, *checkers.OPTIMA]}
+    cases: set[str] = {case.partition("/")[0] for case in [*brute_force.CASES, *checkers.OPTIMA]}
     sources: str = "".join(path.read_text() for path in CONFORMANCE.glob("test_*.py"))
-    models: set[str] = {path.name for path in reference.MODELS.iterdir()}
+    models: set[str] = {path.name for path in brute_force.MODELS.iterdir()}
     assert sorted(model for model in models - cases if f'"{model}/' not in sources) == []
 
 
 def test_equal_sets_have_one_text_but_true_is_not_1() -> None:
-    assert reference.normalize_solution({"b": {3, 1}, "a": 1}) == '{"a": 1, "b": {"set": [1, 3]}}'
-    assert reference.normalize_solution({"a": True}) != reference.normalize_solution({"a": 1})
+    assert brute_force.normalize_solution({"b": {3, 1}, "a": 1}) == '{"a": 1, "b": {"set": [1, 3]}}'
+    assert brute_force.normalize_solution({"a": True}) != brute_force.normalize_solution({"a": 1})
 
 
 def test_float_noise_on_quarter_units() -> None:
-    expected: str = reference.normalize_solution({"loose": 1.75})
-    assert reference.normalize_solution({"loose": 1.7500000000000002}) == expected
-    assert reference.normalize_solution({"loose": 1.76}) != expected
+    expected: str = brute_force.normalize_solution({"loose": 1.75})
+    assert brute_force.normalize_solution({"loose": 1.7500000000000002}) == expected
+    assert brute_force.normalize_solution({"loose": 1.76}) != expected
 
 
 def test_negative_zero_is_zero() -> None:
     """HiGHS and Gecode can print -0.0."""
-    assert reference.normalize_solution({"loose": -0.0}) == reference.normalize_solution(
+    assert brute_force.normalize_solution({"loose": -0.0}) == brute_force.normalize_solution(
         {"loose": 0.0}
     )
 
 
 def test_search_strategy_reference() -> None:
-    assert len(reference.find_solutions_by_brute_force("search_strategy")) == 10
+    assert len(brute_force.find_solutions_by_brute_force("search_strategy")) == 10

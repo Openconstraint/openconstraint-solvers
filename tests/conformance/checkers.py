@@ -1,7 +1,7 @@
 """Checks solutions in plain Python. Shares no code with MiniZinc or the solvers.
 
-The brute_force package lists all solutions of small models. This module says what is right about the
-others: one solution of a model with too many, or the solutions of an optimisation.
+The brute_force package lists all solutions of small models. This module says what is right about
+the others: one solution of a model with too many, or the solutions of an optimisation.
 """
 
 import re

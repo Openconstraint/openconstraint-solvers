@@ -122,6 +122,16 @@ def _is_integer_sequence_in_domain(
     )
 
 
+def _is_number_close_to(value: object, expected: float) -> bool:
+    """Accept an integer too, because CP-SAT prints 4 for 4.0, but not True, which equals 1.0."""
+    return (
+        isinstance(value, int | float)
+        and not isinstance(value, bool)
+        # Not "> TOLERANCE": every comparison with NaN is false, and NaN must not pass.
+        and abs(value - expected) <= TOLERANCE
+    )
+
+
 # For minimisation, return the cost of the assignment, or None if it is infeasible.
 def evaluate_tsp_solution(solution: Mapping[str, object]) -> int | None:
     successor: object = solution["successor"]
@@ -238,7 +248,7 @@ def evaluate_float_bound_solution(
     if not _is_integer_in_domain(x, range(11)):
         return None
     cost: float = 0.5 * x
-    right: bool = abs(cast(float, solution["cost"]) - cost) <= TOLERANCE
+    right: bool = _is_number_close_to(solution["cost"], cost)
     return sign * x if right and low_cost <= cost <= high_cost else None
 
 
@@ -255,7 +265,7 @@ def evaluate_float_objective_solution(
     if not (_is_integer_in_domain(a, range(most + 1)) and _is_integer_in_domain(b, range(7))):
         return None
     cost: float = rate * (a + b) + fee
-    right: bool = abs(cast(float, solution["cost"]) - cost) <= TOLERANCE
+    right: bool = _is_number_close_to(solution["cost"], cost)
     return cost if right and low_cost <= cost <= high_cost else None
 
 
@@ -266,7 +276,7 @@ def evaluate_large_float_bound_solution(
     if not _is_integer_in_domain(x, range(1000001)):
         return None
     cost: float = x + 0.5
-    right: bool = abs(cast(float, solution["cost"]) - cost) <= TOLERANCE
+    right: bool = _is_number_close_to(solution["cost"], cost)
     return cost if right and cost <= high_cost else None
 
 
@@ -357,11 +367,9 @@ def check_optimal_solution(solver_result: Result, case: str, proven: bool = True
         if last is None:
             validation_errors.append(f"invalid: {solution}")
         elif (
-            # An integer objective must be printed as one. CP-SAT prints 4 for 4.0.
-            not isinstance(objective, int | float)
+            not _is_number_close_to(objective, last)
+            # An integer objective must be printed as one.
             or (type(last) is int and type(objective) is not int)
-            # Not "> TOLERANCE": every comparison with NaN is false, and NaN must not pass.
-            or not abs(objective - last) <= TOLERANCE
         ):
             validation_errors.append(f"objective {objective} instead of {last}: {solution}")
     if last is None or abs(last - optimum) > TOLERANCE:

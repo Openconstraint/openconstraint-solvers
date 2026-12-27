@@ -266,6 +266,8 @@ def test_optimum(
         if validation_errors:
             rounded: dict[str, object] = {"x": 1000000, "cost": 1000000.0, "_objective": 1000000.0}
             assert solver_result.solutions == [rounded]
+            # Python finds 1000000.0 equal to 1000000, but only the floats may be rounded.
+            assert type(solver_result.solutions[0]["x"]) is int
     mark_known_failure(request, component.name, case, solver_result, validation_errors)
     assert solver_result.errors == []
     assert solver_result.exit_code == 0

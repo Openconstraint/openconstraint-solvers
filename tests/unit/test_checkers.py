@@ -338,6 +338,39 @@ def test_tolerance_is_not_for_integer_variables(case: str, solution: dict[str, o
     assert f"invalid: {solution}" in checkers.check_optimal_solution(solver_result, case)
 
 
+@pytest.mark.parametrize(
+    "case, wrong, best, problem",
+    [
+        (
+            "float_objective/loose",
+            {"a": 0, "b": 2, "cost": True, "_objective": 1.0},
+            {"a": 3, "b": 6, "cost": 4.5, "_objective": 4.5},
+            "invalid",
+        ),
+        (
+            "float_objective/loose",
+            {"a": 0, "b": 2, "cost": 1.0, "_objective": True},
+            {"a": 3, "b": 6, "cost": 4.5, "_objective": 4.5},
+            "objective True instead of 1.0",
+        ),
+        (
+            "float_bound_opt/upper",
+            {"x": 2, "cost": True, "_objective": 2},
+            {"x": 6, "cost": 3.0, "_objective": 6},
+            "invalid",
+        ),
+    ],
+)
+def test_boolean_is_not_a_float(
+    case: str, wrong: dict[str, object], best: dict[str, object], problem: str
+) -> None:
+    """Python finds True equal to 1.0. The same solution with an integer 1 is right."""
+    number: dict[str, object] = {k: 1 if v is True else v for k, v in wrong.items()}
+    check: Callable[..., list[str]] = checkers.check_optimal_solution
+    assert check(answer([number, best], "OPTIMAL_SOLUTION"), case) == []
+    assert check(answer([wrong, best], "OPTIMAL_SOLUTION"), case) == [f"{problem}: {wrong}"]
+
+
 @pytest.mark.parametrize("sign", [1, -1])
 def test_negative_optimum(sign: int) -> None:
     """4 is only reached at x = sign."""

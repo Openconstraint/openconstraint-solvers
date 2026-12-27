@@ -69,7 +69,8 @@ def pytest_generate_tests(metafunc: pytest.Metafunc) -> None:
         solver_names = [selected_solver]
     if "instance" in metafunc.fixturenames:
         # A model using a solver's own include file runs only with that solver.
-        test_cases: list[pytest.ParameterSet] = []
+        test_cases: list[tuple[Component, str]] = []
+        ids: list[str] = []
         instance: str
         name: str
         for instance in brute_force.CASES:
@@ -77,8 +78,9 @@ def pytest_generate_tests(metafunc: pytest.Metafunc) -> None:
             for name in solver_names:
                 if prefix in {"gecode", "chuffed"} and prefix != name:
                     continue
-                test_cases.append(pytest.param(components[name], instance, id=f"{name}-{instance}"))
-        metafunc.parametrize(("component", "instance"), test_cases)
+                test_cases.append((components[name], instance))
+                ids.append(f"{name}-{instance}")
+        metafunc.parametrize(("component", "instance"), test_cases, ids=ids)
         return
     metafunc.parametrize("component", [components[name] for name in solver_names], ids=solver_names)
 

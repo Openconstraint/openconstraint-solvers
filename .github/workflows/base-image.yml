@@ -34,7 +34,8 @@ jobs:
       - run: echo "$TOKEN" | skopeo login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
         env:
           TOKEN: ${{ github.token }}
-      - run: uv run ocs update-base-image
+      - name: Resolve and mirror the Debian base image
+        run: uv run ocs update-base-image
       - name: Open a pull request if there is a newer image
         env:
           GH_TOKEN: ${{ github.token }}

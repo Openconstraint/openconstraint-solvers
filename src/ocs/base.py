@@ -3,7 +3,9 @@
 import re
 import subprocess
 from collections.abc import Callable
+from http.client import HTTPException, HTTPResponse
 from pathlib import Path
+from urllib.request import urlopen
 
 from ocs.build import pull_if_possible
 from ocs.engine import Engine
@@ -12,6 +14,14 @@ from ocs.manifest import load_toolchain
 
 # The upstream tag that `update` follows. A new Debian release is our decision, not an update.
 TAG: str = "13-slim"
+AWS_DEBIAN: str = "public.ecr.aws/docker/library/debian"
+GOOGLE_DEBIAN: str = "mirror.gcr.io/library/debian"
+VULTR_DEBIAN: str = "fra.vultrcr.com/docker.io/library/debian"
+DEBIAN_SOURCES: tuple[str, ...] = (AWS_DEBIAN, GOOGLE_DEBIAN, VULTR_DEBIAN)
+OFFICIAL_METADATA: str = (
+    "https://raw.githubusercontent.com/docker-library/repo-info/refs/heads/master/"
+    f"repos/debian/remote/{TAG}.md"
+)
 
 DIGEST: re.Pattern[str] = re.compile(r"sha256:[0-9a-f]{64}")
 
@@ -53,36 +63,96 @@ def _checked(done: subprocess.CompletedProcess, action: str) -> str:
     return done.stdout.strip()
 
 
+def _official_digest() -> str:
+    response: HTTPResponse
+    try:
+        with urlopen(OFFICIAL_METADATA, timeout=15) as response:
+            header: str = response.read(1024).decode("utf-8", errors="replace")
+    except (OSError, HTTPException) as error:
+        raise BaseImageError(f"could not read official Debian digest: {error}") from error
+
+    # The first block describes the whole image index. Later blocks describe individual platforms.
+    match: re.Match[str] | None = re.match(
+        rf"## `debian:{TAG}`\s+```console\s+\$ docker pull debian@({DIGEST.pattern})\s+```",
+        header,
+    )
+    if match is None:
+        raise BaseImageError(f"no official Debian index digest in {OFFICIAL_METADATA}")
+    return match[1]
+
+
+def _resolve(run: Run, source: str) -> tuple[str, str]:
+    options: tuple[str, ...] = ("--retry-times", "3", "--no-tags", "--format", "{{.Digest}}")
+    tag: str = f"docker://{source}:{TAG}"
+    answer: subprocess.CompletedProcess = _skopeo(run, "inspect", *options, tag)
+    if answer.returncode != 0 and source == AWS_DEBIAN:
+        print(f"could not look up {tag}: {answer.stderr.strip()}", flush=True)
+        source = GOOGLE_DEBIAN
+        tag = f"docker://{source}:{TAG}"
+        print(f"falling back to {tag} for the digest lookup", flush=True)
+        answer = _skopeo(run, "inspect", *options, tag)
+        if answer.returncode != 0:
+            print(f"could not look up {tag}: {answer.stderr.strip()}", flush=True)
+            print(
+                f"falling back to Docker Official Images metadata: {OFFICIAL_METADATA}", flush=True
+            )
+            official: str = _official_digest()
+            print(
+                f"resolved Debian {TAG} to {official} for download from {VULTR_DEBIAN}", flush=True
+            )
+            return VULTR_DEBIAN, official
+
+    digest: str = _checked(answer, f"look up {tag}")
+    if not DIGEST.fullmatch(digest):
+        raise BaseImageError(f"{tag}: {digest!r} is not a digest")
+    print(f"resolved {tag} to {digest}", flush=True)
+    return source, digest
+
+
+def _copy(run: Run, source: str, digest: str, destination: str) -> None:
+    # Copy the entire multi-platform image. The tag keeps GHCR from treating it as untagged.
+    target: str = f"docker://{destination.partition('@')[0]}:{digest.removeprefix('sha256:')[:16]}"
+    options: tuple[str, ...] = ("--all", "--preserve-digests", "--retry-times", "3")
+    sources: tuple[str, ...] = (
+        DEBIAN_SOURCES[DEBIAN_SOURCES.index(source) :] if source in DEBIAN_SOURCES else (source,)
+    )
+    failures: list[str] = []
+    registry: str
+    for registry in sources:
+        image: str = f"docker://{registry}@{digest}"
+        if failures:
+            print(f"falling back to {image} for the image copy", flush=True)
+        done: subprocess.CompletedProcess = _skopeo(run, "copy", *options, image, target)
+        if done.returncode == 0:
+            print(f"copied {image} to {destination}", flush=True)
+            return
+        failure: str = f"could not copy {image}: {done.stderr.strip()}"
+        print(failure, flush=True)
+        failures.append(failure)
+
+    raise BaseImageError("\n".join(failures))
+
+
 def update(path: Path, run: Run) -> bool:
     """Pin the newest base image in toolchains.toml. Return False if it is pinned already.
 
     The image is copied to our registry first, also when only the copy is missing. If anything
-    fails, the file stays as it is.
+    ultimately fails, the file stays as it is.
     """
     pinned: str = load_toolchain(path).base_image
     name: str
     old: str
     name, _, old = pinned.partition("@")
-    tag: str = f"docker://{name}:{TAG}"
-    answer: subprocess.CompletedProcess = _skopeo(
-        run, "inspect", "--retry-times", "3", "--no-tags", "--format", "{{.Digest}}", tag
-    )
-    new: str = _checked(answer, f"look up {tag}")
-    if not DIGEST.fullmatch(new):
-        raise BaseImageError(f"{tag}: {new!r} is not a digest")
+    source: str
+    new: str
+    source, new = _resolve(run, name)
 
     image: str = f"{name}@{new}"
     copy: str = copy_of(image)
-    if _skopeo(run, "inspect", "--raw", f"docker://{copy}").returncode != 0:
-        # The digest is that of the list for all platforms, so all of them are copied. An image
-        # without a tag could be cleaned up as unused, so the copy gets one.
-        target: str = f"docker://{copy.partition('@')[0]}:{new.removeprefix('sha256:')[:16]}"
-        options: tuple[str, ...] = ("--all", "--preserve-digests", "--retry-times", "3")
-        done: subprocess.CompletedProcess = _skopeo(
-            run, "copy", *options, f"docker://{image}", target
-        )
-        _checked(done, f"copy {image}")
-        print(f"copied to {copy}", flush=True)
+    if _skopeo(run, "inspect", "--raw", f"docker://{copy}").returncode == 0:
+        print(f"already available at {copy}", flush=True)
+    else:
+        _copy(run, source, new, copy)
 
     if new == old:
         return False

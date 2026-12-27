@@ -1,5 +1,6 @@
 """The step of the base image workflow that opens a pull request, run with git and a fake gh."""
 
+import json
 import os
 import subprocess
 from pathlib import Path
@@ -8,6 +9,7 @@ import pytest
 import yaml
 
 WORKFLOW: Path = Path(__file__).parents[2] / ".github" / "workflows" / "base-image.yml"
+STEP: dict
 (STEP,) = [
     step
     for step in yaml.safe_load(WORKFLOW.read_text())["jobs"]["update"]["steps"]
@@ -20,24 +22,32 @@ NEWER: str = "sha256:" + "4" * 64
 NEW_BRANCH: str = "update/base-image-" + "3" * 12
 NEWER_BRANCH: str = "update/base-image-" + "4" * 12
 
-# Records each call. `pr list` names a pull request if the file of pull requests has one for the
-# branch in the state asked for, which is "open" unless `--state` says otherwise, as with gh.
+# Records each call. `pr list` filters the file of pull requests as gh does: by the name of the
+# head branch, also in forks, by the base branch if one is given, and by the state, which is "open"
+# unless `--state` says otherwise. It then applies the `--jq` expression, which sees only the fields
+# that `--json` names. If GH_LIST_STATUS is not 0, it fails with that status instead.
 FAKE_GH: str = """#!/bin/sh
 echo "$*" >> "$GH_CALLS"
 [ "$1 $2" = "pr list" ] || exit 0
-head="" state="open"
+[ "$GH_LIST_STATUS" = 0 ] || exit "$GH_LIST_STATUS"
+head="" base="" state="open" fields="" filter="."
 while [ "$#" -gt 0 ]; do
     case "$1" in
         --head) head="$2" ;;
+        --base) base="$2" ;;
         --state) state="$2" ;;
+        --json) fields="$2" ;;
+        --jq) filter="$2" ;;
     esac
     shift
 done
-while read -r branch is; do
-    if [ "$branch" = "$head" ] && { [ "$state" = all ] || [ "$state" = "$is" ]; }; then
-        echo 7
-    fi
-done < "$GH_PRS"
+jq --slurp --arg head "$head" --arg base "$base" --arg state "$state" --arg fields "$fields" '
+    map(select(
+        .headRefName == $head
+        and ($base == "" or .baseRefName == $base)
+        and ($state == "all" or .state == $state)
+    ) | with_entries(select(.key | IN($fields | split(",")[]))))
+' "$GH_PRS" | jq --raw-output "$filter"
 """
 
 
@@ -97,8 +107,23 @@ class Repository:
         self.git(self.root, "clone", "--quiet", str(self.origin), str(directory))
         return directory
 
-    def run(self, found: str) -> None:
-        """Run the step after `ocs update-base-image` has pinned the digest `found`."""
+    def add_pull_request(
+        self, branch: str, state: str, base: str = "master", fork: bool = False
+    ) -> None:
+        pull_request: dict[str, object] = {
+            "number": 7,
+            "headRefName": branch,
+            "baseRefName": base,
+            "state": state,
+            "isCrossRepository": fork,
+        }
+        self.prs.write_text(self.prs.read_text() + json.dumps(pull_request) + "\n")
+
+    def run(self, found: str, list_status: int = 0) -> None:
+        """Run the step after `ocs update-base-image` has pinned the digest `found`.
+
+        `gh pr list` exits with `list_status`, and the step must then do the same.
+        """
         directory: Path = self.clone()
         (directory / "toolchains.toml").write_text(toolchains(found))
         # Each run is on another day, so a commit made again is another commit.
@@ -107,11 +132,16 @@ class Repository:
         done: subprocess.CompletedProcess = subprocess.run(
             ["bash", "-e", "-c", STEP["run"]],
             cwd=directory,
-            env={**self.env, "GIT_AUTHOR_DATE": date, "GIT_COMMITTER_DATE": date},
+            env={
+                **self.env,
+                "GIT_AUTHOR_DATE": date,
+                "GIT_COMMITTER_DATE": date,
+                "GH_LIST_STATUS": str(list_status),
+            },
             capture_output=True,
             text=True,
         )
-        assert done.returncode == 0, done.stderr
+        assert done.returncode == list_status, done.stderr
 
     def branches(self) -> dict[str, str]:
         """The branches on `origin`, with their commits."""
@@ -146,17 +176,32 @@ def test_a_new_image_gets_its_own_branch_and_pull_request(repository: Repository
 def test_an_open_pull_request_is_never_pushed_to(repository: Repository):
     repository.run(NEW)
     before: dict[str, str] = repository.branches()
-    repository.prs.write_text(f"{NEW_BRANCH} open\n")
+    repository.add_pull_request(NEW_BRANCH, "open")
     repository.run(NEW)
     assert repository.branches() == before
     assert repository.created() == [NEW_BRANCH]
 
 
 def test_a_closed_pull_request_is_not_opened_again(repository: Repository):
-    repository.prs.write_text(f"{NEW_BRANCH} closed\n")
+    repository.add_pull_request(NEW_BRANCH, "closed")
     repository.run(NEW)
     assert set(repository.branches()) == {"master"}
     assert repository.created() == []
+
+
+def test_a_failed_search_for_pull_requests_stops_the_step(repository: Repository):
+    repository.add_pull_request(NEW_BRANCH, "closed")
+    repository.run(NEW, list_status=4)
+    assert set(repository.branches()) == {"master"}
+    assert repository.created() == []
+
+
+@pytest.mark.parametrize("other", [{"fork": True}, {"base": "release"}], ids=["fork", "base"])
+def test_an_unrelated_pull_request_does_not_block_the_update(repository: Repository, other: dict):
+    repository.add_pull_request(NEW_BRANCH, "closed", **other)
+    repository.run(NEW)
+    assert set(repository.branches()) == {"master", NEW_BRANCH}
+    assert repository.created() == [NEW_BRANCH]
 
 
 def test_a_branch_without_a_pull_request_gets_one_and_is_not_pushed_again(repository: Repository):
@@ -167,10 +212,18 @@ def test_a_branch_without_a_pull_request_gets_one_and_is_not_pushed_again(reposi
     assert repository.created() == [NEW_BRANCH, NEW_BRANCH]
 
 
+def test_a_branch_whose_name_only_ends_the_same_does_not_count(repository: Repository):
+    other: str = f"backup/{NEW_BRANCH}"
+    repository.git(repository.origin, "branch", other, "master")
+    repository.run(NEW)
+    assert set(repository.branches()) == {"master", other, NEW_BRANCH}
+    assert repository.created() == [NEW_BRANCH]
+
+
 def test_a_newer_image_leaves_the_older_branch_alone(repository: Repository):
     repository.run(NEW)
     before: dict[str, str] = repository.branches()
-    repository.prs.write_text(f"{NEW_BRANCH} open\n")
+    repository.add_pull_request(NEW_BRANCH, "open")
     repository.run(NEWER)
     assert repository.branches()[NEW_BRANCH] == before[NEW_BRANCH]
     assert set(repository.branches()) == {"master", NEW_BRANCH, NEWER_BRANCH}

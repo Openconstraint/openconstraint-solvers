@@ -54,11 +54,15 @@ jobs:
           # an open pull request keeps its checks, its approval and its place in the merge queue.
           digest=$(sed -n 's/^base_image .*@sha256:\([0-9a-f]\{12\}\).*/\1/p' toolchains.toml)
           branch="$BRANCH_PREFIX-${digest:?}"
-          if [ -n "$(gh pr list --head "$branch" --state all --json number --jq '.[].number')" ]; then
+          # `--head` also finds branches of this name in forks. The search is not inside the `if`,
+          # where its failure would look like "no pull request".
+          existing=$(gh pr list --head "$branch" --base master --state all \
+            --json number,isCrossRepository --jq '.[] | select(.isCrossRepository | not) | .number')
+          if [ -n "$existing" ]; then
             exit 0
           fi
           gh auth setup-git
-          if ! git ls-remote --exit-code --heads origin "$branch" > /dev/null; then
+          if ! git ls-remote --exit-code origin "refs/heads/$branch" > /dev/null; then
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
             git switch -c "$branch"

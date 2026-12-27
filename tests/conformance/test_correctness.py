@@ -242,9 +242,12 @@ def test_optimum(component, run_solver, case: str, request):
     # CP-SAT 9.15 does not say that the optimum of a float objective is one.
     proven: bool = not (component.name == "or-tools" and case in CP_SAT_FLOAT_OBJECTIVES)
     validation_errors: list[str] = checkers.check_optimal_solution(solver_result, case, proven)
-    if case == "large_float_bound/exact":
-        # CP-SAT has a known failure here, but only for the cost. Its x must be right.
-        assert solver_result.solutions[-1]["x"] == 1000000
+    if component.name == "or-tools" and case == "large_float_bound/exact":
+        # The known failure is only that 1000000.5 is printed as 1e+06. Do not hide anything else.
+        assert solver_result.errors == []
+        if validation_errors:
+            rounded: dict = {"x": 1000000, "cost": 1000000.0, "_objective": 1000000.0}
+            assert solver_result.solutions == [rounded]
     mark_known_failure(request, component.name, case, solver_result, validation_errors)
     assert solver_result.errors == []
     assert solver_result.exit_code == 0

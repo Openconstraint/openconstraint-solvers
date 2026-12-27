@@ -236,15 +236,16 @@ def test_wrong_solution_set(solutions, status, expected, complete, problem):
 BEST: dict = {"x": [1, 0, 0, 1, 0, 0, 1, 1], "_objective": 59}  # weight 26
 WORSE: dict = {"x": [1, 0, 0, 0, 0, 0, 0, 0], "_objective": 12}
 HEAVY: dict = {"x": [1] * 8, "_objective": 106}
+# CP-SAT prints 4 for 4.0.
+FOUR: dict = {"a": 2, "b": 6, "cost": 4, "_objective": 4}
 
 
 def test_optimum():
     check: Callable = checkers.check_optimal_solution
     assert check(answer([WORSE, BEST], "OPTIMAL_SOLUTION"), "knapsack") == []
     assert check(answer([], "UNSATISFIABLE"), "float_objective/lower") == []
-    # CP-SAT prints 4 for 4.0, and does not say that the optimum of a float objective is one.
-    four: dict = {"a": 2, "b": 6, "cost": 4, "_objective": 4}
-    assert check(answer([four], None), "float_objective/fewer", proven=False) == []
+    # CP-SAT does not say that the optimum of a float objective is one.
+    assert check(answer([FOUR], None), "float_objective/fewer", proven=False) == []
 
 
 @pytest.mark.parametrize(
@@ -272,10 +273,33 @@ def test_optimum():
             "float_objective/lower",
             "status UNKNOWN with 0 solutions, not unsatisfiable",
         ),
+        (
+            [FOUR | {"_objective": float("nan")}],
+            "OPTIMAL_SOLUTION",
+            "float_objective/fewer",
+            f"objective nan instead of 4.0: {FOUR | {'_objective': float('nan')}}",
+        ),
     ],
 )
 def test_wrong_optimum(solutions, status, case, problem):
     assert problem in checkers.check_optimal_solution(answer(solutions, status), case)
+
+
+@pytest.mark.parametrize(
+    "case, solution",
+    [
+        ("float_bound_opt/upper", {"x": 6.0, "cost": 3.0, "_objective": 6.0}),
+        ("float_objective/upper", {"a": 0.5, "b": 5.5, "cost": 3.0, "_objective": 3.0}),
+        (
+            "large_float_bound/excluding",
+            {"x": 999999.00005, "cost": 999999.5, "_objective": 999999.5},
+        ),
+    ],
+)
+def test_tolerance_is_not_for_integer_variables(case: str, solution: dict):
+    """The cost and the objective are right, but an integer variable has a float."""
+    solver_result: Result = answer([solution], "OPTIMAL_SOLUTION")
+    assert f"invalid: {solution}" in checkers.check_optimal_solution(solver_result, case)
 
 
 @pytest.mark.parametrize("sign", [1, -1])

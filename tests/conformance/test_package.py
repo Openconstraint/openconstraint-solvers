@@ -14,6 +14,7 @@ import pytest
 from conftest import MODELS
 
 from ocs.assemble import NAME
+from ocs.manifest import Component, Source
 from ocs.runner import Result, TreeTarget
 
 GECODE: str = "org.gecode.gecode"
@@ -80,8 +81,8 @@ def test_version_matches_pin(component, engine, tree, version):
 
 
 def test_every_component_has_licence_files(project, tree):
-    component: object
-    source: object
+    component: Component
+    source: Source
     path: str
     expected: str
     pin: str

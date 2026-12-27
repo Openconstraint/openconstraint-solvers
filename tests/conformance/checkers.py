@@ -103,13 +103,18 @@ def is_valid_linear01_solution(solution: dict) -> bool:
     )
 
 
+def _is_integer_in_domain(value: object, domain: range) -> TypeGuard[int]:
+    """Python finds 6.0 and True in a range of integers too, so look at the type."""
+    return type(value) is int and value in domain
+
+
 def _is_integer_sequence_in_domain(
     values: object, size: int, domain: range
 ) -> TypeGuard[Sequence[int]]:
     return (
         isinstance(values, Sequence)
         and len(values) == size
-        and all(type(v) is int and v in domain for v in values)
+        and all(_is_integer_in_domain(v, domain) for v in values)
     )
 
 
@@ -216,26 +221,32 @@ def evaluate_search_strategy_solution(solution: dict) -> int | None:
 def evaluate_float_bound_solution(
     solution: dict, sign: int, low_cost: float, high_cost: float
 ) -> int | None:
-    x: int = solution["x"]
+    x: object = solution["x"]
+    if not _is_integer_in_domain(x, range(11)):
+        return None
     cost: float = 0.5 * x
-    right: bool = x in range(11) and abs(solution["cost"] - cost) <= TOLERANCE
+    right: bool = abs(solution["cost"] - cost) <= TOLERANCE
     return sign * x if right and low_cost <= cost <= high_cost else None
 
 
 def evaluate_float_objective_solution(
     solution: dict, rate: float, fee: float, low_cost: float, high_cost: float, most: int
 ) -> float | None:
-    a: int = solution["a"]
-    b: int = solution["b"]
+    a: object = solution["a"]
+    b: object = solution["b"]
+    if not (_is_integer_in_domain(a, range(most + 1)) and _is_integer_in_domain(b, range(7))):
+        return None
     cost: float = rate * (a + b) + fee
-    right: bool = 0 <= a <= most and 0 <= b <= 6 and abs(solution["cost"] - cost) <= TOLERANCE
+    right: bool = abs(solution["cost"] - cost) <= TOLERANCE
     return cost if right and low_cost <= cost <= high_cost else None
 
 
 def evaluate_large_float_bound_solution(solution: dict, high_cost: float) -> float | None:
-    x: int = solution["x"]
+    x: object = solution["x"]
+    if not _is_integer_in_domain(x, range(1000001)):
+        return None
     cost: float = x + 0.5
-    right: bool = 0 <= x <= 1000000 and abs(solution["cost"] - cost) <= TOLERANCE
+    right: bool = abs(solution["cost"] - cost) <= TOLERANCE
     return cost if right and cost <= high_cost else None
 
 
@@ -318,7 +329,8 @@ def check_optimal_solution(solver_result, case: str, proven: bool = True) -> lis
             # An integer objective must be printed as one. CP-SAT prints 4 for 4.0.
             not isinstance(objective, int | float)
             or (type(last) is int and type(objective) is not int)
-            or abs(objective - last) > TOLERANCE
+            # Not "> TOLERANCE": every comparison with NaN is false, and NaN must not pass.
+            or not abs(objective - last) <= TOLERANCE
         ):
             validation_errors.append(f"objective {objective} instead of {last}: {solution}")
     if last is None or abs(last - optimum) > TOLERANCE:

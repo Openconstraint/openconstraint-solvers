@@ -401,6 +401,10 @@ Two GitHub behaviours matter here **[V]**:
 
 **Updates.** Every Sunday the workflow `Base image` runs `ocs update-base-image`. If Debian 13 slim has a new digest, the command copies the image to our registry and pins it. The workflow then opens a pull request. It adds the copy also if only that is missing. A new Debian release, such as 14, is never chosen automatically. The base image is not part of a component's key, so no solver is built again.
 
+The updater tries AWS ECR Public first, then [Google's mirror](https://docs.cloud.google.com/artifact-registry/docs/pull-cached-dockerhub-images) **[V]** at `mirror.gcr.io/library/debian`. If both tag lookups fail, it reads the index digest from the [Docker Official Images metadata for Debian 13 slim](https://raw.githubusercontent.com/docker-library/repo-info/refs/heads/master/repos/debian/remote/13-slim.md) **[V]**. With a digest from one of those sources, [Vultr's public cache](https://docs.vultr.com/products/orchestration/container-registry/dockerhub-proxy) **[V]** at `fra.vultrcr.com/docker.io/library/debian` is the final download source. On 2026-12-26 its Debian 13 slim index matched the digest in the official metadata **[T]**.
+
+The job log records the source of the resolved digest, errors that trigger fallbacks, and whether the image was copied or already available on GHCR. All copies use the resolved digest and preserve every platform. The manifest keeps the AWS repository and changes its digest only after the image is available on GHCR.
+
 Two things are still open **[O]**:
 
 - The first copy is made when the workflow first runs, on a Sunday or by hand with `gh workflow run base-image.yml`. Until then AWS is used, and a pull from our copy is untested.

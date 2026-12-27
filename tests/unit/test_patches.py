@@ -71,6 +71,44 @@ DETECTED_BY: dict[str, tuple[str, ...]] = {
     "gecode/patches/01-channel-set-to-booleans.patch": (
         "test_solution_set[gecode-prize_tour/little_time.json]",
     ),
+    # above_rounded also fails if the bounds leave no room for rounding. The other instances of
+    # price_alerts and gecode_large_loads also fail if the patch keeps the variable for the sum and
+    # puts its bound at the limit. gecode_large_loads and test_gecode_bound_that_leaves_one_value
+    # fail if that bound is 1e-9 beyond the limit. The last one passes without the patch, and fails
+    # without the rule for small terms. gecode_large_loads/cancelled also passes without the patch,
+    # and fails if the patch rounds the sum after every step. one_float does too, and fails if a
+    # bound leaves two neighbouring floats. largest and lowest pass without the patch as well, and
+    # fail without the check for the largest float. small_loads fails without the rule for small
+    # terms, and also if each small term is rounded up on its own. Gecode without the patch refuses
+    # opposite_loads. It fails if a large negative sum turns into -inf. The price_first cases of
+    # test_gecode_neighbouring_floats fail without the patch, and if it compares the float that
+    # is not printed. The condition_first cases pass without the patch. below_zero fails if a
+    # bound keeps no extra float.
+    "gecode/patches/02-strict-float-bounds.patch": (
+        "test_solution_set[gecode-float_ranking/two_scores.json]",
+        "test_solution_set[gecode-float_trend/half_units.json]",
+        "test_solution_set[gecode-gecode_large_loads/at_most.json]",
+        "test_solution_set[gecode-gecode_large_loads/below.json]",
+        "test_solution_set[gecode-gecode_large_loads/largest.json]",
+        "test_solution_set[gecode-gecode_large_loads/lowest.json]",
+        "test_solution_set[gecode-gecode_large_loads/opposite_loads.json]",
+        "test_solution_set[gecode-gecode_large_loads/small_loads.json]",
+        "test_solution_set[gecode-load_alarm/at_most_other.json]",
+        "test_solution_set[gecode-load_alarm/below_other.json]",
+        "test_solution_set[gecode-load_alarm/below_other_if_on.json]",
+        "test_solution_set[gecode-load_alarm/first_at_most.json]",
+        "test_solution_set[gecode-load_alarm/first_below.json]",
+        "test_solution_set[gecode-load_alarm/total_at_most.json]",
+        "test_solution_set[gecode-load_alarm/total_below.json]",
+        "test_solution_set[gecode-load_order/two.json]",
+        "test_solution_set[gecode-price_alerts/above.json]",
+        "test_solution_set[gecode-price_alerts/above_rounded.json]",
+        "test_solution_set[gecode-price_alerts/at_most.json]",
+        "test_solution_set[gecode-price_alerts/below.json]",
+        "test_gecode_bound_that_leaves_one_value",
+        "test_gecode_neighbouring_floats[above_zero-price_first]",
+        "test_gecode_neighbouring_floats[below_zero-price_first]",
+    ),
     "minizinc/patches/condition-decomposed-later.patch": (
         "test_solution_set[chuffed-filtered_items/zero.json]",
         "test_solution_set[highs-filtered_items/zero.json]",

@@ -1,5 +1,5 @@
 % Check monotone trends on half-unit float measurements.
-% Gecode 6.6.3 accepts wrong solutions when equal floats satisfy the negated reified bound.
+% Without our patch, Gecode 6.6.3 accepts every answer for two equal readings.
 include "decreasing.mzn";
 include "increasing.mzn";
 include "strictly_decreasing.mzn";

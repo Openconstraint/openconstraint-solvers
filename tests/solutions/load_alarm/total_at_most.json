@@ -1,0 +1,11 @@
+[
+{"alarm": false, "units": [1, 2]},
+{"alarm": false, "units": [2, 1]},
+{"alarm": false, "units": [2, 2]},
+{"alarm": true, "units": [0, 0]},
+{"alarm": true, "units": [0, 1]},
+{"alarm": true, "units": [0, 2]},
+{"alarm": true, "units": [1, 0]},
+{"alarm": true, "units": [1, 1]},
+{"alarm": true, "units": [2, 0]}
+]

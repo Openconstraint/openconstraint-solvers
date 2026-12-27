@@ -47,6 +47,14 @@ COUNTS = {
     "gecode_factors/multiples.json": 17,
     "gecode_guess/alternating.json": 2,
     "gecode_jobs/optional.json": 11,
+    "gecode_large_loads/at_most.json": 4,  # one answer for each choice of the two items
+    "gecode_large_loads/below.json": 4,
+    "gecode_large_loads/cancelled.json": 32,
+    "gecode_large_loads/largest.json": 2,
+    "gecode_large_loads/lowest.json": 2,
+    "gecode_large_loads/one_float.json": 8,
+    "gecode_large_loads/opposite_loads.json": 4,
+    "gecode_large_loads/small_loads.json": 16,
     "gecode_pairs/three.json": 6,
     "gecode_ranking/ties.json": 18,  # eight ways per tie and two unequal scores
     "gecode_rectangles/flexible.json": 11,
@@ -72,6 +80,14 @@ COUNTS = {
     "light_parity/none.json": 1,
     "light_parity/one_on.json": 1,
     "light_parity/three.json": 8,
+    "load_alarm/at_most_other.json": 9,  # one alarm for each pair of loads
+    "load_alarm/below_other.json": 9,
+    "load_alarm/below_other_if_on.json": 12,  # 9 with the alarm off, 3 with it on
+    "load_alarm/first_at_most.json": 9,
+    "load_alarm/first_below.json": 9,
+    "load_alarm/total_at_most.json": 9,
+    "load_alarm/total_below.json": 9,
+    "load_order/two.json": 9,  # one answer for each pair of loads
     "logic_gates/enabled.json": 1,
     "long_jump/negative.json": 8,
     "machine_assignment/five_jobs.json": 5,
@@ -96,6 +112,10 @@ COUNTS = {
     "powers/fixed_exponent_unsat.json": 0,
     "powers/positive.json": 9,
     "powers/signed.json": 20,
+    "price_alerts/above.json": 9,  # one alert for each pair of counts
+    "price_alerts/above_rounded.json": 9,
+    "price_alerts/at_most.json": 9,
+    "price_alerts/below.json": 9,
     "price_cap/capped.json": 7,
     "price_cap/loose.json": 3,
     "price_cap/signed.json": 7,

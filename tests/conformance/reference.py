@@ -11,9 +11,11 @@ these are still what the functions find. After adding an instance, store its sol
 
 import json
 from collections.abc import Callable, Iterable, Iterator, Sequence
+from fractions import Fraction
 from inspect import signature
 from itertools import combinations, compress, pairwise, permutations, product
 from math import gcd, prod
+from operator import mul
 from pathlib import Path
 
 from ocs.runner import decode
@@ -2072,6 +2074,13 @@ def gecode_roots(degree: int) -> Iterator[dict]:
                 yield {"number": number, "root": root}
 
 
+def gecode_large_loads(load: list[float], limit: float, strict: bool) -> Iterator[dict]:
+    # The loads are whole numbers, and Python's integers are exact, however large.
+    for taken in product(range(2), repeat=len(load)):
+        total: int = sum(map(mul, map(int, load), taken))
+        yield {"taken": taken, "within": total < limit if strict else total <= limit}
+
+
 def gecode_ranking(high: int) -> Iterator[dict]:
     for score in product(range(high + 1), repeat=2):
         for rank in permutations((0, 1)):
@@ -2409,6 +2418,30 @@ def lift_stops(
         wait: int = seconds // stops if stops > 0 else -(seconds // -stops)
         if wait >= least:
             yield {"floor": floor, "wait": wait, "rest": seconds - stops * wait if with_rest else 0}
+
+
+def load_alarm(
+    high: int, weight: list[float], limit: float, strict: bool, one_way: bool
+) -> Iterator[dict]:
+    for a, b, alarm in product(range(high + 1), range(high + 1), (False, True)):
+        total: float = (weight[0] * a + weight[1] * b) / 2
+        met: bool = total < limit if strict else total <= limit
+        if alarm == met or one_way and met:
+            yield {"units": [a, b], "alarm": alarm}
+
+
+def load_order(high: int) -> Iterator[dict]:
+    for a, b in product(range(high + 1), repeat=2):
+        yield {"units": [a, b], "more": a > b, "at_most": a <= b}
+
+
+def price_alerts(most: int, price: list[float], limit: float, rule: str) -> Iterator[dict]:
+    # Exact decimals: Fraction(0.1) would be the binary number next to 0.1.
+    exact: list[Fraction] = [Fraction(str(p)) for p in price]
+    for count in product(range(most + 1), repeat=len(price)):
+        beyond: Fraction = sum(map(mul, exact, count)) - Fraction(str(limit))
+        alert: bool = {"at most": beyond <= 0, "below": beyond < 0, "above": beyond > 0}[rule]
+        yield {"count": count, "alert": alert}
 
 
 if __name__ == "__main__":

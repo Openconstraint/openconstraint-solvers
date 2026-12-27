@@ -1,10 +1,10 @@
-# Every Sunday: looks for a newer Debian 13 image, copies it to our registry, and opens a pull
+# Every day: looks for a newer Debian 13 image, copies it to our registry, and opens a pull
 # request that pins it. The merge queue then tests it. Nothing is merged automatically.
 name: Base image
 
 on:
   schedule:
-    - cron: "23 5 * * 0" # Sunday, 05:23 UTC
+    - cron: "45 8 * * *" # Every day, 08:45 UTC
   workflow_dispatch:
 
 permissions: {}
@@ -39,22 +39,34 @@ jobs:
       - name: Open a pull request if there is a newer image
         env:
           GH_TOKEN: ${{ github.token }}
-          BRANCH: update/base-image
+          BRANCH_PREFIX: update/base-image
           TITLE: "build: update the Debian base image"
           BODY: >-
             Pins the newest Debian 13 slim image, which is already copied to our registry. No
             solver is built again. Approve the workflow run to start the checks, then add this to
-            the merge queue, which tests it with Docker and Podman.
+            the merge queue, which tests it with Docker and Podman. Close any older update pull
+            request, which this one replaces.
         run: |
           if git diff --quiet -- toolchains.toml; then
             exit 0
           fi
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git switch -c "$BRANCH"
-          git commit -m "$TITLE" -- toolchains.toml
-          gh auth setup-git
-          git push --force origin "$BRANCH"
-          if [ -z "$(gh pr list --head "$BRANCH" --state open --json number --jq '.[].number')" ]; then
-            gh pr create --base master --head "$BRANCH" --title "$TITLE" --body "$BODY"
+          # One branch and one pull request for each image. A branch is never pushed to again, so
+          # an open pull request keeps its checks, its approval and its place in the merge queue.
+          digest=$(sed -n 's/^base_image .*@sha256:\([0-9a-f]\{12\}\).*/\1/p' toolchains.toml)
+          branch="$BRANCH_PREFIX-${digest:?}"
+          # `--head` also finds branches of this name in forks. The search is not inside the `if`,
+          # where its failure would look like "no pull request".
+          existing=$(gh pr list --head "$branch" --base master --state all \
+            --json number,isCrossRepository --jq '.[] | select(.isCrossRepository | not) | .number')
+          if [ -n "$existing" ]; then
+            exit 0
           fi
+          gh auth setup-git
+          if ! git ls-remote --exit-code origin "refs/heads/$branch" > /dev/null; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git switch -c "$branch"
+            git commit -m "$TITLE" -- toolchains.toml
+            git push origin "$branch"
+          fi
+          gh pr create --base master --head "$branch" --title "$TITLE" --body "$BODY"

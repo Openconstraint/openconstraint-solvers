@@ -85,10 +85,10 @@ def test_each_workflow_has_its_own_trigger():
     assert WORKFLOWS["full-tests.yml"][True] == {"workflow_dispatch": None}
 
 
-def test_the_base_image_is_updated_on_sundays_through_a_pull_request():
+def test_the_base_image_is_updated_every_day_through_a_pull_request():
     workflow: dict = WORKFLOWS["base-image.yml"]
     schedule: list[dict[str, str]] = workflow[True]["schedule"]
-    assert [entry["cron"].split()[2:] for entry in schedule] == [["*", "*", "0"]]
+    assert [entry["cron"].split()[2:] for entry in schedule] == [["*", "*", "*"]]
     assert set(workflow[True]) == {"schedule", "workflow_dispatch"}
     # Only this job may write, and only when it runs the code on `master`.
     assert workflow["permissions"] == {}

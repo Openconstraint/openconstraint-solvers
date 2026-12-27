@@ -9,7 +9,14 @@ from pathlib import Path
 
 from ocs.engine import Engine, EngineError
 from ocs.keys import component_files, component_keys, component_tag
-from ocs.manifest import Component, Toolchain, build_order, load_components, load_toolchain
+from ocs.manifest import (
+    Component,
+    Source,
+    Toolchain,
+    build_order,
+    load_components,
+    load_toolchain,
+)
 from ocs.sources import extract_licenses, fetch, license_problems
 
 
@@ -27,51 +34,58 @@ class Project:
 
 
 def load_project(root: Path) -> Project:
-    components = load_components(root / "components")
-    toolchain = load_toolchain(root / "toolchains.toml")
-    keys = component_keys(components, toolchain)
+    components: dict[str, Component] = load_components(root / "components")
+    toolchain: Toolchain = load_toolchain(root / "toolchains.toml")
+    keys: dict[str, str] = component_keys(components, toolchain)
     return Project(root, components, toolchain, keys, root / ".ocs")
 
 
 def prepare_context(project: Project, name: str, dep_files: dict[str, Path], dest: Path) -> None:
     """Collect everything the build needs, since it has no network."""
-    component = project.components[name]
-    cache = project.work / "sources"
+    component: Component = project.components[name]
+    cache: Path = project.work / "sources"
+    path: Path
     for path in component_files(component):
-        target = dest / path
+        target: Path = dest / path
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(component.dir / path, target)
     extract_licenses(component, cache, dest / "licenses")
+    need: str
     # What a component needs can be linked into it, and its image is also published on its own.
     for need in build_order(project.components, [name])[:-1]:
         extract_licenses(project.components[need], cache, dest / "licenses" / name / "contains")
     (dest / "sources").mkdir()
+    source: Source
     for source in component.sources:
         shutil.copyfile(fetch(source, cache), dest / "sources" / f"{source.name}.tar.gz")
+    files: Path
     for need, files in dep_files.items():
         shutil.copytree(files, dest / "deps" / need, symlinks=True)
 
 
 def _build(project: Project, name: str, engine: Engine, tag: str, push: bool) -> None:
-    work = project.work / "work"
+    work: Path = project.work / "work"
     work.mkdir(parents=True, exist_ok=True)
+    directory: str
     with tempfile.TemporaryDirectory(dir=work, prefix=f"{name}-") as directory:
-        dep_files = {}
+        dep_files: dict[str, Path] = {}
+        need: str
         for need in project.components[name].needs:
-            need_tag = build_component(project, need, engine, push=push)
+            need_tag: str = build_component(project, need, engine, push=push)
             dep_files[need] = Path(directory, "deps", need)
             engine.export(need_tag, "/dev-files", dep_files[need])
-        context = Path(directory, "context")
+        context: Path = Path(directory, "context")
         prepare_context(project, name, dep_files, context)
         print(f"{name}: building {tag}", flush=True)
-        jobs = str(os.cpu_count() or 1)
-        build_args = {"BUILD_IMAGE": project.toolchain.build_image, "JOBS": jobs}
+        jobs: str = str(os.cpu_count() or 1)
+        build_args: dict[str, str] = {"BUILD_IMAGE": project.toolchain.build_image, "JOBS": jobs}
         engine.build(context, tag, build_args=build_args)
 
 
 def _refuse_unlicensed(project: Project, name: str) -> None:
     # What a component needs can be linked into it, so those licences count too.
-    problems = []
+    problems: list[str] = []
+    part: str
     for part in build_order(project.components, [name]):
         problems += license_problems(project.components[part], project.toolchain)
     if problems:
@@ -89,7 +103,7 @@ def pull_if_possible(engine: Engine, tag: str) -> bool:
 
 def build_component(project: Project, name: str, engine: Engine, *, push: bool = False) -> str:
     """Make sure the component's image exists locally, and in the registry too if push is set."""
-    tag = component_tag(project.components[name], project.toolchain, project.keys[name])
+    tag: str = component_tag(project.components[name], project.toolchain, project.keys[name])
     if push:
         _refuse_unlicensed(project, name)
         # A published image is never replaced: others may already have used it. So this stops when

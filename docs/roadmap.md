@@ -34,7 +34,7 @@ Prove the whole pipeline with the fewest parts: MiniZinc, CBC, Gecode and Chuffe
 
 | Criterion | Proof |
 |---|---|
-| Declared cases pass | `ocs test`: `tests/conformance/test_solvers.py` |
+| Declared cases pass | `ocs test`: `tests/conformance/` |
 | Docker, Podman, archive | `ocs test --target docker`, `podman` and `archive`. The archive is unpacked to a new directory with a space in its name |
 | Restricted settings | `test_restrictions_are_in_force` looks from inside the container, and every container test runs with these settings |
 | Rebuilds | `test_recipe_change_rebuilds_component_and_dependents_only` |

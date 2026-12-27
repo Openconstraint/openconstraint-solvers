@@ -4,12 +4,26 @@ import json
 import os
 import subprocess
 from pathlib import Path
+from typing import TypedDict
 
 import pytest
 import yaml
 
 WORKFLOW: Path = Path(__file__).parents[2] / ".github" / "workflows" / "base-image.yml"
-STEP: dict
+
+
+class Step(TypedDict):
+    name: str
+    env: dict[str, object]
+    run: str
+
+
+class PullRequestFields(TypedDict, total=False):
+    base: str
+    fork: bool
+
+
+STEP: Step
 (STEP,) = [
     step
     for step in yaml.safe_load(WORKFLOW.read_text())["jobs"]["update"]["steps"]
@@ -61,7 +75,7 @@ def toolchains(digest: str) -> str:
 class Repository:
     """An `origin` with `master`, and a fresh clone of it for each run of the step."""
 
-    def __init__(self, root: Path):
+    def __init__(self, root: Path) -> None:
         self.root: Path = root
         self.origin: Path = root / "origin.git"
         self.prs: Path = root / "prs"
@@ -92,7 +106,7 @@ class Repository:
         self.git(seed, "push", "--quiet", "origin", "HEAD:master")
 
     def git(self, directory: Path, *arguments: str) -> str:
-        done: subprocess.CompletedProcess = subprocess.run(
+        done: subprocess.CompletedProcess[str] = subprocess.run(
             ["git", *arguments],
             cwd=directory,
             env=self.env,
@@ -129,7 +143,7 @@ class Repository:
         # Each run is on another day, so a commit made again is another commit.
         self.runs += 1
         date: str = f"@{1_800_000_000 + self.runs * 86_400} +0000"
-        done: subprocess.CompletedProcess = subprocess.run(
+        done: subprocess.CompletedProcess[str] = subprocess.run(
             ["bash", "-e", "-c", STEP["run"]],
             cwd=directory,
             env={
@@ -161,19 +175,19 @@ def repository(tmp_path: Path) -> Repository:
     return Repository(tmp_path)
 
 
-def test_without_a_new_image_nothing_happens(repository: Repository):
+def test_without_a_new_image_nothing_happens(repository: Repository) -> None:
     repository.run(PINNED)
     assert set(repository.branches()) == {"master"}
     assert repository.calls.read_text() == ""
 
 
-def test_a_new_image_gets_its_own_branch_and_pull_request(repository: Repository):
+def test_a_new_image_gets_its_own_branch_and_pull_request(repository: Repository) -> None:
     repository.run(NEW)
     assert set(repository.branches()) == {"master", NEW_BRANCH}
     assert repository.created() == [NEW_BRANCH]
 
 
-def test_an_open_pull_request_is_never_pushed_to(repository: Repository):
+def test_an_open_pull_request_is_never_pushed_to(repository: Repository) -> None:
     repository.run(NEW)
     before: dict[str, str] = repository.branches()
     repository.add_pull_request(NEW_BRANCH, "open")
@@ -182,14 +196,14 @@ def test_an_open_pull_request_is_never_pushed_to(repository: Repository):
     assert repository.created() == [NEW_BRANCH]
 
 
-def test_a_closed_pull_request_is_not_opened_again(repository: Repository):
+def test_a_closed_pull_request_is_not_opened_again(repository: Repository) -> None:
     repository.add_pull_request(NEW_BRANCH, "closed")
     repository.run(NEW)
     assert set(repository.branches()) == {"master"}
     assert repository.created() == []
 
 
-def test_a_failed_search_for_pull_requests_stops_the_step(repository: Repository):
+def test_a_failed_search_for_pull_requests_stops_the_step(repository: Repository) -> None:
     repository.add_pull_request(NEW_BRANCH, "closed")
     repository.run(NEW, list_status=4)
     assert set(repository.branches()) == {"master"}
@@ -197,14 +211,18 @@ def test_a_failed_search_for_pull_requests_stops_the_step(repository: Repository
 
 
 @pytest.mark.parametrize("other", [{"fork": True}, {"base": "release"}], ids=["fork", "base"])
-def test_an_unrelated_pull_request_does_not_block_the_update(repository: Repository, other: dict):
+def test_an_unrelated_pull_request_does_not_block_the_update(
+    repository: Repository, other: PullRequestFields
+) -> None:
     repository.add_pull_request(NEW_BRANCH, "closed", **other)
     repository.run(NEW)
     assert set(repository.branches()) == {"master", NEW_BRANCH}
     assert repository.created() == [NEW_BRANCH]
 
 
-def test_a_branch_without_a_pull_request_gets_one_and_is_not_pushed_again(repository: Repository):
+def test_a_branch_without_a_pull_request_gets_one_and_is_not_pushed_again(
+    repository: Repository,
+) -> None:
     repository.run(NEW)
     before: dict[str, str] = repository.branches()
     repository.run(NEW)  # as if creating the pull request had failed the first time
@@ -212,7 +230,7 @@ def test_a_branch_without_a_pull_request_gets_one_and_is_not_pushed_again(reposi
     assert repository.created() == [NEW_BRANCH, NEW_BRANCH]
 
 
-def test_a_branch_whose_name_only_ends_the_same_does_not_count(repository: Repository):
+def test_a_branch_whose_name_only_ends_the_same_does_not_count(repository: Repository) -> None:
     other: str = f"backup/{NEW_BRANCH}"
     repository.git(repository.origin, "branch", other, "master")
     repository.run(NEW)
@@ -220,7 +238,7 @@ def test_a_branch_whose_name_only_ends_the_same_does_not_count(repository: Repos
     assert repository.created() == [NEW_BRANCH]
 
 
-def test_a_newer_image_leaves_the_older_branch_alone(repository: Repository):
+def test_a_newer_image_leaves_the_older_branch_alone(repository: Repository) -> None:
     repository.run(NEW)
     before: dict[str, str] = repository.branches()
     repository.add_pull_request(NEW_BRANCH, "open")

@@ -79,8 +79,7 @@ dist/Containerfile       assembles runtime and dist images
 src/ocs/                 Python CLI, developer and CI use only
 tests/
   models/                one directory for each model: model.mzn, and a JSON file for each instance
-  solutions/             all solutions of each instance
-  conformance/           conformance cases and solution checkers
+  conformance/           conformance cases, brute force and solution checkers
   unit/                  fast tests of ocs itself
 docs/
 ```
@@ -208,7 +207,7 @@ Since the same day, three changes make the runs shorter:
 
 In the [first complete run](https://github.com/Openconstraint/openconstraint-solvers/actions/runs/51756087543) `test` took 7.7 min for Docker, 8.2 min for Podman and 5.0 min for the archive. The whole run took 22.2 minutes, 13.5 of them to build OR-Tools, which that pull request changes. The [last run before](https://github.com/Openconstraint/openconstraint-solvers/actions/runs/51689673080) took 30.6 minutes without OR-Tools **[T]**. A run without a changed component should need about 10 minutes **[A]**.
 
-**When the full run happens.** The maintainer decided on 2026-12-25 that a push to a pull request runs only lint, unit tests and licences, which take about 40 s **[T]**. The builds and the conformance tests, for Docker, Podman and the archive, run:
+**When the full run happens.** The maintainer decided on 2026-12-25 that a push to a pull request runs only lint, type check, unit tests and licences, which take about 40 s **[T]**. The builds and the conformance tests, for Docker, Podman and the archive, run:
 
 - **in the [merge queue](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/configuring-pull-request-merges/managing-a-merge-queue)**, on the changes together with the latest `master`. GitHub merges a pull request only if they pass.
 - on `master` after the merge. Only this run can publish components, and it publishes the images that it tested.
@@ -370,7 +369,7 @@ Conformance cases for each solver, filtered by its declared capabilities:
 8. Integer, float and set variables where supported
 9. Regression models from upstream bug reports
 
-**Stored solutions.** Small models have several instances, with their data in `tests/models/<model>/<instance>.json`. MiniZinc and Python read the same file, so no data is written twice. `tests/conformance/reference.py` finds all solutions by trying all values, without MiniZinc or a solver, and stores them in `tests/solutions/`. The unit tests check that the files still hold what it finds, and the conformance tests compare every solver with them. An instance whose name ends in `_unsat` has no solution.
+**Brute force.** Small models have several instances, with their data in `tests/models/<model>/<instance>.json`. MiniZinc and Python read the same file, so no data is written twice. `../tests/conformance/brute_force` finds all solutions by trying all values, without MiniZinc or a solver, and the conformance tests compare every solver with them. Nothing is stored: all instances take under 2 s. For an optimisation, the tests check every solution and the optimum, which the unit tests confirm. An instance whose name ends in `_unsat` has no solution.
 
 An undeclared capability is tested too: the solver must fail clearly or return `UNKNOWN`, never a wrong answer. Solutions are checked independently, because two solvers agreeing is not proof.
 
@@ -399,7 +398,9 @@ Two GitHub behaviours matter here **[V]**:
 
 **A copy in our registry.** The AWS public registry limits anonymous pulls. On 2026-12-25 it refused one with `toomanyrequests: Data limit exceeded`, and a [run on `master`](https://github.com/Openconstraint/openconstraint-solvers/actions/runs/51765068988) failed **[T]**. `ocs assemble` therefore builds from the first of these that it finds: a local image, our copy `ghcr.io/openconstraint/minizinc-solvers/base-image`, the image at AWS. All have the same digest, so the content is the same. AWS stays the fallback, because our copy needs a login, as our components do.
 
-**Updates.** Every day at 08:45 UTC the workflow `Base image` runs `ocs update-base-image`. If Debian 13 slim has a new digest, the command copies the image to our registry and pins it. The workflow then opens a pull request from a branch named after the image, `update/base-image-<start of the digest>`. It never pushes to that branch again, so an open pull request keeps its checks, its approval and its place in the merge queue. A newer image gets a new pull request, and the older one is closed by hand. The command adds the copy also if only that is missing. A new Debian release, such as 14, is never chosen automatically. The base image is not part of a component's key, so no solver is built again.
+**Updates.** Every day at 03:43 in the `Europe/Berlin` time zone, the workflow `Base image` runs `ocs update-base-image`. If Debian 13 slim has a new digest, the command copies the image to our registry and pins it. The workflow then opens a pull request from a branch named after the image, `update/base-image-<start of the digest>`. It never pushes to that branch again, so an open pull request keeps its checks, its approval and its place in the merge queue. A newer image gets a new pull request, and the older one is closed by hand. The command adds the copy also if only that is missing. A new Debian release, such as 14, is never chosen automatically. The base image is not part of a component's key, so no solver is built again.
+
+Run `just run-base-image` to start the workflow manually on `master`.
 
 The run is daily because GitHub can [delay or drop a scheduled run](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows) **[V]**. The weekly run of 2026-12-27 had not started two hours after its time **[T]**.
 

@@ -1,7 +1,7 @@
 """Reproductions on the pinned builds, 2026-12-25. See docs/solver-matrix.md.
 
-Each entry identifies one instance, the affected solvers and the observed result.
-A model without data files has only its name.
+Each entry identifies one case, the affected solvers and the observed result.
+A case is an instance with data, or the name of a model or of a search strategy.
 Check the result before marking the assertion so a crash cannot hide behind a
 wrong-answer mark. A fix gives a strict XPASS until the entry is removed.
 """
@@ -10,133 +10,318 @@ import pytest
 
 from ocs.runner import Result
 
-ENUMERATING = {"chuffed", "gecode", "picat", "picat-cp"}
-MIP = {"cbc", "highs", "scip"}
-ALL = ENUMERATING | MIP
+ENUMERATING: set[str] = {"chuffed", "gecode", "picat", "picat-cp"}
+MIP: set[str] = {"cbc", "highs", "scip"}
+ALL: set[str] = ENUMERATING | MIP
 # Not in a group: it does not share all their failures, so each entry that it shares names it.
-CP_SAT = {"or-tools"}
+CP_SAT: set[str] = {"or-tools"}
 
-# These runs finish normally but return the wrong set. Counts include invalid solutions.
-WRONG_ANSWERS = {
-    "column_order/binary.json": ({"scip"}, 1, "columns out of order"),
-    "mailing_list/outside.json": ({"gecode"}, 4, "roots drops values above the image"),
-    "marked_columns/one_column.json": (ALL | CP_SAT, 1, "orbitope ignores an empty row"),
-    "phone_lines/steiner.json": ({"chuffed"}, 52, "invalid trees and costs"),
-    "round_trip/extra_town_unsat.json": ({"picat"}, 1, "subcircuit leaves the graph"),
-    "round_trip/outside_unsat.json": (MIP, 1, "subcircuit leaves the graph"),
-    "seat_swap/outside.json": (ENUMERATING | CP_SAT, 9, "symmetric inverse outside the index set"),
-    "set_order/singletons.json": ({"gecode"}, 16, "sets compared in bit order"),
-    "van_loads/zero_based.json": ({"picat"}, 1, "loads shifted by one bin"),
-    "water_supply/directed_tree.json": ({"chuffed"}, 2, "wrong root of directed tree"),
+# Case, solvers, reason, and the exit code, status and number of solutions that we observed.
+# A wrong set of solutions gives no status from the MIP solvers, which cannot look for all of them.
+# Counts include invalid solutions.
+KNOWN_FAILURES: tuple[tuple[str, set[str], str, int, str | None, int], ...] = (
+    # Wrong sets of solutions.
+    ("column_order/binary.json", {"scip"}, "columns out of order", 0, None, 1),
+    (
+        "island_bridges/no_circle.json",
+        {"chuffed"},
+        "dag loses disconnected graphs",
+        0,
+        "ALL_SOLUTIONS",
+        10,
+    ),
+    (
+        "island_bridges/no_circle.json",
+        {"gecode", "picat", "picat-cp"} | CP_SAT,
+        "dag accepts missing edge sources",
+        0,
+        "ALL_SOLUTIONS",
+        26,
+    ),
+    (
+        "mailing_list/outside.json",
+        {"gecode"},
+        "roots drops values above the image",
+        0,
+        "ALL_SOLUTIONS",
+        4,
+    ),
+    (
+        "marked_columns/one_column.json",
+        ENUMERATING | CP_SAT,
+        "orbitope ignores an empty row",
+        0,
+        "ALL_SOLUTIONS",
+        1,
+    ),
+    ("marked_columns/one_column.json", MIP, "orbitope ignores an empty row", 0, None, 1),
+    ("phone_lines/steiner.json", {"chuffed"}, "invalid trees and costs", 0, "ALL_SOLUTIONS", 52),
+    (
+        "round_trip/extra_town_unsat.json",
+        {"picat"},
+        "subcircuit leaves the graph",
+        0,
+        "ALL_SOLUTIONS",
+        1,
+    ),
+    ("round_trip/outside_unsat.json", MIP, "subcircuit leaves the graph", 0, None, 1),
+    (
+        "seat_swap/outside.json",
+        ENUMERATING | CP_SAT,
+        "symmetric inverse outside the index set",
+        0,
+        "ALL_SOLUTIONS",
+        9,
+    ),
+    ("set_order/singletons.json", {"gecode"}, "sets compared in bit order", 0, "ALL_SOLUTIONS", 16),
+    ("van_loads/zero_based.json", {"picat"}, "loads shifted by one bin", 0, "ALL_SOLUTIONS", 1),
+    (
+        "water_supply/directed_tree.json",
+        {"chuffed"},
+        "wrong root of directed tree",
+        0,
+        "ALL_SOLUTIONS",
+        2,
+    ),
+    # Each of these has at least one solution.
+    (
+        "code_pair/rejected.json",
+        ALL | CP_SAT,
+        "negated nondeterministic MDD",
+        0,
+        "UNSATISFIABLE",
+        0,
+    ),
+    ("guest_numbers/negative.json", {"picat"}, "negative seq_precede_chain", 0, "UNSATISFIABLE", 0),
+    (
+        "meeting_room/both_empty.json",
+        {"chuffed"},
+        "strict disjunction of empty tasks",
+        0,
+        "UNSATISFIABLE",
+        0,
+    ),
+    (
+        "optional_trip/two_towns.json",
+        {"picat"},
+        "optional circuit loses both tours",
+        0,
+        "UNSATISFIABLE",
+        0,
+    ),
+    # No answer.
+    ("division_mixed", CP_SAT, "divisor of mod that can be negative", 0, "UNKNOWN", 0),
+    ("division_neg_divisor", CP_SAT, "divisor of mod that can be negative", 0, "UNKNOWN", 0),
+    ("division_neg_var_divisor", CP_SAT, "divisor of mod that can be negative", 0, "UNKNOWN", 0),
+    (
+        "excluded_price/fixed.json",
+        {"picat", "picat-cp"},
+        "constant set membership",
+        0,
+        "UNKNOWN",
+        0,
+    ),
+    ("last_shift/guess.json", {"picat"}, "nondeterministic automaton", 0, "UNKNOWN", 0),
+    (
+        "optional_shirt_order/shortage_unsat.json",
+        {"picat"},
+        "impossible optional counts",
+        0,
+        "UNKNOWN",
+        0,
+    ),
+    ("pen_pals/unequal_unsat.json", {"picat"}, "unequal inverse ranges", 0, "UNKNOWN", 0),
+    ("powers/positive.json", {"picat-cp"}, "variable exponent in pow", 0, "UNKNOWN", 0),
+    ("powers/signed.json", {"picat-cp"}, "variable exponent in pow", 0, "UNKNOWN", 0),
+    ("quotient/negative_mod.json", CP_SAT, "divisor of mod that can be negative", 0, "UNKNOWN", 0),
+    (
+        "round_trip/extra_town_unsat.json",
+        CP_SAT,
+        "subcircuit without a possible next town",
+        0,
+        "UNKNOWN",
+        0,
+    ),
+    (
+        "round_trip/outside_unsat.json",
+        CP_SAT,
+        "subcircuit without a possible next town",
+        0,
+        "UNKNOWN",
+        0,
+    ),
+    ("shirt_order/shortage_unsat.json", {"picat"}, "impossible counts", 0, "UNKNOWN", 0),
+    (
+        "team_skills/no_skills.json",
+        {"picat", "picat-cp"},
+        "empty linear sum for card of empty set",
+        0,
+        "UNKNOWN",
+        0,
+    ),
+    ("powers/positive.json", {"picat"}, "pow writes debug text to stdout", 1, "UNKNOWN", 0),
+    ("powers/signed.json", {"picat"}, "pow writes debug text to stdout", 1, "UNKNOWN", 0),
+    # Errors.
+    (
+        "club_quorum/too_many_unsat.json",
+        {"chuffed"},
+        "count above the array length",
+        1,
+        "ERROR",
+        0,
+    ),
+    ("excluded_price/fixed.json", {"chuffed"}, "unexpected test in FlatZinc", 1, "ERROR", 0),
+    ("first_index/negative.json", {"gecode"}, "negative index in inverse", 1, "ERROR", 0),
+    ("first_match/negative.json", {"gecode"}, "negative index in argmax", 1, "ERROR", 0),
+    ("gift_exchange/negative.json", {"gecode"}, "negative index in inverse", 1, "ERROR", 0),
+    ("last_shift/paid.json", {"chuffed"}, "cost_regular", 1, "ERROR", 0),
+    ("long_jump/negative.json", {"gecode"}, "negative index in arg_min/arg_max", 1, "ERROR", 0),
+    ("mailing_list/no_club.json", CP_SAT, "set variable without a possible element", 1, "ERROR", 0),
+    ("pen_pals/outside.json", CP_SAT, "global_cardinality without values", 1, "ERROR", 0),
+    (
+        "power_lines/spanning.json",
+        {"chuffed"},
+        "variable root in directed spanning tree",
+        1,
+        "ERROR",
+        0,
+    ),
+    (
+        "power_lines/steiner.json",
+        {"chuffed"},
+        "variable root in directed Steiner tree",
+        1,
+        "ERROR",
+        0,
+    ),
+    (
+        "powers/signed.json",
+        {"chuffed"},
+        "int_pow requires positive base and exponent",
+        1,
+        "ERROR",
+        0,
+    ),
+    ("price_lookup/gap_unsat.json", {"chuffed"}, "element with no possible value", 1, "ERROR", 0),
+    ("road_trip/directed_cost.json", {"chuffed"}, "bounded directed path", 1, "ERROR", 0),
+    (
+        "search_strategy/bool_search_random",
+        {"chuffed"},
+        "indomain_random unsupported",
+        1,
+        "ERROR",
+        0,
+    ),
+    ("search_strategy/indomain_middle", {"chuffed"}, "indomain_middle unsupported", 1, "ERROR", 0),
+    ("search_strategy/indomain_random", {"chuffed"}, "indomain_random unsupported", 1, "ERROR", 0),
+    ("search_strategy/restart_geometric", CP_SAT, "float literal in annotation", 1, "ERROR", 0),
+    ("search_strategy_opt/restart_geometric", CP_SAT, "float literal in annotation", 1, "ERROR", 0),
+    # MiniZinc rejects the model during flattening before starting the solver.
+    (
+        "reified_nvalue/three_items.json",
+        CP_SAT,
+        "ortools_nvalue has no reified form",
+        1,
+        None,
+        0,
+    ),
+    (
+        "reified_sets/partition.json",
+        {"gecode"} | CP_SAT,
+        "fzn_disjoint has no reified form",
+        1,
+        None,
+        0,
+    ),
+    # These print solutions before the error.
+    ("first_index/fixed_place.json", CP_SAT, "fixed position in arg_max", 1, "ERROR", 2),
+    ("score_ranking/fixed_lowest.json", CP_SAT, "fixed position in arg_min", 1, "ERROR", 2),
+    # Restarts.
+    (
+        "search_strategy/restart_luby",
+        {"gecode"},
+        "restart loops after first solution under -a",
+        0,
+        None,
+        1,
+    ),
+    (
+        "search_strategy/restart_geometric",
+        {"gecode"},
+        "restart loops after first solution under -a",
+        0,
+        None,
+        1,
+    ),
+    (
+        "search_strategy/restart_linear",
+        {"gecode"},
+        "restart loops after first solution under -a",
+        0,
+        None,
+        1,
+    ),
+    (
+        "search_strategy/restart_constant",
+        {"gecode"},
+        "restart loops after first solution under -a",
+        0,
+        None,
+        1,
+    ),
+    # CP-SAT 9.15 prints floats with six digits, so this cost of 1000000.5 becomes 1e+06.
+    ("large_float_bound/exact", CP_SAT, "prints floats with six digits", 0, None, 1),
+)
+
+BY_CASE: dict[tuple[str, str], tuple[str, int, str | None, int]] = {
+    (case, solver): (reason, exit_code, status, count)
+    for case, solvers, reason, exit_code, status, count in KNOWN_FAILURES
+    for solver in solvers
 }
 
-# Each of these has at least one solution.
-FALSE_UNSAT = {
-    "code_pair/rejected.json": (ALL | CP_SAT, "negated nondeterministic MDD"),
-    "guest_numbers/negative.json": ({"picat"}, "negative seq_precede_chain"),
-    "meeting_room/both_empty.json": ({"chuffed"}, "strict disjunction of empty tasks"),
-    "optional_trip/two_towns.json": ({"picat"}, "optional circuit loses both tours"),
-}
-
-UNKNOWN = {
-    "division_mixed": (CP_SAT, "divisor of mod that can be negative"),
-    "division_neg_divisor": (CP_SAT, "divisor of mod that can be negative"),
-    "division_neg_var_divisor": (CP_SAT, "divisor of mod that can be negative"),
-    "excluded_price/fixed.json": ({"picat", "picat-cp"}, "constant set membership"),
-    "last_shift/guess.json": ({"picat"}, "nondeterministic automaton"),
-    "optional_shirt_order/shortage_unsat.json": ({"picat"}, "impossible optional counts"),
-    "pen_pals/unequal_unsat.json": ({"picat"}, "unequal inverse ranges"),
-    "powers/positive.json": ({"picat-cp"}, "variable exponent in pow"),
-    "powers/signed.json": ({"picat-cp"}, "variable exponent in pow"),
-    "quotient/negative_mod.json": (CP_SAT, "divisor of mod that can be negative"),
-    "round_trip/extra_town_unsat.json": (CP_SAT, "subcircuit without a possible next town"),
-    "round_trip/outside_unsat.json": (CP_SAT, "subcircuit without a possible next town"),
-    "shirt_order/shortage_unsat.json": ({"picat"}, "impossible counts"),
-    "team_skills/no_skills.json": ({"picat", "picat-cp"}, "empty linear sum for card of empty set"),
-}
-
-ERRORS = {
-    "club_quorum/too_many_unsat.json": ({"chuffed"}, "count above the array length"),
-    "excluded_price/fixed.json": ({"chuffed"}, "unexpected test in FlatZinc"),
-    "first_index/negative.json": ({"gecode"}, "negative index in inverse"),
-    "first_match/negative.json": ({"gecode"}, "negative index in argmax"),
-    "gift_exchange/negative.json": ({"gecode"}, "negative index in inverse"),
-    "last_shift/paid.json": ({"chuffed"}, "cost_regular"),
-    "long_jump/negative.json": ({"gecode"}, "negative index in arg_min/arg_max"),
-    "mailing_list/no_club.json": (CP_SAT, "set variable without a possible element"),
-    "pen_pals/outside.json": (CP_SAT, "global_cardinality without values"),
-    "power_lines/spanning.json": ({"chuffed"}, "variable root in directed spanning tree"),
-    "power_lines/steiner.json": ({"chuffed"}, "variable root in directed Steiner tree"),
-    "powers/signed.json": ({"chuffed"}, "int_pow requires positive base and exponent"),
-    "price_lookup/gap_unsat.json": ({"chuffed"}, "element with no possible value"),
-    "road_trip/directed_cost.json": ({"chuffed"}, "bounded directed path"),
-    "search_strategy/bool_search_random": ({"chuffed"}, "indomain_random unsupported"),
-    "search_strategy/indomain_middle": ({"chuffed"}, "indomain_middle unsupported"),
-    "search_strategy/indomain_random": ({"chuffed"}, "indomain_random unsupported"),
-    "search_strategy/restart_geometric": (CP_SAT, "float literal in annotation"),
-    "search_strategy_opt/restart_geometric": (CP_SAT, "float literal in annotation"),
-}
-
-# MiniZinc rejects the model during flattening before starting the solver.
-FLATTEN_ERRORS: dict[str, tuple[set[str], str]] = {
-    "reified_nvalue/three_items.json": (CP_SAT, "ortools_nvalue has no reified form"),
-    "reified_sets/partition.json": ({"gecode"} | CP_SAT, "fzn_disjoint has no reified form"),
-}
-
-# These print solutions before the error. Counts include invalid solutions.
-LATE_ERRORS = {
-    "first_index/fixed_place.json": (CP_SAT, 2, "fixed position in arg_max"),
-    "score_ranking/fixed_lowest.json": (CP_SAT, 2, "fixed position in arg_min"),
-}
+# These forms are unsupported in the pinned libraries and must give a clear diagnostic. A test of
+# one passes: these are not known failures. Case, solvers, and a part of the only error.
+REQUIRED_ERRORS: tuple[tuple[str, set[str], str], ...] = (
+    (
+        "last_shift/pattern.json",
+        ALL | CP_SAT,
+        "without built-in Gecode, cannot parse regular expression",
+    ),
+    ("signal_order/longer.json", MIP, "arrays of different lengths"),
+    ("crane_work/reified.json", {"gecode"}, "gecode_cumulatives_flex"),
+    ("optional_cranes/reified.json", {"gecode"}, "gecode_cumulatives_flex"),
+)
 
 
-def known_failure(solver: str, instance: str) -> tuple[str, int, str | None, int] | None:
+def get_expected_error_message(solver: str, case: str) -> str | None:
+    errors: dict[tuple[str, str], str] = {
+        (name, affected): text for name, solvers, text in REQUIRED_ERRORS for affected in solvers
+    }
+    return errors.get((case, solver))
+
+
+def get_known_failure(solver: str, case: str) -> tuple[str, int, str | None, int] | None:
     """The reason, and the exit code, status and number of solutions that we observed."""
-    if instance in {"powers/positive.json", "powers/signed.json"} and solver == "picat":
-        return "pow writes debug text to stdout", 1, "UNKNOWN", 0
-    if (
-        instance
-        in {
-            "search_strategy/restart_luby",
-            "search_strategy/restart_geometric",
-            "search_strategy/restart_linear",
-            "search_strategy/restart_constant",
-        }
-        and solver == "gecode"
-    ):
-        return "restart loops after first solution under -a", 0, None, 1
-    if instance == "island_bridges/no_circle.json" and solver in ENUMERATING | CP_SAT:
-        if solver == "chuffed":
-            return "dag loses disconnected graphs", 0, "ALL_SOLUTIONS", 10
-        return "dag accepts missing edge sources", 0, "ALL_SOLUTIONS", 26
-    if instance in WRONG_ANSWERS:
-        affected, count, reason = WRONG_ANSWERS[instance]
-        if solver in affected:
-            return (reason, 0, None, 1) if solver in MIP else (reason, 0, "ALL_SOLUTIONS", count)
-    if instance in LATE_ERRORS:
-        affected, count, reason = LATE_ERRORS[instance]
-        if solver in affected:
-            return reason, 1, "ERROR", count
-    for cases, exit_code, status in (
-        (FALSE_UNSAT, 0, "UNSATISFIABLE"),
-        (UNKNOWN, 0, "UNKNOWN"),
-        (ERRORS, 1, "ERROR"),
-        (FLATTEN_ERRORS, 1, None),
-    ):
-        if instance in cases:
-            affected, reason = cases[instance]
-            if solver in affected:
-                return reason, exit_code, status, 0
-    return None
+    return BY_CASE.get((case, solver))
 
 
-def mark_known_failure(request, solver: str, instance: str, result: Result, problems: list[str]):
-    failure: tuple[str, int, str | None, int] | None = known_failure(solver, instance)
+def mark_known_failure(
+    request: pytest.FixtureRequest,
+    solver: str,
+    case: str,
+    solver_result: Result,
+    validation_errors: list[str],
+) -> None:
+    failure: tuple[str, int, str | None, int] | None = get_known_failure(solver, case)
     if failure is None:
         return
     reason: str
-    observed: list[object]
+    observed: list[int | str | None]
     reason, *observed = failure
-    if result.exit_code or result.errors or problems:
-        assert [result.exit_code, result.status, len(result.solutions)] == observed
+    if solver_result.exit_code or solver_result.errors or validation_errors:
+        assert [
+            solver_result.exit_code,
+            solver_result.status,
+            len(solver_result.solutions),
+        ] == observed
     request.node.add_marker(pytest.mark.xfail(reason=reason, strict=True))

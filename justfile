@@ -9,9 +9,10 @@ default:
 sync:
     uv sync --locked
 
-# The fast CI checks: lint, unit tests and licences; no containers
+# The fast CI checks: lint, types, unit tests and licences; no containers
 check: sync
     uv run ruff check .
+    uv run ty check
     uv run pytest
     uv run ocs licenses
 
@@ -23,6 +24,10 @@ format:
 # Run any ocs command, e.g. `just ocs build gecode --engine docker`
 ocs *args:
     uv run ocs {{ args }}
+
+# Start the Base image workflow on GitHub using master
+run-base-image:
+    gh workflow run base-image.yml --repo Openconstraint/openconstraint-solvers --ref master
 
 # Build what changed, then make the images and the archive with Podman
 assemble:

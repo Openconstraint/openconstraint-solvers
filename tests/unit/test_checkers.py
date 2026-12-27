@@ -1,7 +1,9 @@
 """Checks the checkers, and by brute force the expected values the conformance tests rely on."""
 
+import dataclasses
 from collections.abc import Callable, Collection, Iterator
 from itertools import combinations, permutations, product
+from typing import TypedDict, Unpack
 
 import brute_force
 import checkers
@@ -138,17 +140,16 @@ def test_floats_optimum() -> None:
     ) == pytest.approx(34)
 
 
-RULER: dict[str, list[int]] = {"mark": [0, 4, 6, 20, 35, 52, 59, 77, 78, 86, 89, 99, 122, 127]}
+MARKS: list[int] = [0, 4, 6, 20, 35, 52, 59, 77, 78, 86, 89, 99, 122, 127]
+RULER: dict[str, object] = {"mark": MARKS}
 
 
 def test_golomb() -> None:
     assert checkers.is_valid_golomb_ruler(RULER)
-    assert not checkers.is_valid_golomb_ruler(
-        {"mark": [*RULER["mark"][:-1], 126]}
-    )  # 4 = 126 - 122 = 4 - 0
-    assert not checkers.is_valid_golomb_ruler({"mark": RULER["mark"][:-1]})  # 13 marks
-    assert not checkers.is_valid_golomb_ruler({"mark": [1 + mark for mark in RULER["mark"]]})
-    assert not checkers.is_valid_golomb_ruler({"mark": RULER["mark"][::-1]})
+    assert not checkers.is_valid_golomb_ruler({"mark": [*MARKS[:-1], 126]})  # 4 = 126 - 122 = 4 - 0
+    assert not checkers.is_valid_golomb_ruler({"mark": MARKS[:-1]})  # 13 marks
+    assert not checkers.is_valid_golomb_ruler({"mark": [1 + mark for mark in MARKS]})
+    assert not checkers.is_valid_golomb_ruler({"mark": MARKS[::-1]})
 
 
 # Which of x1 to x40 are 1. SCIP and Gecode both found this.
@@ -165,16 +166,30 @@ def test_linear01() -> None:
     assert not checkers.is_valid_linear01_solution({f"x{i}": 0 for i in range(1, 41)})
 
 
-def stopped(**changes: object) -> Result:
+class ResultFields(TypedDict, total=False):
+    """The fields of Result, for the tests that change some of them."""
+
+    exit_code: int
+    solutions: list[dict[str, object]]
+    status: str | None
+    errors: list[str]
+    bad_lines: list[str]
+    seconds: float
+    leftover: int
+
+
+def stopped(**changes: Unpack[ResultFields]) -> Result:
     """What a good solver returns when it is stopped during the Golomb model."""
-    good: dict[str, object] = {
-        "exit_code": 0,
-        "solutions": [],
-        "status": "UNKNOWN",
-        "errors": [],
-        "bad_lines": [],
-    }
-    return Result(**(good | {"seconds": 3.0, "leftover": 0} | changes))
+    good: Result = Result(
+        exit_code=0,
+        solutions=[],
+        status="UNKNOWN",
+        errors=[],
+        bad_lines=[],
+        seconds=3.0,
+        leftover=0,
+    )
+    return dataclasses.replace(good, **changes)
 
 
 def test_stopped_solver_may_have_found_something_or_nothing() -> None:
@@ -195,7 +210,7 @@ def test_stopped_solver_may_have_found_something_or_nothing() -> None:
         {"seconds": 0.1},  # it gave up at once
     ],
 )
-def test_stopped_solver_must_not_claim_or_crash(wrong: dict[str, object]) -> None:
+def test_stopped_solver_must_not_claim_or_crash(wrong: ResultFields) -> None:
     assert checkers.check_interrupted_solver(stopped(**wrong)) != []
 
 
@@ -328,7 +343,12 @@ def test_negative_optimum(sign: int) -> None:
         )
         for x in (-1, 0, 1)
     }
-    assert max(values.values()) == checkers.OPTIMA[f"negative_optimum/{sign}"][1] == 4
+    assert None not in values.values()  # every x here is feasible
+    assert (
+        max(value for value in values.values() if value is not None)
+        == checkers.OPTIMA[f"negative_optimum/{sign}"][1]
+        == 4
+    )
     assert [x for x, value in values.items() if value == 4] == [sign]
     assert (
         checkers.evaluate_negative_optimum_solution({"x": sign, "double": 0, "rest": 1}, sign)
@@ -348,31 +368,40 @@ def test_search_strategy_optimum() -> None:
 
 @pytest.mark.parametrize("name, x, cost", [("upper", 6, 3.0), ("lower", 4, 2.0)])
 def test_float_bound_optimum(name: str, x: int, cost: float) -> None:
-    data: dict[str, float]
+    data: checkers.CaseData
     optimum: float | None
     data, optimum = checkers.OPTIMA[f"float_bound_opt/{name}"]
+    bounds: tuple[int, float, float] = (data["sign"], data["low_cost"], data["high_cost"])
     values: list[int | None] = [
-        checkers.evaluate_float_bound_solution({"x": n, "cost": 0.5 * n}, **data) for n in range(11)
+        checkers.evaluate_float_bound_solution({"x": n, "cost": 0.5 * n}, *bounds)
+        for n in range(11)
     ]
     assert max(value for value in values if value is not None) == optimum == data["sign"] * x
-    assert checkers.evaluate_float_bound_solution({"x": x, "cost": cost}, **data) == optimum
-    assert checkers.evaluate_float_bound_solution({"x": x, "cost": cost + 0.5}, **data) is None
+    assert checkers.evaluate_float_bound_solution({"x": x, "cost": cost}, *bounds) == optimum
+    assert checkers.evaluate_float_bound_solution({"x": x, "cost": cost + 0.5}, *bounds) is None
 
 
 @pytest.mark.parametrize(
     "case", [case for case in checkers.OPTIMA if case.startswith("float_objective/")]
 )
 def test_float_objective_optimum(case: str) -> None:
-    data: dict[str, float]
+    data: checkers.CaseData
     optimum: float | None
     data, optimum = checkers.OPTIMA[case]
+    limits: tuple[float, float, float, float, int] = (
+        data["rate"],
+        data["fee"],
+        data["low_cost"],
+        data["high_cost"],
+        data["most"],
+    )
     values: list[float | None] = []
     a: int
     b: int
     for a, b in product(range(4), range(7)):
         cost: float = data["rate"] * a + data["rate"] * b + data["fee"]
         values.append(
-            checkers.evaluate_float_objective_solution({"a": a, "b": b, "cost": cost}, **data)
+            checkers.evaluate_float_objective_solution({"a": a, "b": b, "cost": cost}, *limits)
         )
     allowed: list[float] = [value for value in values if value is not None]
     if optimum is None:
@@ -383,16 +412,20 @@ def test_float_objective_optimum(case: str) -> None:
 
 @pytest.mark.parametrize("name, x", [("excluding", 999999), ("exact", 1000000)])
 def test_large_float_optimum(name: str, x: int) -> None:
-    data: dict[str, float]
+    data: checkers.CaseData
     optimum: float | None
     data, optimum = checkers.OPTIMA[f"large_float_bound/{name}"]
+    high_cost: float = data["high_cost"]
     assert (
-        checkers.evaluate_large_float_bound_solution({"x": x, "cost": x + 0.5}, **data) == optimum
+        checkers.evaluate_large_float_bound_solution({"x": x, "cost": x + 0.5}, high_cost)
+        == optimum
     )
     # The next x, if the domain has one, is above the bound.
     beyond: dict[str, object] = {"x": x + 1, "cost": x + 1.5}
-    assert checkers.evaluate_large_float_bound_solution(beyond, **data) is None
-    assert checkers.evaluate_large_float_bound_solution({"x": x, "cost": float(x)}, **data) is None
+    assert checkers.evaluate_large_float_bound_solution(beyond, high_cost) is None
+    assert (
+        checkers.evaluate_large_float_bound_solution({"x": x, "cost": float(x)}, high_cost) is None
+    )
 
 
 def test_each_known_failure_is_listed_once() -> None:

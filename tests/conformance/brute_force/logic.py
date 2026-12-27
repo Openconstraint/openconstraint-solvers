@@ -88,7 +88,7 @@ def optional_globals(high: int) -> Iterator[dict[str, object]]:
     def weak_eq(a: int | None, b: int | None) -> bool:
         return a is None or b is None or a == b
 
-    x: tuple[int | None, int | None]
+    x: tuple[int | None, ...]
     for x in product(domain, repeat=2):
         if not any(weak_eq(x[0], r[0]) and weak_eq(x[1], r[1]) for r in tuples):
             continue
@@ -111,7 +111,7 @@ def optional_globals(high: int) -> Iterator[dict[str, object]]:
 
 
 def logic_gates(required: int) -> Iterator[dict[str, object]]:
-    bit: tuple[bool, bool, bool]
+    bit: tuple[bool, ...]
     for bit in product((False, True), repeat=3):
         c: bool
         b: bool
@@ -286,7 +286,7 @@ def partial_lookup(price: list[int]) -> Iterator[dict[str, object]]:
 
 
 def gecode_guess(secret: list[int], alternate: bool) -> Iterator[dict[str, object]]:
-    guess: tuple[int, int, int]
+    guess: tuple[int, ...]
     for guess in product((0, 1), repeat=3):
         if len(set(guess)) == 1 or (alternate and any(a == b for a, b in pairwise(guess))):
             continue
@@ -296,7 +296,7 @@ def gecode_guess(secret: list[int], alternate: bool) -> Iterator[dict[str, objec
 
 
 def chuffed_pattern(greedy: bool) -> Iterator[dict[str, object]]:
-    shift: tuple[int, int, int]
+    shift: tuple[int, ...]
     for shift in product((1, 2), repeat=3):
         if (2, 2) not in pairwise(shift):
             yield {"shift": shift}
@@ -326,7 +326,7 @@ def reused_cost(form: int, highest: int) -> Iterator[dict[str, object]]:
 def crate_order(lightest: int) -> Iterator[dict[str, object]]:
     flags: list[bool]
     weight: int
-    for weight, *flags in product(range(lightest, 5), *[(False, True)] * 3):
+    for weight, *flags in product(range(lightest, 5), (False, True), (False, True), (False, True)):
         signed: bool
         insured: bool
         stacked: bool

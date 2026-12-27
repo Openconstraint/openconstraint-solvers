@@ -316,7 +316,7 @@ def mark_known_failure(
     if failure is None:
         return
     reason: str
-    observed: list[object]
+    observed: list[int | str | None]
     reason, *observed = failure
     if solver_result.exit_code or solver_result.errors or validation_errors:
         assert [

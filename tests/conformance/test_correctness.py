@@ -246,7 +246,7 @@ def test_optimum(
     component: Component, run_solver: RunSolver, case: str, request: pytest.FixtureRequest
 ) -> None:
     """Every solution is right and has its value as the objective, and the last one is optimal."""
-    data: dict[str, float] = checkers.OPTIMA[case][0]
+    data: checkers.CaseData = checkers.OPTIMA[case][0]
     model_name: str = case.partition("/")[0]
     defines: str = " ".join(f"{name} = {json.dumps(value)};" for name, value in data.items())
     solver_args: list[str] = ["-D", defines] if data else []

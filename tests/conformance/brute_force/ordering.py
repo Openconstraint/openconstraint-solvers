@@ -226,11 +226,11 @@ def square_tiles(colours: int, turns: list[list[int]]) -> Iterator[dict[str, obj
     ]
     flipped: list[tuple[int, int, int, int]] = [(b, a, d, c) for a, b, c, d in turned]
     listed: list[list[int]] = [[i - 1 for i in turn] for turn in turns]
-    tiles: list[tuple[int, int, int, int]] = list(product(range(1, colours + 1), repeat=4))
-    tile: tuple[int, int, int, int]
+    tiles: list[tuple[int, ...]] = list(product(range(1, colours + 1), repeat=4))
+    tile: tuple[int, ...]
     for tile in tiles:
         if least(tile, turned + flipped):
-            turning_tile: tuple[int, int, int, int]
+            turning_tile: tuple[int, ...]
             for turning_tile in tiles:
                 if least(turning_tile, listed):
                     yield {"tile": [tile[:2], tile[2:]], "turning_tile": turning_tile}
@@ -238,7 +238,7 @@ def square_tiles(colours: int, turns: list[list[int]]) -> Iterator[dict[str, obj
 
 def in_sequence(values: Iterable[int | None], order: Sequence[int]) -> bool:
     """Each value of the order only appears after the one before it."""
-    new: list[int] = [v for v in dict.fromkeys(values) if v in order]
+    new: list[int] = [v for v in dict.fromkeys(values) if v is not None and v in order]
     return new == list(order[: len(new)])
 
 
@@ -623,7 +623,7 @@ def lamp_rows(
 
 
 def gecode_ranking(high: int) -> Iterator[dict[str, object]]:
-    score: tuple[int, int]
+    score: tuple[int, ...]
     for score in product(range(high + 1), repeat=2):
         rank: tuple[int, ...]
         for rank in permutations((0, 1)):

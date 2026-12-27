@@ -207,7 +207,7 @@ Since the same day, three changes make the runs shorter:
 
 In the [first complete run](https://github.com/Openconstraint/openconstraint-solvers/actions/runs/51756087543) `test` took 7.7 min for Docker, 8.2 min for Podman and 5.0 min for the archive. The whole run took 22.2 minutes, 13.5 of them to build OR-Tools, which that pull request changes. The [last run before](https://github.com/Openconstraint/openconstraint-solvers/actions/runs/51689673080) took 30.6 minutes without OR-Tools **[T]**. A run without a changed component should need about 10 minutes **[A]**.
 
-**When the full run happens.** The maintainer decided on 2026-12-25 that a push to a pull request runs only lint, unit tests and licences, which take about 40 s **[T]**. The builds and the conformance tests, for Docker, Podman and the archive, run:
+**When the full run happens.** The maintainer decided on 2026-12-25 that a push to a pull request runs only lint, type check, unit tests and licences, which take about 40 s **[T]**. The builds and the conformance tests, for Docker, Podman and the archive, run:
 
 - **in the [merge queue](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/configuring-pull-request-merges/managing-a-merge-queue)**, on the changes together with the latest `master`. GitHub merges a pull request only if they pass.
 - on `master` after the merge. Only this run can publish components, and it publishes the images that it tested.

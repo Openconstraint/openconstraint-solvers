@@ -9,7 +9,7 @@ from collections import Counter
 from collections.abc import Callable, Collection, Mapping, Sequence
 from itertools import pairwise
 from pathlib import Path
-from typing import TypeGuard, cast
+from typing import TypedDict, TypeGuard, cast
 
 from brute_force import normalize_solution
 
@@ -279,29 +279,38 @@ OBJECTIVES: dict[str, Callable[..., float | None]] = {
 }
 
 
-def _bounded(
-    rate: float, fee: float, low_cost: float, high_cost: float, most: int
-) -> dict[str, float]:
+class CaseData(TypedDict, total=False):
+    """The data of a case. Each model takes its own keys."""
+
+    sign: int
+    low_cost: float
+    high_cost: float
+    rate: float
+    fee: float
+    most: int
+
+
+def _bounded(rate: float, fee: float, low_cost: float, high_cost: float, most: int) -> CaseData:
     """The data of float_objective."""
     return {"rate": rate, "fee": fee, "low_cost": low_cost, "high_cost": high_cost, "most": most}
 
 
 # By case, "<model>" or "<model>/<name>": the data and the optimum. None: there is no solution.
-OPTIMA: dict[str, tuple[dict[str, float], float | None]] = {
-    "tsp": ({}, 15),
-    "warehouse_location": ({}, 18),
-    "job_shop": ({}, 7),
-    "bin_packing_opt": ({}, 3),
-    "graph_coloring": ({}, 3),
-    "knapsack": ({}, KNAPSACK_OPTIMUM),
+OPTIMA: dict[str, tuple[CaseData, float | None]] = {
+    "tsp": (CaseData(), 15),
+    "warehouse_location": (CaseData(), 18),
+    "job_shop": (CaseData(), 7),
+    "bin_packing_opt": (CaseData(), 3),
+    "graph_coloring": (CaseData(), 3),
+    "knapsack": (CaseData(), KNAPSACK_OPTIMUM),
     # Picat SAT lost solutions once the search for the optimum had fixed the sign of a variable.
-    "negative_optimum/1": ({"sign": 1}, 4),
-    "negative_optimum/-1": ({"sign": -1}, 4),
+    "negative_optimum/1": (CaseData(sign=1), 4),
+    "negative_optimum/-1": (CaseData(sign=-1), 4),
     # The strategy is the data, and test_search_strategy_optimisation gives it.
-    "search_strategy_opt": ({}, 4),
+    "search_strategy_opt": (CaseData(), 4),
     # CP-SAT must refuse the float variable, not take it for the objective and drop its bounds.
-    "float_bound_opt/upper": ({"sign": 1, "low_cost": 0.0, "high_cost": 3.0}, 6),
-    "float_bound_opt/lower": ({"sign": -1, "low_cost": 2.0, "high_cost": 5.0}, -4),
+    "float_bound_opt/upper": (CaseData(sign=1, low_cost=0.0, high_cost=3.0), 6),
+    "float_bound_opt/lower": (CaseData(sign=-1, low_cost=2.0, high_cost=5.0), -4),
     # CP-SAT supports a float objective, but only if its bounds exclude nothing.
     "float_objective/upper": (_bounded(0.5, 0.0, 0.0, 3.0, 3), 3.0),
     # No solution, because a is at most 2.
@@ -312,8 +321,8 @@ OPTIMA: dict[str, tuple[dict[str, float], float | None]] = {
     # MiniZinc rounds the bounds that it computes.
     "float_objective/rounded": (_bounded(1.1, 0.7, -1000.0, 1000.0, 3), 10.6),
     # A bound that excludes a value must not pass for a rounding error because it is large.
-    "large_float_bound/excluding": ({"high_cost": 1000000.4999}, 999999.5),
-    "large_float_bound/exact": ({"high_cost": 1000000.5}, 1000000.5),
+    "large_float_bound/excluding": (CaseData(high_cost=1000000.4999), 999999.5),
+    "large_float_bound/exact": (CaseData(high_cost=1000000.5), 1000000.5),
 }
 
 
@@ -323,7 +332,7 @@ def check_optimal_solution(solver_result: Result, case: str, proven: bool = True
     Every solution must be right and have its value as the objective of the solver, and the last one
     must be optimal. Unless proven is false, the solver must also say that it is.
     """
-    data: dict[str, float]
+    data: CaseData
     optimum: float | None
     data, optimum = OPTIMA[case]
     if optimum is None:  # the case has no solution

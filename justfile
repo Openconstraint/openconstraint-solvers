@@ -9,9 +9,10 @@ default:
 sync:
     uv sync --locked
 
-# The fast CI checks: lint, unit tests and licences; no containers
+# The fast CI checks: lint, types, unit tests and licences; no containers
 check: sync
     uv run ruff check .
+    uv run ty check
     uv run pytest
     uv run ocs licenses
 

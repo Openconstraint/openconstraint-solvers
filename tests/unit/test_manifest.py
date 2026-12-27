@@ -1,7 +1,7 @@
 from pathlib import Path
 
 import pytest
-from support import write, write_toolchain
+from support import Changes, write, write_toolchain
 
 from ocs.manifest import (
     Component,
@@ -18,6 +18,7 @@ ROOT: Path = Path(__file__).parents[2]
 
 def test_loads_valid_component(tmp_path: Path) -> None:
     c: Component = load_component(write(tmp_path))
+    assert c.solver is not None
     assert (c.name, c.sources[0].commit, c.solver.time_limit_grace) == ("demo", "a" * 40, 5.0)
 
 
@@ -41,7 +42,7 @@ def test_loads_component_without_solver(tmp_path: Path) -> None:
         ({"version": "1.2 beta"}, "version"),  # becomes part of an image tag
     ],
 )
-def test_rejects_bad_component(tmp_path: Path, change: dict[str, object], message: str) -> None:
+def test_rejects_bad_component(tmp_path: Path, change: Changes, message: str) -> None:
     with pytest.raises(ManifestError, match=message):
         load_component(write(tmp_path, **change))
 

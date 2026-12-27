@@ -41,7 +41,7 @@ def concert_program(
 
 def sudoku(block: int, clues: list[list[int]]) -> Iterator[dict[str, object]]:
     size: int = block * block
-    corners: list[tuple[int, int]] = list(product(range(0, size, block), repeat=2))
+    corners: list[tuple[int, ...]] = list(product(range(0, size, block), repeat=2))
 
     def rows(given: list[int]) -> list[tuple[int, ...]]:
         lines: Iterator[tuple[int, ...]] = permutations(range(1, size + 1))

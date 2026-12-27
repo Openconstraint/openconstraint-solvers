@@ -5,6 +5,7 @@ from collections.abc import Iterator
 from dataclasses import dataclass
 from io import BufferedReader
 from pathlib import Path
+from typing import Protocol, cast
 
 from elftools.common.exceptions import ELFError
 from elftools.elf.dynamic import DynamicSection
@@ -32,6 +33,12 @@ class ElfInfo:
     versions: tuple[str, ...]
 
 
+class _NeededTag(Protocol):
+    """A DT_NEEDED tag. pyelftools sets `needed` with setattr, so checkers miss it."""
+
+    needed: str
+
+
 def read_elf(path: Path) -> ElfInfo | None:
     """Return what a program or library needs, or None if it is not a dynamic ELF file."""
     file: BufferedReader
@@ -44,10 +51,8 @@ def read_elf(path: Path) -> ElfInfo | None:
             return None
         if not isinstance(dynamic, DynamicSection):
             raise ELFError(".dynamic has the wrong section type")
-        # pyelftools sets tag.needed with setattr, so type checkers cannot see it.
         needed: tuple[str, ...] = tuple(
-            tag.needed  # type: ignore[attr-defined]
-            for tag in dynamic.iter_tags("DT_NEEDED")
+            cast(_NeededTag, tag).needed for tag in dynamic.iter_tags("DT_NEEDED")
         )
         versions: set[str] = set()
         section: Section | None = elf.get_section_by_name(".gnu.version_r")

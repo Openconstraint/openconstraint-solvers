@@ -9,6 +9,7 @@ import urllib.request
 from http.client import HTTPException, HTTPResponse
 from io import BufferedReader, BufferedWriter
 from pathlib import Path
+from typing import IO
 
 from ocs.manifest import Component, Source, Toolchain
 
@@ -69,7 +70,9 @@ def _read_files(archive: Path, wanted: set[str]) -> dict[str, bytes]:
             for member in tar:
                 name: str = member.name.partition("/")[2]
                 if name in wanted and member.isfile():
-                    found[name] = tar.extractfile(member).read()
+                    content: IO[bytes] | None = tar.extractfile(member)
+                    assert content is not None  # a regular file has content
+                    found[name] = content.read()
     except (OSError, EOFError, tarfile.TarError) as error:
         raise SourceError(f"{archive}: {error}") from error
     return found

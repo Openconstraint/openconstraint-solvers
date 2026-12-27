@@ -457,7 +457,7 @@ def project_phase(
                 (s, s + n) for s, n in zip(start, length_of, strict=True) if s is not None
             ]
             first: int | None = min((s for s, _ in done), default=None)
-            length: int = max(e for _, e in done) - first if done else 0
+            length: int = max(e for _, e in done) - first if first is not None else 0
             phase_start: int | None
             for phase_start in days:
                 phase_length: int

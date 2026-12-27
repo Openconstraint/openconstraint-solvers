@@ -2,7 +2,7 @@ import hashlib
 from pathlib import Path
 
 import pytest
-from support import ARCHIVE, LICENSE, write, write_toolchain
+from support import ARCHIVE, LICENSE, Pins, write, write_toolchain
 
 
 @pytest.fixture
@@ -10,7 +10,7 @@ def root(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     """cbc, minizinc (needs cbc) and an AGPL component. The source is already in the cache."""
     write_toolchain(tmp_path)
     digest: str = hashlib.sha256(ARCHIVE).hexdigest()
-    pins: dict[str, str | dict[str, str]] = {
+    pins: Pins = {
         "sha256": digest,
         "license_files": {"LICENSE": hashlib.sha256(LICENSE).hexdigest()},
     }

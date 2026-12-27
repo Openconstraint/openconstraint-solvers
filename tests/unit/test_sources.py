@@ -6,9 +6,10 @@ from collections.abc import Callable, Iterator
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from io import TextIOWrapper
 from pathlib import Path
+from typing import Unpack
 
 import pytest
-from support import write, write_toolchain
+from support import Changes, write, write_toolchain
 
 from ocs.cli import main
 from ocs.manifest import (
@@ -69,7 +70,7 @@ class Server:
                 self.end_headers()
                 self.wfile.write(body or b"")
 
-            def log_message(self, *args: object) -> None:
+            def log_message(self, format: str, *args: object) -> None:
                 pass
 
         self.http: ThreadingHTTPServer = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
@@ -97,7 +98,7 @@ def cache(tmp_path: Path) -> Path:
 
 
 def component(
-    tmp_path: Path, server: Server, monkeypatch: pytest.MonkeyPatch, **changes: object
+    tmp_path: Path, server: Server, monkeypatch: pytest.MonkeyPatch, **changes: Unpack[Changes]
 ) -> Component:
     """A component whose one source is the test archive on the local server."""
     changes = {"sha256": sha256(ARCHIVE), "license_files": {"LICENSE": sha256(LICENSE)}} | changes
@@ -311,12 +312,12 @@ def project(tmp_path: Path, server: Server, monkeypatch: pytest.MonkeyPatch) -> 
     return tmp_path / "components"
 
 
-def add(project: Path, name: str, **changes: object) -> None:
-    good: dict[str, str | dict[str, str]] = {
+def add(project: Path, directory: str, **changes: Unpack[Changes]) -> None:
+    good: Changes = {
         "sha256": sha256(ARCHIVE),
         "license_files": {"LICENSE": sha256(LICENSE)},
     }
-    write(project, name, **(good | changes))
+    write(project, directory, **(good | changes))
 
 
 def test_licenses_command_lists_licences(project: Path, capsys: pytest.CaptureFixture[str]) -> None:

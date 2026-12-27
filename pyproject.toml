@@ -12,7 +12,7 @@ dependencies = []
 ocs = "ocs.cli:main"
 
 [dependency-groups]
-dev = ["pyelftools", "pytest", "pytest-xdist", "pyyaml", "ruff"]
+dev = ["pyelftools", "pytest", "pytest-xdist", "pyyaml", "ruff", "ty"]
 
 [build-system]
 requires = ["uv_build==0.14.0"]
@@ -22,6 +22,13 @@ build-backend = "uv_build"
 testpaths = ["tests/unit"]
 pythonpath = ["tests/unit", "tests/conformance"]
 addopts = "--strict-markers --strict-config"
+
+[tool.ty.environment]
+# brute_force, checkers and the conformance conftest; the unit tests import them too
+extra-paths = ["tests/conformance"]
+
+[tool.ty.src]
+include = ["src", "tests"]
 
 [tool.ruff]
 line-length = 100

@@ -44,6 +44,7 @@ def test_accepts_own_library() -> None:
 
 def test_reads_a_real_program() -> None:
     info: ElfInfo | None = read_elf(Path("/bin/sh"))
+    assert info is not None
     assert "libc.so.6" in info.needed
     assert any(version.startswith("GLIBC_2.") for version in info.versions)
 

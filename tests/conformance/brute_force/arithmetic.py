@@ -28,7 +28,7 @@ def unit_factor(fixed_factor: int, high: int) -> Iterator[dict[str, object]]:
 
 
 def parts_order(target: int) -> Iterator[dict[str, object]]:
-    units: tuple[int, int, int]
+    units: tuple[int, ...]
     for units in product(range(-1, 2), repeat=3):
         c: int
         b: int
@@ -182,10 +182,10 @@ def float_ranking(high: int) -> Iterator[dict[str, object]]:
 
 
 def float_lookup(high: int) -> Iterator[dict[str, object]]:
-    pairs: list[tuple[int, int]] = list(product(range(high + 1), repeat=2))
-    a: tuple[int, int]
+    pairs: list[tuple[int, ...]] = list(product(range(high + 1), repeat=2))
+    a: tuple[int, ...]
     for a in pairs:
-        b: tuple[int, int]
+        b: tuple[int, ...]
         for b in pairs:
             idx: int
             for idx in (1, 2):
@@ -202,7 +202,7 @@ def float_lookup(high: int) -> Iterator[dict[str, object]]:
 
 
 def search_strategy() -> Iterator[dict[str, object]]:
-    x: tuple[int, int, int]
+    x: tuple[int, ...]
     for x in product(range(-1, 3), repeat=3):
         if sum(x) == 1 and x[0] != x[1]:
             yield {
@@ -292,7 +292,7 @@ def gecode_defaults(high: int) -> Iterator[dict[str, object]]:
 
 
 def gecode_assignment(target: int) -> Iterator[dict[str, object]]:
-    digit: tuple[int, int, int]
+    digit: tuple[int, ...]
     for digit in product((0, 1), repeat=3):
         if sum(digit) == target:
             yield {"digit": digit}
@@ -353,7 +353,8 @@ def price_alerts(
     exact: list[Fraction] = [Fraction(str(p)) for p in price]
     count: tuple[int, ...]
     for count in product(range(most + 1), repeat=len(price)):
-        beyond: Fraction = sum(map(mul, exact, count)) - Fraction(str(limit))
+        total: Fraction = sum(map(mul, exact, count), Fraction())
+        beyond: Fraction = total - Fraction(str(limit))
         alert: bool = {"at most": beyond <= 0, "below": beyond < 0, "above": beyond > 0}[rule]
         yield {"count": count, "alert": alert}
 

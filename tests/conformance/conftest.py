@@ -1,14 +1,17 @@
 """Chooses what to test: an image on Docker or Podman, or the archive unpacked on this machine."""
 
 import tarfile
+from collections.abc import Callable
 from pathlib import Path
+from typing import Protocol, TypedDict, Unpack
 
 import pytest
-import reference
+import brute_force
 
 from ocs.assemble import NAME, archive_path
-from ocs.build import load_project
+from ocs.build import Project, load_project
 from ocs.engine import Engine, default_engine
+from ocs.manifest import Component, Solver
 from ocs.runner import ContainerTarget, Result, TreeTarget
 
 ROOT: Path = Path(__file__).parents[2]
@@ -20,11 +23,31 @@ fixed_or_free_search: pytest.MarkDecorator = pytest.mark.parametrize(
 )
 
 
-def declares_capability(component, capability: str) -> bool:
+class SolveOptions(TypedDict, total=False):
+    data: str | None
+    term_after: float | None
+
+
+class CreateTestTarget(Protocol):
+    def __call__(self, user: str | None = None) -> ContainerTarget | TreeTarget: ...
+
+
+class RunSolver(Protocol):
+    def __call__(
+        self,
+        model_file: str,
+        *solver_args: str,
+        data: str | None = None,
+        term_after: float | None = None,
+    ) -> Result: ...
+
+
+def declares_capability(component: Component, capability: str) -> bool:
+    assert component.solver is not None
     return capability in component.solver.capabilities
 
 
-def pytest_addoption(parser):
+def pytest_addoption(parser: pytest.Parser) -> None:
     group: pytest.OptionGroup = parser.getgroup("ocs")
     group.addoption("--target", choices=("docker", "podman", "archive"), default=default_engine())
     group.addoption("--archive-engine", default=default_engine(), help="engine that built it")
@@ -32,10 +55,10 @@ def pytest_addoption(parser):
     group.addoption("--package-version", default="dev")
 
 
-def pytest_generate_tests(metafunc):
+def pytest_generate_tests(metafunc: pytest.Metafunc) -> None:
     if "component" not in metafunc.fixturenames:
         return
-    components: dict = load_project(ROOT).components
+    components: dict[str, Component] = load_project(ROOT).components
     solver_names: list[str] = [name for name, component in components.items() if component.solver]
     selected_solver: str | None = metafunc.config.getoption("--solver")
     if selected_solver:
@@ -46,10 +69,10 @@ def pytest_generate_tests(metafunc):
         solver_names = [selected_solver]
     if "instance" in metafunc.fixturenames:
         # A model using a solver's own include file runs only with that solver.
-        test_cases: list = []
+        test_cases: list[pytest.ParameterSet] = []
         instance: str
         name: str
-        for instance in reference.CASES:
+        for instance in brute_force.CASES:
             prefix: str = instance.partition("_")[0]
             for name in solver_names:
                 if prefix in {"gecode", "chuffed"} and prefix != name:
@@ -61,17 +84,17 @@ def pytest_generate_tests(metafunc):
 
 
 @pytest.fixture(scope="session")
-def project():
+def project() -> Project:
     return load_project(ROOT)
 
 
 @pytest.fixture(scope="session")
-def version(pytestconfig):
+def version(pytestconfig: pytest.Config) -> str:
     return pytestconfig.getoption("--package-version")
 
 
 @pytest.fixture(scope="session")
-def engine(pytestconfig):
+def engine(pytestconfig: pytest.Config) -> Engine | None:
     """The verified engine of a container target, or None for the archive."""
     name: str = pytestconfig.getoption("--target")
     if name == "archive":
@@ -82,7 +105,12 @@ def engine(pytestconfig):
 
 
 @pytest.fixture(scope="session")
-def unpacked(pytestconfig, project, version, tmp_path_factory):
+def unpacked(
+    pytestconfig: pytest.Config,
+    project: Project,
+    version: str,
+    tmp_path_factory: pytest.TempPathFactory,
+) -> Path:
     """The archive, unpacked to a new directory with a space in its name."""
     target: str = pytestconfig.getoption("--target")
     built_by: str = pytestconfig.getoption("--archive-engine") if target == "archive" else target
@@ -97,7 +125,9 @@ def unpacked(pytestconfig, project, version, tmp_path_factory):
 
 
 @pytest.fixture(scope="session")
-def tree(engine, unpacked, version, tmp_path_factory):
+def tree(
+    engine: Engine | None, unpacked: Path, version: str, tmp_path_factory: pytest.TempPathFactory
+) -> Path:
     """The files that the target runs: those in the runtime image, or the unpacked archive."""
     if engine is None:
         return unpacked
@@ -107,8 +137,10 @@ def tree(engine, unpacked, version, tmp_path_factory):
 
 
 @pytest.fixture(scope="session")
-def create_test_target(engine, version, request):
-    def make(user: str | None = None):
+def create_test_target(
+    engine: Engine | None, version: str, request: pytest.FixtureRequest
+) -> CreateTestTarget:
+    def make(user: str | None = None) -> ContainerTarget | TreeTarget:
         if engine is None:
             return TreeTarget(request.getfixturevalue("unpacked") / "bin" / "minizinc", MODELS)
         return ContainerTarget(engine, f"{NAME}:{version}", MODELS, user)
@@ -117,10 +149,11 @@ def create_test_target(engine, version, request):
 
 
 @pytest.fixture
-def run_solver(create_test_target, component):
+def run_solver(create_test_target: CreateTestTarget, component: Component) -> RunSolver:
     """Runs a model with the solver under test, and makes the checks that hold for every run."""
 
-    def run(model_file: str, *solver_args: str, **options):
+    def run(model_file: str, *solver_args: str, **options: Unpack[SolveOptions]) -> Result:
+        assert component.solver is not None
         solver_result: Result = create_test_target().solve(
             component.solver.id, model_file, *solver_args, **options
         )
@@ -132,12 +165,14 @@ def run_solver(create_test_target, component):
 
 
 @pytest.fixture
-def select_solver(pytestconfig, project):
+def select_solver(pytestconfig: pytest.Config, project: Project) -> Callable[[str], str]:
     """For a test of one solver: its ID, or a skip if another solver was chosen."""
 
     def choose(name: str) -> str:
         if pytestconfig.getoption("--solver") not in (None, name):
             pytest.skip("another solver was chosen")
-        return project.components[name].solver.id
+        solver: Solver | None = project.components[name].solver
+        assert solver is not None
+        return solver.id
 
     return choose

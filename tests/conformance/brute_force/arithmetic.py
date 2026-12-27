@@ -7,15 +7,17 @@ from math import gcd
 from operator import mul
 
 
-def exact_multiple(factor: int, low: int, high: int) -> Iterator[dict]:
+def exact_multiple(factor: int, low: int, high: int) -> Iterator[dict[str, object]]:
     y: int
     x: int
     for x, y in product(range(low, high + 1), repeat=2):
         yield {"x": x, "y": y, "is_multiple": y == factor * x}
 
 
-def unit_factor(fixed_factor: int, high: int) -> Iterator[dict]:
-    values: Iterator = product(range(1, high + 1), range(1, 3 * high + 1), (False, True))
+def unit_factor(fixed_factor: int, high: int) -> Iterator[dict[str, object]]:
+    values: Iterator[tuple[int, int, bool]] = product(
+        range(1, high + 1), range(1, 3 * high + 1), (False, True)
+    )
     a: bool
     y: int
     x: int
@@ -25,7 +27,7 @@ def unit_factor(fixed_factor: int, high: int) -> Iterator[dict]:
             yield {"factor": fixed_factor, "x": x, "y": y, "a": a, "b": b}
 
 
-def parts_order(target: int) -> Iterator[dict]:
+def parts_order(target: int) -> Iterator[dict[str, object]]:
     units: tuple[int, int, int]
     for units in product(range(-1, 2), repeat=3):
         c: int
@@ -46,7 +48,7 @@ def parts_order(target: int) -> Iterator[dict]:
             }
 
 
-def signed_product(bound: int) -> Iterator[dict]:
+def signed_product(bound: int) -> Iterator[dict[str, object]]:
     y: int
     x: int
     for x, y in product(range(-bound, bound + 1), repeat=2):
@@ -65,7 +67,7 @@ def signed_product(bound: int) -> Iterator[dict]:
         }
 
 
-def tariff(rule: str) -> Iterator[dict]:
+def tariff(rule: str) -> Iterator[dict[str, object]]:
     prices: dict[str, list[int | None]] = {
         "continuous": [0, 2, 4, 5, 6],
         "gap": [0, 1, None, 4, 6],
@@ -78,7 +80,7 @@ def tariff(rule: str) -> Iterator[dict]:
             yield {"units": units, "cents": cents}
 
 
-def bulk_order(quarters: int, budget: int) -> Iterator[dict]:
+def bulk_order(quarters: int, budget: int) -> Iterator[dict[str, object]]:
     # Work in quarter kilograms and half units of money throughout the checks.
     bags: int
     for bags in range(4):
@@ -94,7 +96,7 @@ def bulk_order(quarters: int, budget: int) -> Iterator[dict]:
 
 def price_cap(
     low: int, high: int, min_total: int, rate: float, low_cost: float, high_cost: float
-) -> Iterator[dict]:
+) -> Iterator[dict[str, object]]:
     values: range = range(low, high + 1)
     b: int
     a: int
@@ -105,7 +107,9 @@ def price_cap(
             yield {"a": a, "b": b, "cost": cost}
 
 
-def whole_price(low: int, high: int, low_price: float, high_price: float) -> Iterator[dict]:
+def whole_price(
+    low: int, high: int, low_price: float, high_price: float
+) -> Iterator[dict[str, object]]:
     units: int
     for units in range(low, high + 1):
         if low_price <= units <= high_price:
@@ -119,7 +123,7 @@ def powers(
     high_exp: int,
     low_value: int,
     high_value: int,
-) -> Iterator[dict]:
+) -> Iterator[dict[str, object]]:
     bases: range = range(low_base, high_base + 1)
     exponents: range = range(low_exp, high_exp + 1)
     exp: int
@@ -139,7 +143,7 @@ def trunc_div_mod(x: int, y: int) -> tuple[int, int]:
 
 def quotient(
     low_x: int, high_x: int, low_y: int, high_y: int, with_remainder: bool
-) -> Iterator[dict]:
+) -> Iterator[dict[str, object]]:
     dividends: range = range(low_x, high_x + 1)
     divisors: list[int] = [y for y in range(low_y, high_y + 1) if y != 0]
     y: int
@@ -151,7 +155,7 @@ def quotient(
         yield {"x": x, "y": y, "quotient": q, "remainder": r if with_remainder else 0}
 
 
-def float_trend(high: int) -> Iterator[dict]:
+def float_trend(high: int) -> Iterator[dict[str, object]]:
     values: range = range(high + 1)
     b: int
     a: int
@@ -165,7 +169,7 @@ def float_trend(high: int) -> Iterator[dict]:
         }
 
 
-def float_ranking(high: int) -> Iterator[dict]:
+def float_ranking(high: int) -> Iterator[dict[str, object]]:
     values: range = range(high + 1)
     b: int
     a: int
@@ -177,7 +181,7 @@ def float_ranking(high: int) -> Iterator[dict]:
         yield {"units": score, "highest": highest, "lowest": lowest, "order": order}
 
 
-def float_lookup(high: int) -> Iterator[dict]:
+def float_lookup(high: int) -> Iterator[dict[str, object]]:
     pairs: list[tuple[int, int]] = list(product(range(high + 1), repeat=2))
     a: tuple[int, int]
     for a in pairs:
@@ -197,7 +201,7 @@ def float_lookup(high: int) -> Iterator[dict]:
                 }
 
 
-def search_strategy() -> Iterator[dict]:
+def search_strategy() -> Iterator[dict[str, object]]:
     x: tuple[int, int, int]
     for x in product(range(-1, 3), repeat=3):
         if sum(x) == 1 and x[0] != x[1]:
@@ -208,14 +212,14 @@ def search_strategy() -> Iterator[dict]:
             }
 
 
-def sparse_search(choices: set[int], target: int) -> Iterator[dict]:
+def sparse_search(choices: set[int], target: int) -> Iterator[dict[str, object]]:
     x: tuple[int, int, int]
     for x in permutations(choices, 3):
         if sum(x) == target:
             yield {"x": x}
 
 
-def float_observations(samples: int) -> Iterator[dict]:
+def float_observations(samples: int) -> Iterator[dict[str, object]]:
     units: tuple[int | None, ...]
     for units in product((None, 1, 2), repeat=samples):
         present: list[int] = [v for v in units if v is not None]
@@ -227,13 +231,13 @@ def float_observations(samples: int) -> Iterator[dict]:
         }
 
 
-def float_hint(hint: float) -> Iterator[dict]:
+def float_hint(hint: float) -> Iterator[dict[str, object]]:
     units: int
     for units in range(3):
         yield {"units": units, "x": units / 2, "y": (2 - units) / 2}
 
 
-def gecode_factors(bound: int, multiple: bool) -> Iterator[dict]:
+def gecode_factors(bound: int, multiple: bool) -> Iterator[dict[str, object]]:
     b: int
     a: int
     for a, b in product(range(-bound, bound + 1), repeat=2):
@@ -251,7 +255,7 @@ def gecode_factors(bound: int, multiple: bool) -> Iterator[dict]:
         }
 
 
-def gecode_roots(degree: int) -> Iterator[dict]:
+def gecode_roots(degree: int) -> Iterator[dict[str, object]]:
     number: int
     for number in range(-9, 10):
         root: int
@@ -260,7 +264,9 @@ def gecode_roots(degree: int) -> Iterator[dict]:
                 yield {"number": number, "root": root}
 
 
-def gecode_large_loads(load: list[float], limit: float, strict: bool) -> Iterator[dict]:
+def gecode_large_loads(
+    load: list[float], limit: float, strict: bool
+) -> Iterator[dict[str, object]]:
     # The loads are whole numbers, and Python's integers are exact, however large.
     taken: tuple[int, ...]
     for taken in product(range(2), repeat=len(load)):
@@ -275,24 +281,24 @@ def chuffed_powers(
     high_exp: int,
     low_value: int,
     high_value: int,
-) -> Iterator[dict]:
+) -> Iterator[dict[str, object]]:
     yield from powers(low_base, high_base, low_exp, high_exp, low_value, high_value)
 
 
-def gecode_defaults(high: int) -> Iterator[dict]:
+def gecode_defaults(high: int) -> Iterator[dict[str, object]]:
     units: int
     for units in range(high + 1):
         yield {"units": units, "value": units / 2}
 
 
-def gecode_assignment(target: int) -> Iterator[dict]:
+def gecode_assignment(target: int) -> Iterator[dict[str, object]]:
     digit: tuple[int, int, int]
     for digit in product((0, 1), repeat=3):
         if sum(digit) == target:
             yield {"digit": digit}
 
 
-def float_distance(bound: int) -> Iterator[dict]:
+def float_distance(bound: int) -> Iterator[dict[str, object]]:
     b: int
     a: int
     for a, b in product(range(-bound, bound + 1), repeat=2):
@@ -309,7 +315,7 @@ def float_distance(bound: int) -> Iterator[dict]:
 
 def lift_stops(
     seconds: int, lowest: int, highest: int, least: int, with_rest: bool
-) -> Iterator[dict]:
+) -> Iterator[dict[str, object]]:
     floor: int
     for floor in range(lowest, highest + 1):
         stops: int = abs(floor) - 1
@@ -322,7 +328,7 @@ def lift_stops(
 
 def load_alarm(
     high: int, weight: list[float], limit: float, strict: bool, one_way: bool
-) -> Iterator[dict]:
+) -> Iterator[dict[str, object]]:
     alarm: bool
     b: int
     a: int
@@ -333,14 +339,16 @@ def load_alarm(
             yield {"units": [a, b], "alarm": alarm}
 
 
-def load_order(high: int) -> Iterator[dict]:
+def load_order(high: int) -> Iterator[dict[str, object]]:
     b: int
     a: int
     for a, b in product(range(high + 1), repeat=2):
         yield {"units": [a, b], "more": a > b, "at_most": a <= b}
 
 
-def price_alerts(most: int, price: list[float], limit: float, rule: str) -> Iterator[dict]:
+def price_alerts(
+    most: int, price: list[float], limit: float, rule: str
+) -> Iterator[dict[str, object]]:
     # Exact decimals: Fraction(0.1) would be the binary number next to 0.1.
     exact: list[Fraction] = [Fraction(str(p)) for p in price]
     count: tuple[int, ...]
@@ -350,50 +358,50 @@ def price_alerts(most: int, price: list[float], limit: float, rule: str) -> Iter
         yield {"count": count, "alert": alert}
 
 
-def quotient_by(low_x: int, high_x: int, y: int) -> Iterator[dict]:
+def quotient_by(low_x: int, high_x: int, y: int) -> Iterator[dict[str, object]]:
     """As quotient, for a divisor that is not a variable."""
-    solution: dict
+    solution: dict[str, object]
     for solution in quotient(low_x, high_x, y, y, with_remainder=True):
         del solution["y"]
         yield solution
 
 
-def division() -> Iterator[dict]:
+def division() -> Iterator[dict[str, object]]:
     return quotient_by(-7, -5, 3)
 
 
-def division_neg_divisor() -> Iterator[dict]:
+def division_neg_divisor() -> Iterator[dict[str, object]]:
     return quotient_by(5, 7, -3)
 
 
-def division_neg_var_divisor() -> Iterator[dict]:
+def division_neg_var_divisor() -> Iterator[dict[str, object]]:
     return quotient(5, 7, -3, -1, with_remainder=True)
 
 
-def division_var_divisor() -> Iterator[dict]:
+def division_var_divisor() -> Iterator[dict[str, object]]:
     return quotient(-7, -5, 2, 3, with_remainder=True)
 
 
-def division_zero() -> Iterator[dict]:
+def division_zero() -> Iterator[dict[str, object]]:
     return quotient_by(-4, 0, 3)
 
 
-def division_zero_quotient() -> Iterator[dict]:
+def division_zero_quotient() -> Iterator[dict[str, object]]:
     return quotient_by(-2, 0, 3)
 
 
-def division_mixed() -> Iterator[dict]:
+def division_mixed() -> Iterator[dict[str, object]]:
     return quotient(-3, 3, -2, 2, with_remainder=True)
 
 
-def annotation() -> Iterator[dict]:
+def annotation() -> Iterator[dict[str, object]]:
     x: tuple[int, ...]
     for x in product((0, 1), repeat=3):
         if sum(x) == 2:
             yield {"x": x}
 
 
-def split() -> Iterator[dict]:
+def split() -> Iterator[dict[str, object]]:
     x: int
     y: int
     for x, y in permutations((-3, -2, -1), 2):

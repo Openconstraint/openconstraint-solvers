@@ -3,19 +3,26 @@
 import os
 import shutil
 import subprocess
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from pathlib import Path
 
-NAMES = ("docker", "podman")
+NAMES: tuple[str, ...] = ("docker", "podman")
 
 # How the engines and GHCR say that an image is not there. GHCR refuses access to a package that
 # does not exist, so as not to reveal whether it is private.
-ABSENT = ("manifest unknown", "name unknown", "not found", "denied", "unauthorized", "forbidden")
+ABSENT: tuple[str, ...] = (
+    "manifest unknown",
+    "name unknown",
+    "not found",
+    "denied",
+    "unauthorized",
+    "forbidden",
+)
 
-TAIL_LINES = 40
+TAIL_LINES: int = 40
 
 # Limit for a container that runs the image. The tests run four at a time.
-MEMORY = "2g"
+MEMORY: str = "2g"
 
 
 class EngineError(RuntimeError):
@@ -27,13 +34,17 @@ def default_engine() -> str:
 
 
 class Engine:
-    def __init__(self, name: str, run=subprocess.run):
+    def __init__(
+        self, name: str, run: Callable[..., subprocess.CompletedProcess[str]] = subprocess.run
+    ) -> None:
         if name not in NAMES:
             raise EngineError(f"unknown engine {name!r}, use one of: {', '.join(NAMES)}")
-        self.name = name
-        self._subprocess_run = run
+        self.name: str = name
+        self._subprocess_run: Callable[..., subprocess.CompletedProcess[str]] = run
 
-    def _try(self, *arguments: str, stderr=subprocess.PIPE) -> subprocess.CompletedProcess:
+    def _try(
+        self, *arguments: str, stderr: int = subprocess.PIPE
+    ) -> subprocess.CompletedProcess[str]:
         try:
             return self._subprocess_run(
                 [self.name, *arguments],
@@ -46,11 +57,11 @@ class Engine:
         except FileNotFoundError as error:
             raise EngineError(f"{self.name} is not installed") from error
 
-    def _run(self, *arguments: str, stderr=subprocess.PIPE) -> str:
-        done = self._try(*arguments, stderr=stderr)
+    def _run(self, *arguments: str, stderr: int = subprocess.PIPE) -> str:
+        done: subprocess.CompletedProcess[str] = self._try(*arguments, stderr=stderr)
         if done.returncode != 0:
-            output = ((done.stdout or "") + (done.stderr or "")).splitlines()
-            tail = "\n".join(output[-TAIL_LINES:])
+            output: list[str] = ((done.stdout or "") + (done.stderr or "")).splitlines()
+            tail: str = "\n".join(output[-TAIL_LINES:])
             raise EngineError(
                 f"{self.name} {arguments[0]} failed with exit code {done.returncode}:\n{tail}"
             )
@@ -61,8 +72,8 @@ class Engine:
         if self.name == "podman":
             self._run("version")
             return
-        template = "{{range .Server.Components}}{{.Name}};{{end}}"
-        server = self._run("version", "--format", template)
+        template: str = "{{range .Server.Components}}{{.Name}};{{end}}"
+        server: str = self._run("version", "--format", template)
         if "podman" in server.lower():
             raise EngineError(
                 "the docker command is connected to Podman, probably through DOCKER_HOST. "
@@ -77,11 +88,21 @@ class Engine:
         target: str | None = None,
         build_args: Mapping[str, str] | None = None,
     ) -> None:
-        arguments = ["build", "--network", "none", "-f", str(context / "Containerfile"), "-t", tag]
+        arguments: list[str] = [
+            "build",
+            "--network",
+            "none",
+            "-f",
+            str(context / "Containerfile"),
+            "-t",
+            tag,
+        ]
         if self.name == "docker":
             arguments.append("--load")  # the docker-container driver keeps the image otherwise
         if target:
             arguments += ["--target", target]
+        key: str
+        value: str
         for key, value in (build_args or {}).items():
             arguments += ["--build-arg", f"{key}={value}"]
         self._run(*arguments, str(context), stderr=subprocess.STDOUT)
@@ -91,7 +112,7 @@ class Engine:
 
     def pull(self, tag: str) -> bool:
         """Return False if the registry does not have the image, and raise if it cannot tell."""
-        done = self._try("pull", tag)
+        done: subprocess.CompletedProcess[str] = self._try("pull", tag)
         if done.returncode == 0:
             return True
         if any(word in done.stderr.lower() for word in ABSENT):
@@ -105,7 +126,7 @@ class Engine:
         """Copy the contents of a directory in the image to dest."""
         dest.mkdir(parents=True, exist_ok=True)
         # An image made from scratch has no command, and create insists on one. It never runs.
-        container = self._run("create", "--pull", "never", tag, "none").strip()
+        container: str = self._run("create", "--pull", "never", tag, "none").strip()
         try:
             self._run("cp", f"{container}:{path}/.", str(dest))
         finally:
@@ -121,7 +142,7 @@ class Engine:
         user: str | None = None,
     ) -> list[str]:
         """Return the command that runs the image as a restricted Kubernetes pod would."""
-        command = [self.name, "run", "--rm", "--network", "none", "--read-only"]
+        command: list[str] = [self.name, "run", "--rm", "--network", "none", "--read-only"]
         command += ["--tmpfs", "/tmp", "--cap-drop", "ALL"]
         command += ["--security-opt", "no-new-privileges"]
         # An endless loop in MiniZinc once used up all memory of the test machine. The second limit
@@ -129,8 +150,12 @@ class Engine:
         command += ["--memory", MEMORY, "--memory-swap", MEMORY]
         # Never look for a missing local image on Docker Hub.
         command += ["--pull", "never"]
+        source: Path
+        destination: str
         for source, destination in (mounts or {}).items():
             command += ["-v", f"{source}:{destination}:ro"]
+        key: str
+        value: str
         for key, value in (env or {}).items():
             command += ["-e", f"{key}={value}"]
         if entrypoint:

@@ -24,6 +24,10 @@ format:
 ocs *args:
     uv run ocs {{ args }}
 
+# Start the Base image workflow on GitHub using master
+run-base-image:
+    gh workflow run base-image.yml --repo Openconstraint/openconstraint-solvers --ref master
+
 # Build what changed, then make the images and the archive with Podman
 assemble:
     uv run ocs assemble --engine podman

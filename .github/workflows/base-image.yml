@@ -4,7 +4,8 @@ name: Base image
 
 on:
   schedule:
-    - cron: "45 8 * * *" # Every day, 08:45 UTC
+    - cron: "43 3 * * *"
+      timezone: "Europe/Berlin"
   workflow_dispatch:
 
 permissions: {}

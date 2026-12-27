@@ -1,24 +1,37 @@
 import subprocess
 from pathlib import Path
+from typing import NoReturn, TypedDict, Unpack
 
 import pytest
 
 from ocs.engine import Engine, EngineError, default_engine
 
-REAL_DOCKER = "Engine;containerd;runc;docker-init;"
-PODMAN_AS_DOCKER = "Podman Engine;Conmon;OCI Runtime (crun);Engine;"
+REAL_DOCKER: str = "Engine;containerd;runc;docker-init;"
+PODMAN_AS_DOCKER: str = "Podman Engine;Conmon;OCI Runtime (crun);Engine;"
+
+
+class RunOptions(TypedDict):
+    """What Engine passes to subprocess.run."""
+
+    stdin: int
+    stdout: int
+    stderr: int
+    encoding: str
+    errors: str
 
 
 class FakeRun:
     """Records commands. Runs a shell line instead of the ones whose subcommand it knows."""
 
-    def __init__(self, **scripts: str):
-        self.scripts = scripts
+    def __init__(self, **scripts: str) -> None:
+        self.scripts: dict[str, str] = scripts
         self.commands: list[list[str]] = []
 
-    def __call__(self, command, **options):
+    def __call__(
+        self, command: list[str], **options: Unpack[RunOptions]
+    ) -> subprocess.CompletedProcess[str]:
         self.commands.append(command)
-        script = self.scripts.get(command[1], "true")
+        script: str = self.scripts.get(command[1], "true")
         return subprocess.run(["sh", "-c", script], **options)
 
     def called(self, subcommand: str) -> list[list[str]]:
@@ -27,47 +40,49 @@ class FakeRun:
 
 def has(command: list[str], *arguments: str) -> bool:
     """True if the arguments are in the command, next to each other."""
-    size = len(arguments)
+    size: int = len(arguments)
     return any(tuple(command[i : i + size]) == arguments for i in range(len(command)))
 
 
-def test_docker_connected_to_podman_is_rejected():
-    run = FakeRun(version=f"echo '{PODMAN_AS_DOCKER}'")
+def test_docker_connected_to_podman_is_rejected() -> None:
+    run: FakeRun = FakeRun(version=f"echo '{PODMAN_AS_DOCKER}'")
     with pytest.raises(EngineError, match="DOCKER_HOST.*--engine podman"):
         Engine("docker", run=run).verify()
 
 
-def test_real_docker_is_accepted():
-    run = FakeRun(version=f"echo '{REAL_DOCKER}'")
+def test_real_docker_is_accepted() -> None:
+    run: FakeRun = FakeRun(version=f"echo '{REAL_DOCKER}'")
     Engine("docker", run=run).verify()
     assert "{{range .Server.Components}}{{.Name}};{{end}}" in run.commands[0]
 
 
-def test_engine_that_does_not_answer_is_rejected():
-    run = FakeRun(version="echo 'cannot connect' >&2; exit 1")
+def test_engine_that_does_not_answer_is_rejected() -> None:
+    run: FakeRun = FakeRun(version="echo 'cannot connect' >&2; exit 1")
+    name: str
     for name in ("docker", "podman"):
         with pytest.raises(EngineError, match="cannot connect"):
             Engine(name, run=run).verify()
 
 
-def test_missing_command_is_reported():
-    def run(command, **options):
+def test_missing_command_is_reported() -> None:
+    def run(command: list[str], **options: object) -> NoReturn:
         raise FileNotFoundError(command[0])
 
     with pytest.raises(EngineError, match="podman.*not installed"):
         Engine("podman", run=run).verify()
 
 
-def test_unknown_engine_is_rejected():
+def test_unknown_engine_is_rejected() -> None:
     with pytest.raises(EngineError, match="nerdctl"):
         Engine("nerdctl")
 
 
 @pytest.mark.parametrize("name", ["docker", "podman"])
-def test_build_is_offline_on_both_engines(name):
-    run = FakeRun()
-    context = Path("/work/context")
+def test_build_is_offline_on_both_engines(name: str) -> None:
+    run: FakeRun = FakeRun()
+    context: Path = Path("/work/context")
     Engine(name, run=run).build(context, "demo:1", target="dist", build_args={"JOBS": "4"})
+    command: list[str]
     (command,) = run.called("build")
     assert command[0] == name
     assert has(command, "--network", "none")
@@ -78,25 +93,28 @@ def test_build_is_offline_on_both_engines(name):
     assert command[-1] == "/work/context"
 
 
-def test_only_docker_gets_load():
+def test_only_docker_gets_load() -> None:
+    name: str
+    expected: bool
     for name, expected in (("docker", True), ("podman", False)):
-        run = FakeRun()
+        run: FakeRun = FakeRun()
         Engine(name, run=run).build(Path("/c"), "demo:1")
         assert ("--load" in run.called("build")[0]) is expected
 
 
-def test_failed_build_shows_last_lines_of_output():
-    run = FakeRun(build="seq 1 500; echo 'main.c:3: oh no' >&2; exit 2")
+def test_failed_build_shows_last_lines_of_output() -> None:
+    run: FakeRun = FakeRun(build="seq 1 500; echo 'main.c:3: oh no' >&2; exit 2")
+    caught: pytest.ExceptionInfo[EngineError]
     with pytest.raises(EngineError) as caught:
         Engine("podman", run=run).build(Path("/c"), "demo:1")
-    message = str(caught.value)
+    message: str = str(caught.value)
     assert "main.c:3: oh no" in message and "\n500\n" in message
     assert "\n1\n" not in message
 
 
 @pytest.mark.parametrize("name", ["docker", "podman"])
-def test_run_command_is_restricted(name):
-    command = Engine(name).run_command(
+def test_run_command_is_restricted(name: str) -> None:
+    command: list[str] = Engine(name).run_command(
         "demo:1",
         mounts={Path("/host/models"): "/models"},
         env={"A": "b c"},
@@ -104,8 +122,10 @@ def test_run_command_is_restricted(name):
         user="12345:0",
     )
     assert command[:2] == [name, "run"]
+    flag: str
     for flag in ("--rm", "--read-only"):
         assert flag in command
+    pair: tuple[str, str]
     for pair in (
         ("--network", "none"),
         ("--tmpfs", "/tmp"),
@@ -123,13 +143,14 @@ def test_run_command_is_restricted(name):
     assert command[-1] == "demo:1"
 
 
-def test_exists():
+def test_exists() -> None:
     assert Engine("podman", run=FakeRun(image="true")).exists("demo:1")
     assert not Engine("podman", run=FakeRun(image="exit 1")).exists("demo:1")
 
 
-def test_pull_says_whether_the_registry_has_the_image():
+def test_pull_says_whether_the_registry_has_the_image() -> None:
     assert Engine("docker", run=FakeRun()).pull("demo:1")
+    answer: str
     for answer in (
         "manifest unknown",
         "error from registry: denied",
@@ -138,22 +159,23 @@ def test_pull_says_whether_the_registry_has_the_image():
         assert not Engine("docker", run=FakeRun(pull=f"echo '{answer}' >&2; exit 1")).pull("demo:1")
 
 
-def test_unexpected_pull_failure_is_not_mistaken_for_an_absent_image():
-    run = FakeRun(pull="echo '503 Service Unavailable' >&2; exit 1")
+def test_unexpected_pull_failure_is_not_mistaken_for_an_absent_image() -> None:
+    run: FakeRun = FakeRun(pull="echo '503 Service Unavailable' >&2; exit 1")
     with pytest.raises(EngineError, match="503"):
         Engine("docker", run=run).pull("demo:1")
 
 
-def test_failed_push_is_an_error():
-    run = FakeRun(push="echo 'permission denied' >&2; exit 1")
+def test_failed_push_is_an_error() -> None:
+    run: FakeRun = FakeRun(push="echo 'permission denied' >&2; exit 1")
     with pytest.raises(EngineError, match="permission denied"):
         Engine("docker", run=run).push("demo:1")
 
 
-def test_export_copies_contents_and_removes_container(tmp_path):
-    run = FakeRun(create="echo c0ffee")
+def test_export_copies_contents_and_removes_container(tmp_path: Path) -> None:
+    run: FakeRun = FakeRun(create="echo c0ffee")
     Engine("podman", run=run).export("demo:1", "/tree", tmp_path / "out" / "tree")
     assert (tmp_path / "out" / "tree").is_dir()
+    create: list[str]
     (create,) = run.called("create")
     assert has(create, "--pull", "never")
     assert create.index("demo:1") == len(create) - 2  # images from scratch have no command
@@ -161,15 +183,15 @@ def test_export_copies_contents_and_removes_container(tmp_path):
     assert run.called("rm") == [["podman", "rm", "c0ffee"]]
 
 
-def test_export_removes_container_when_copy_fails(tmp_path):
-    run = FakeRun(create="echo c0ffee", cp="echo 'no such path' >&2; exit 1")
+def test_export_removes_container_when_copy_fails(tmp_path: Path) -> None:
+    run: FakeRun = FakeRun(create="echo c0ffee", cp="echo 'no such path' >&2; exit 1")
     with pytest.raises(EngineError, match="no such path"):
         Engine("docker", run=run).export("demo:1", "/tree", tmp_path)
     assert run.called("rm") == [["docker", "rm", "c0ffee"]]
 
 
-def test_default_engine(monkeypatch):
-    installed = {"docker", "podman"}
+def test_default_engine(monkeypatch: pytest.MonkeyPatch) -> None:
+    installed: set[str] = {"docker", "podman"}
     monkeypatch.setattr("ocs.engine.shutil.which", lambda name: name if name in installed else None)
     monkeypatch.setenv("OCS_ENGINE", "docker")
     assert default_engine() == "docker"

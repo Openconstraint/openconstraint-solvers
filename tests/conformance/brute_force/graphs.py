@@ -6,8 +6,8 @@ from itertools import combinations, pairwise, permutations, product
 from .common import subsets
 
 
-def knight_moves(columns: int, rows: int, moves: int) -> Iterator[dict]:
-    squares: Iterator = product(range(1, columns + 1), range(1, rows + 1))
+def knight_moves(columns: int, rows: int, moves: int) -> Iterator[dict[str, object]]:
+    squares: Iterator[tuple[int, int]] = product(range(1, columns + 1), range(1, rows + 1))
     path: tuple[tuple[int, int], ...]
     for path in product(squares, repeat=moves + 1):
         jumps: bool = all((a - c) ** 2 + (b - d) ** 2 == 5 for (a, b), (c, d) in pairwise(path))
@@ -17,7 +17,7 @@ def knight_moves(columns: int, rows: int, moves: int) -> Iterator[dict]:
 
 def prize_tour(
     time: list[int], points: list[int], time_limit: int, least_points: int
-) -> Iterator[dict]:
+) -> Iterator[dict[str, object]]:
     nodes: range = range(1, len(time) + 1)
     successor: tuple[int, ...]
     for successor in product(nodes, repeat=len(time)):
@@ -45,7 +45,7 @@ def prize_tour(
 
 def delivery_flow(
     arcs: list[list[int]], balance: list[int], unit_cost: list[int], capacity: int, budget: int
-) -> Iterator[dict]:
+) -> Iterator[dict[str, object]]:
     flow: tuple[int, ...]
     for flow in product(range(capacity + 1), repeat=len(arcs)):
         net: list[int] = [0] * len(balance)
@@ -74,7 +74,9 @@ def round_trips(first: int, last: int) -> Iterator[dict[int, int]]:
                 yield dict(pairwise((start, *order, start)))
 
 
-def round_trip(first: int, last: int, low: int, high: int, all_towns: bool) -> Iterator[dict]:
+def round_trip(
+    first: int, last: int, low: int, high: int, all_towns: bool
+) -> Iterator[dict[str, object]]:
     towns: range = range(first, last + 1)
     trip: dict[int, int]
     for trip in round_trips(first, last):
@@ -84,7 +86,7 @@ def round_trip(first: int, last: int, low: int, high: int, all_towns: bool) -> I
                 yield {"next_town": next_town}
 
 
-def optional_trip(first: int, last: int, high: int) -> Iterator[dict]:
+def optional_trip(first: int, last: int, high: int) -> Iterator[dict[str, object]]:
     trip: dict[int, int]
     for trip in round_trips(first, last):
         if all(town <= high for town in trip):
@@ -100,7 +102,7 @@ def road_trip(
     one_way: bool,
     measured: bool,
     with_sizes: bool,
-) -> Iterator[dict]:
+) -> Iterator[dict[str, object]]:
     def drive(visited: list[int], used: set[int]) -> Iterator[tuple[list[int], set[int]]]:
         yield visited, used
         b: int
@@ -163,7 +165,7 @@ def water_supply(
     one_way: bool,
     no_extra_pipe: bool,
     with_sizes: bool,
-) -> Iterator[dict]:
+) -> Iterator[dict[str, object]]:
     houses: range = range(first, last + 1)
     pipes: list[tuple[int, int]] = list(zip(from_house, to_house, strict=True))
     used: set[int]
@@ -184,7 +186,7 @@ def water_supply(
 
 def island_bridges(
     first: int, last: int, from_island: list[int], to_island: list[int], rule: str
-) -> Iterator[dict]:
+) -> Iterator[dict[str, object]]:
     islands: range = range(first, last + 1)
     bridges: list[tuple[int, int]] = list(zip(from_island, to_island, strict=True))
     used: set[int]
@@ -226,7 +228,7 @@ def power_lines(
     cable: list[int],
     all_villages: bool,
     with_sizes: bool,
-) -> Iterator[dict]:
+) -> Iterator[dict[str, object]]:
     lines: list[tuple[int, int]] = list(zip(from_village, to_village, strict=True))
     stations: set[int]
     used: set[int]
@@ -249,10 +251,11 @@ def phone_lines(
     cable: list[int],
     all_villages: bool,
     with_sizes: bool,
-) -> Iterator[dict]:
+) -> Iterator[dict[str, object]]:
     lines: list[tuple[int, int]] = list(zip(from_village, to_village, strict=True))
     used: set[int]
     chosen: set[int]
+    _: set[int]
     for chosen, used, _ in spanning(villages, lines, False, all_villages):
         yield {
             "has_phone": [village in chosen for village in range(1, villages + 1)],
@@ -268,7 +271,7 @@ def freight_flow(
     low: int,
     high: int,
     high_cost: int,
-) -> Iterator[dict]:
+) -> Iterator[dict[str, object]]:
     flow: tuple[int, ...]
     for flow in product(range(low, high + 1), repeat=len(route)):
         sent: list[int] = [0] * len(balance)
@@ -289,7 +292,7 @@ def freight_flow(
             }
 
 
-def gecode_sites(distances: list[list[int]], restricted: bool) -> Iterator[dict]:
+def gecode_sites(distances: list[list[int]], restricted: bool) -> Iterator[dict[str, object]]:
     c: int
     b: int
     a: int
@@ -302,7 +305,7 @@ def gecode_sites(distances: list[list[int]], restricted: bool) -> Iterator[dict]
         }
 
 
-def gecode_tour(price: list[list[int]], itemised: bool) -> Iterator[dict]:
+def gecode_tour(price: list[list[int]], itemised: bool) -> Iterator[dict[str, object]]:
     successor: list[int]
     for successor in ([2, 3, 1], [3, 1, 2]):
         leg: list[int] = [price[i][j - 1] for i, j in enumerate(successor)]
@@ -311,7 +314,7 @@ def gecode_tour(price: list[list[int]], itemised: bool) -> Iterator[dict]:
 
 def chuffed_tree(
     nodes: int, from_node: list[int], to_node: list[int], weight: list[int]
-) -> Iterator[dict]:
+) -> Iterator[dict[str, object]]:
     trees: list[tuple[int, tuple[int, ...]]] = []
     chosen: tuple[int, ...]
     for chosen in combinations(range(len(weight)), nodes - 1):
@@ -334,7 +337,7 @@ def chuffed_tree(
             yield {"node": [True] * nodes, "edge": edges, "total": cost}
 
 
-def colour_cycle(size: int) -> Iterator[dict]:
+def colour_cycle(size: int) -> Iterator[dict[str, object]]:
     colours: list[str] = ["red", "green", "blue"]
     if size == len(colours):
         start: int

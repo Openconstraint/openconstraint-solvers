@@ -7,7 +7,7 @@ from math import prod
 from .common import subsets
 
 
-def free_days(days: int, free: list[set[int]]) -> Iterator[dict]:
+def free_days(days: int, free: list[set[int]]) -> Iterator[dict[str, object]]:
     day: int
     for day in range(1, days + 1):
         if all(day in person for person in free):
@@ -16,7 +16,7 @@ def free_days(days: int, free: list[set[int]]) -> Iterator[dict]:
 
 def fruit_basket(
     kind: list[int], price: list[int], fruits: int, different: int, budget: int
-) -> Iterator[dict]:
+) -> Iterator[dict[str, object]]:
     kind_of: dict[int, int] = dict(enumerate(kind, start=1))
     chosen: tuple[int, ...]
     for chosen in combinations(kind_of, fruits):
@@ -27,7 +27,7 @@ def fruit_basket(
             yield {"chosen": set(chosen), "kinds": kinds, "matching": matching, "cost": cost}
 
 
-def shared_toys(children: int, toys: int) -> Iterator[dict]:
+def shared_toys(children: int, toys: int) -> Iterator[dict[str, object]]:
     choice: tuple[set[int], ...]
     for choice in product(subsets(range(1, toys + 1)), repeat=children):
         taken: list[int] = [toy for chosen in choice for toy in chosen]
@@ -43,7 +43,9 @@ def shared_toys(children: int, toys: int) -> Iterator[dict]:
         }
 
 
-def course_plan(semesters: int, courses: int, order: list[int], rule: str) -> Iterator[dict]:
+def course_plan(
+    semesters: int, courses: int, order: list[int], rule: str
+) -> Iterator[dict[str, object]]:
     def precede(plan: Sequence[set[int]], before: int, after: int) -> bool:
         """The first semester with only one of the two courses does not have the later one."""
         only: list[bool] = [
@@ -60,7 +62,7 @@ def course_plan(semesters: int, courses: int, order: list[int], rule: str) -> It
             ]
             right: bool = all(a < b or a == b == semesters for a, b in pairwise(start))
         else:
-            pairs: Iterator = pairwise(order if rule == "chain" else order[:2])
+            pairs: Iterator[tuple[int, int]] = pairwise(order if rule == "chain" else order[:2])
             right = all(precede(plan, a, b) for a, b in pairs)
         if right:
             yield {"plan": plan}
@@ -68,7 +70,7 @@ def course_plan(semesters: int, courses: int, order: list[int], rule: str) -> It
 
 def book_club(
     first_reader: int, last_reader: int, first_book: int, last_book: int, high: int
-) -> Iterator[dict]:
+) -> Iterator[dict[str, object]]:
     books: range
     people: range
     people, books = range(first_reader, last_reader + 1), range(first_book, last_book + 1)
@@ -85,7 +87,7 @@ def book_club(
             yield {"reads": reads, "readers": readers, "agree": by_reader == by_book}
 
 
-def toy_boxes(boxes: int, low: int, high: int) -> Iterator[dict]:
+def toy_boxes(boxes: int, low: int, high: int) -> Iterator[dict[str, object]]:
     choices: list[set[int]] = subsets(range(low, high + 1))
     box: tuple[set[int], ...]
     for box in product(choices, repeat=boxes):
@@ -101,7 +103,9 @@ def toy_boxes(boxes: int, low: int, high: int) -> Iterator[dict]:
             }
 
 
-def mailing_list(first: int, last: int, low: int, high: int, last_club: int) -> Iterator[dict]:
+def mailing_list(
+    first: int, last: int, low: int, high: int, last_club: int
+) -> Iterator[dict[str, object]]:
     everybody: range = range(first, last + 1)
     club: tuple[int, ...]
     for club in product(range(low, high + 1), repeat=len(everybody)):
@@ -118,7 +122,7 @@ def mailing_list(first: int, last: int, low: int, high: int, last_club: int) -> 
                 }
 
 
-def club_lists(first: int, last: int, low: int, high: int) -> Iterator[dict]:
+def club_lists(first: int, last: int, low: int, high: int) -> Iterator[dict[str, object]]:
     everybody: range = range(first, last + 1)
     club: tuple[int, ...]
     for club in product(range(low, high + 1), repeat=len(everybody)):
@@ -136,7 +140,7 @@ def club_lists(first: int, last: int, low: int, high: int) -> Iterator[dict]:
 
 def package_deal(
     item: list[int], price: list[int], package: list[set[int]], low: int, high: int
-) -> Iterator[dict]:
+) -> Iterator[dict[str, object]]:
     totals: list[int] = [sum(price[place - 1] for place in places) for places in package]
     chosen: set[int]
     choice: int
@@ -155,7 +159,7 @@ def package_deal(
             }
 
 
-def team_skills(people: int, skills: int) -> Iterator[dict]:
+def team_skills(people: int, skills: int) -> Iterator[dict[str, object]]:
     skill: tuple[set[int], ...]
     for skill in product(subsets(range(1, skills + 1)), repeat=people):
         yield {
@@ -167,7 +171,7 @@ def team_skills(people: int, skills: int) -> Iterator[dict]:
         }
 
 
-def memberships(people: int) -> Iterator[dict]:
+def memberships(people: int) -> Iterator[dict[str, object]]:
     b: set[int]
     a: set[int]
     for a, b in product(subsets(range(1, people + 1)), repeat=2):
@@ -181,7 +185,7 @@ def memberships(people: int) -> Iterator[dict]:
         }
 
 
-def reified_sets(items: int, check_partition: bool) -> Iterator[dict]:
+def reified_sets(items: int, check_partition: bool) -> Iterator[dict[str, object]]:
     universe: set[int] = set(range(1, items + 1))
     choices: list[set[int]] = subsets(universe)
     second: set[int]
@@ -198,7 +202,7 @@ def reified_sets(items: int, check_partition: bool) -> Iterator[dict]:
         }
 
 
-def gecode_shifts(days: int, consecutive: bool) -> Iterator[dict]:
+def gecode_shifts(days: int, consecutive: bool) -> Iterator[dict[str, object]]:
     second: set[int]
     first: set[int]
     for first, second in product(subsets(range(1, days + 1)), repeat=2):
@@ -209,14 +213,14 @@ def gecode_shifts(days: int, consecutive: bool) -> Iterator[dict]:
             yield {"shift": [first, second], "worked": first | second, "span_days": hull}
 
 
-def gecode_pairs(people: int) -> Iterator[dict]:
+def gecode_pairs(people: int) -> Iterator[dict[str, object]]:
     second: tuple[int, int]
     first: tuple[int, int]
     for first, second in permutations(combinations(range(1, people + 1), 2), 2):
         yield {"team": [set(first), set(second)], "first_pair": first}
 
 
-def gecode_selection(groups: list[set[int]], rule: str) -> Iterator[dict]:
+def gecode_selection(groups: list[set[int]], rule: str) -> Iterator[dict[str, object]]:
     selected: set[int]
     for selected in subsets(range(1, len(groups) + 1)):
         if not selected:
@@ -232,7 +236,7 @@ def gecode_selection(groups: list[set[int]], rule: str) -> Iterator[dict]:
         yield {"selected": selected, "members": members}
 
 
-def filtered_items(price: list[int]) -> Iterator[dict]:
+def filtered_items(price: list[int]) -> Iterator[dict[str, object]]:
     chosen: set[int]
     for chosen in subsets(range(1, len(price) + 1)):
         prices: list[int] = [price[i - 1] for i in chosen]
@@ -245,7 +249,7 @@ def filtered_items(price: list[int]) -> Iterator[dict]:
         }
 
 
-def repeated_sets(use_union: bool, shared: int, size: int) -> Iterator[dict]:
+def repeated_sets(use_union: bool, shared: int, size: int) -> Iterator[dict[str, object]]:
     # Both t union t and t intersect t equal t.
     s: set[int]
     t: set[int]
@@ -254,7 +258,7 @@ def repeated_sets(use_union: bool, shared: int, size: int) -> Iterator[dict]:
             yield {"s": s, "t": t}
 
 
-def optional_groups(people: int) -> Iterator[dict]:
+def optional_groups(people: int) -> Iterator[dict[str, object]]:
     choices: list[set[int] | None] = [None, *subsets(range(1, people + 1))]
     b: set[int] | None
     a: set[int] | None
@@ -272,14 +276,14 @@ def optional_groups(people: int) -> Iterator[dict]:
         }
 
 
-def set_extremes(choices: set[int]) -> Iterator[dict]:
+def set_extremes(choices: set[int]) -> Iterator[dict[str, object]]:
     chosen: set[int]
     for chosen in subsets(choices):
         if chosen:
             yield {"chosen": chosen, "first": min(chosen), "last": max(chosen), "size": len(chosen)}
 
 
-def pairs() -> Iterator[dict]:
+def pairs() -> Iterator[dict[str, object]]:
     s: tuple[int, int]
     for s in combinations((1, 2, 3), 2):
         yield {"s": set(s)}

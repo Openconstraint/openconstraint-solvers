@@ -28,4 +28,4 @@ line-length = 100
 extend-exclude = ["docs"]  # ruff would also format code blocks in Markdown
 
 [tool.ruff.lint]
-select = ["B", "E", "F", "I", "UP", "W"]
+select = ["ANN0", "ANN2", "B", "E", "F", "I", "UP", "W"]

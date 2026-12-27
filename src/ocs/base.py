@@ -25,7 +25,7 @@ OFFICIAL_METADATA: str = (
 
 DIGEST: re.Pattern[str] = re.compile(r"sha256:[0-9a-f]{64}")
 
-Run = Callable[..., subprocess.CompletedProcess]
+type Run = Callable[..., subprocess.CompletedProcess[str]]
 
 
 class BaseImageError(RuntimeError):
@@ -44,20 +44,21 @@ def find(image: str, engine: Engine) -> str:
     no such limit, but can be missing or need a login, so the upstream image stays the fallback.
     """
     copy: str = copy_of(image)
+    name: str
     for name in (copy, image):
         if engine.exists(name):
             return name
     return copy if pull_if_possible(engine, copy) else image
 
 
-def _skopeo(run: Run, *arguments: str) -> subprocess.CompletedProcess:
+def _skopeo(run: Run, *arguments: str) -> subprocess.CompletedProcess[str]:
     try:
         return run(["skopeo", *arguments], capture_output=True, encoding="utf-8", errors="replace")
     except FileNotFoundError as error:
         raise BaseImageError("skopeo is not installed") from error
 
 
-def _checked(done: subprocess.CompletedProcess, action: str) -> str:
+def _checked(done: subprocess.CompletedProcess[str], action: str) -> str:
     if done.returncode != 0:
         raise BaseImageError(f"could not {action}: {done.stderr.strip()}")
     return done.stdout.strip()
@@ -84,7 +85,7 @@ def _official_digest() -> str:
 def _resolve(run: Run, source: str) -> tuple[str, str]:
     options: tuple[str, ...] = ("--retry-times", "3", "--no-tags", "--format", "{{.Digest}}")
     tag: str = f"docker://{source}:{TAG}"
-    answer: subprocess.CompletedProcess = _skopeo(run, "inspect", *options, tag)
+    answer: subprocess.CompletedProcess[str] = _skopeo(run, "inspect", *options, tag)
     if answer.returncode != 0 and source == AWS_DEBIAN:
         print(f"could not look up {tag}: {answer.stderr.strip()}", flush=True)
         source = GOOGLE_DEBIAN
@@ -122,7 +123,7 @@ def _copy(run: Run, source: str, digest: str, destination: str) -> None:
         image: str = f"docker://{registry}@{digest}"
         if failures:
             print(f"falling back to {image} for the image copy", flush=True)
-        done: subprocess.CompletedProcess = _skopeo(run, "copy", *options, image, target)
+        done: subprocess.CompletedProcess[str] = _skopeo(run, "copy", *options, image, target)
         if done.returncode == 0:
             print(f"copied {image} to {destination}", flush=True)
             return
@@ -142,6 +143,7 @@ def update(path: Path, run: Run) -> bool:
     pinned: str = load_toolchain(path).base_image
     name: str
     old: str
+    _: str
     name, _, old = pinned.partition("@")
     source: str
     new: str

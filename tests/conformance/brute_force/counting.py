@@ -1,12 +1,14 @@
 """Counting how often values occur, and puzzles with all-different values."""
 
-from collections.abc import Iterable, Iterator, Sequence
+from collections.abc import Iterable, Iterator
 from itertools import pairwise, permutations, product
 
 from .common import subsets
 
 
-def shift_pattern(days: int, workdays: int, window: int, least: int, most: int) -> Iterator[dict]:
+def shift_pattern(
+    days: int, workdays: int, window: int, least: int, most: int
+) -> Iterator[dict[str, object]]:
     work: tuple[int, ...]
     for work in product((0, 1), repeat=days):
         windows: list[tuple[int, ...]] = [work[i : i + window] for i in range(days - window + 1)]
@@ -14,7 +16,7 @@ def shift_pattern(days: int, workdays: int, window: int, least: int, most: int) 
             yield {"work": work}
 
 
-def team_partition(people: int, teams: int) -> Iterator[dict]:
+def team_partition(people: int, teams: int) -> Iterator[dict[str, object]]:
     numbers: list[int] = list(range(1, teams + 1))
     team: tuple[int, ...]
     for team in product(numbers, repeat=people):
@@ -22,7 +24,9 @@ def team_partition(people: int, teams: int) -> Iterator[dict]:
             yield {"team": team}
 
 
-def concert_program(slots: int, acts: int, booked: int, window: int, most: int) -> Iterator[dict]:
+def concert_program(
+    slots: int, acts: int, booked: int, window: int, most: int
+) -> Iterator[dict[str, object]]:
     slot: tuple[int, ...]
     for slot in product(range(acts + 1), repeat=slots):
         program: list[int] = [act for act in slot if act]
@@ -35,12 +39,12 @@ def concert_program(slots: int, acts: int, booked: int, window: int, most: int) 
             yield {"slot": slot}
 
 
-def sudoku(block: int, clues: list[list[int]]) -> Iterator[dict]:
+def sudoku(block: int, clues: list[list[int]]) -> Iterator[dict[str, object]]:
     size: int = block * block
     corners: list[tuple[int, int]] = list(product(range(0, size, block), repeat=2))
 
     def rows(given: list[int]) -> list[tuple[int, ...]]:
-        lines: Iterator = permutations(range(1, size + 1))
+        lines: Iterator[tuple[int, ...]] = permutations(range(1, size + 1))
         return [r for r in lines if all(g in (0, v) for g, v in zip(given, r, strict=True))]
 
     grid: tuple[tuple[int, ...], ...]
@@ -52,7 +56,7 @@ def sudoku(block: int, clues: list[list[int]]) -> Iterator[dict]:
             yield {"grid": grid}
 
 
-def magic_square(n: int) -> Iterator[dict]:
+def magic_square(n: int) -> Iterator[dict[str, object]]:
     cells: tuple[int, ...]
     for cells in permutations(range(1, n * n + 1)):
         square: list[tuple[int, ...]] = [cells[i : i + n] for i in range(0, n * n, n)]
@@ -64,14 +68,14 @@ def magic_square(n: int) -> Iterator[dict]:
             yield {"square": square}
 
 
-def all_interval_series(n: int) -> Iterator[dict]:
+def all_interval_series(n: int) -> Iterator[dict[str, object]]:
     series: tuple[int, ...]
     for series in permutations(range(n)):
         if sorted(abs(a - b) for a, b in pairwise(series)) == list(range(1, n)):
             yield {"series": series}
 
 
-def send_more_money(base: int) -> Iterator[dict]:
+def send_more_money(base: int) -> Iterator[dict[str, object]]:
     def number(*digits: int) -> int:
         return sum(digit * base**i for i, digit in enumerate(reversed(digits)))
 
@@ -94,7 +98,7 @@ def send_more_money(base: int) -> Iterator[dict]:
 
 def nurse_rostering(
     days: int, first: list[int], last: list[int], demand: list[int]
-) -> Iterator[dict]:
+) -> Iterator[dict[str, object]]:
     staffed: list[tuple[int, ...]] = [
         day
         for day in product((1, 2, 3), repeat=len(first))
@@ -111,7 +115,7 @@ def nurse_rostering(
             yield {"shift": shift}
 
 
-def locker_choice(people: int, low: int, high: int) -> Iterator[dict]:
+def locker_choice(people: int, low: int, high: int) -> Iterator[dict[str, object]]:
     locker: tuple[int | None, ...]
     for locker in product((None, *range(low, high + 1)), repeat=people):
         taken: list[int] = [number for number in locker if number is not None]
@@ -141,7 +145,7 @@ def compare(count: int, number: int) -> dict[str, bool]:
 
 def vote_count(
     voters: int, low: int, high: int, favourite: int, quorum: int, biggest: int
-) -> Iterator[dict]:
+) -> Iterator[dict[str, object]]:
     values: range = range(low, high + 1)
     vote: tuple[int, ...]
     for vote in product(values, repeat=voters):
@@ -167,14 +171,14 @@ def vote_count(
 
 def club_quorum(
     voters: int, low: int, high: int, favourite: int, number: int, rule: str
-) -> Iterator[dict]:
+) -> Iterator[dict[str, object]]:
     vote: tuple[int, ...]
     for vote in product(range(low, high + 1), repeat=voters):
         if compare(vote.count(favourite), number)[rule]:
             yield {"vote": vote}
 
 
-def yes_votes(voters: int, guests: int) -> Iterator[dict]:
+def yes_votes(voters: int, guests: int) -> Iterator[dict[str, object]]:
     yes_or_no: tuple[bool, bool] = (False, True)
     answer: bool
     vote: tuple[bool, ...]
@@ -195,7 +199,7 @@ def yes_votes(voters: int, guests: int) -> Iterator[dict]:
 
 def approval_votes(
     voters: int, candidates: int, slate: set[int], slate_number: int
-) -> Iterator[dict]:
+) -> Iterator[dict[str, object]]:
     vote: tuple[set[int], ...]
     for vote in product(subsets(range(1, candidates + 1)), repeat=voters):
         slate_count: dict[str, bool] = compare(vote.count(slate), slate_number)
@@ -213,8 +217,12 @@ def approval_votes(
 
 
 def shirt_orders(
-    ordered: Iterable[Sequence], name: str, listed: list[int], least: list[int], most: list[int]
-) -> Iterator[dict]:
+    ordered: Iterable[tuple[int | set[int] | None, ...]],
+    name: str,
+    listed: list[int],
+    least: list[int],
+    most: list[int],
+) -> Iterator[dict[str, object]]:
     """The same checks for one size, one size or none, and any number of sizes per person."""
     sizes: tuple[int | set[int] | None, ...]
     for sizes in ordered:
@@ -233,28 +241,30 @@ def shirt_orders(
 
 def shirt_order(
     people: int, low: int, high: int, listed: list[int], least: list[int], most: list[int]
-) -> Iterator[dict]:
-    ordered: Iterator = product(range(low, high + 1), repeat=people)
+) -> Iterator[dict[str, object]]:
+    ordered: Iterator[tuple[int, ...]] = product(range(low, high + 1), repeat=people)
     return shirt_orders(ordered, "size", listed, least, most)
 
 
 def optional_shirt_order(
     people: int, low: int, high: int, listed: list[int], least: list[int], most: list[int]
-) -> Iterator[dict]:
-    ordered: Iterator = product((None, *range(low, high + 1)), repeat=people)
+) -> Iterator[dict[str, object]]:
+    ordered: Iterator[tuple[int | None, ...]] = product(
+        (None, *range(low, high + 1)), repeat=people
+    )
     return shirt_orders(ordered, "size", listed, least, most)
 
 
 def team_shirts(
     people: int, low: int, high: int, listed: list[int], least: list[int], most: list[int]
-) -> Iterator[dict]:
-    ordered: Iterator = product(subsets(range(low, high + 1)), repeat=people)
+) -> Iterator[dict[str, object]]:
+    ordered: Iterator[tuple[set[int], ...]] = product(subsets(range(low, high + 1)), repeat=people)
     return shirt_orders(ordered, "sizes", listed, least, most)
 
 
 def colour_count(
     cars: int, low: int, high: int, wanted: set[int], listed: list[int]
-) -> Iterator[dict]:
+) -> Iterator[dict[str, object]]:
     colour: tuple[int, ...]
     for colour in product(range(low, high + 1), repeat=cars):
         number: int
@@ -267,7 +277,7 @@ def colour_count(
             }
 
 
-def ticket_numbers(people: int, exempt: set[int], closed: bool) -> Iterator[dict]:
+def ticket_numbers(people: int, exempt: set[int], closed: bool) -> Iterator[dict[str, object]]:
     ticket: tuple[int, ...]
     for ticket in product(range(int(closed), 3), repeat=people):
         repeated: set[int] = {v for v in ticket if ticket.count(v) > 1}
@@ -284,7 +294,7 @@ def ticket_numbers(people: int, exempt: set[int], closed: bool) -> Iterator[dict
         }
 
 
-def reified_nvalue(size: int, high: int) -> Iterator[dict]:
+def reified_nvalue(size: int, high: int) -> Iterator[dict[str, object]]:
     values: range = range(1, high + 1)
     x: tuple[int, ...]
     for x in product(values, repeat=size):
@@ -294,7 +304,7 @@ def reified_nvalue(size: int, high: int) -> Iterator[dict]:
             yield {"x": list(x), "distinct_count": count, "matches": distinct == count}
 
 
-def badge_numbers(people: int) -> Iterator[dict]:
+def badge_numbers(people: int) -> Iterator[dict[str, object]]:
     badge: tuple[int, ...]
     for badge in product(range(3), repeat=people):
         if 1 <= badge.count(0) <= 2:
@@ -306,7 +316,7 @@ def badge_numbers(people: int) -> Iterator[dict]:
             }
 
 
-def pigeonhole() -> Iterator[dict]:
+def pigeonhole() -> Iterator[dict[str, object]]:
     hole: tuple[int, ...]
     for hole in product(range(1, 5), repeat=5):
         if len(set(hole)) == 5:

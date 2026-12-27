@@ -1,6 +1,6 @@
 """Checks the checkers, and by brute force the expected values the conformance tests rely on."""
 
-from collections.abc import Callable
+from collections.abc import Callable, Collection, Iterator
 from itertools import combinations, permutations, product
 
 import checkers
@@ -12,7 +12,7 @@ from reference import normalize_solution
 from ocs.runner import Result
 
 
-def test_queens():
+def test_queens() -> None:
     assert checkers.is_valid_queens_solution({"q": [1, 3, 6, 8, 10, 5, 9, 2, 4, 7]})
     assert not checkers.is_valid_queens_solution(
         {"q": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]}
@@ -21,17 +21,19 @@ def test_queens():
     assert not checkers.is_valid_queens_solution({"q": [1, 3, 5, 2, 4]})  # wrong size
 
 
-def test_tsp():
-    costs = [checkers.evaluate_tsp_solution({"successor": p}) for p in permutations(range(1, 6))]
-    tours = [cost for cost in costs if cost is not None]
+def test_tsp() -> None:
+    costs: list[int | None] = [
+        checkers.evaluate_tsp_solution({"successor": p}) for p in permutations(range(1, 6))
+    ]
+    tours: list[int] = [cost for cost in costs if cost is not None]
     assert len(tours) == 24 and min(tours) == checkers.OPTIMA["tsp"][1] == 15
     assert (
         checkers.evaluate_tsp_solution({"successor": [2, 1, 4, 5, 3]}) is None
     )  # two disjoint cycles
 
 
-def test_warehouse_location():
-    costs = (
+def test_warehouse_location() -> None:
+    costs: Iterator[int | None] = (
         checkers.evaluate_warehouse_solution({"active": active, "supplier": supplier})
         for active in product((False, True), repeat=3)
         for supplier in product(range(1, 4), repeat=5)
@@ -41,9 +43,9 @@ def test_warehouse_location():
     assert checkers.evaluate_warehouse_solution({"active": [True] * 3, "supplier": [1] * 5}) is None
 
 
-def test_job_shop():
+def test_job_shop() -> None:
     # Machine 2 has work for 1 + 4 + 2 time units. This schedule attains that lower bound.
-    schedule: dict = {"start": [0, 4, 0, 4, 3, 5]}
+    schedule: dict[str, object] = {"start": [0, 4, 0, 4, 3, 5]}
     assert checkers.evaluate_job_shop_solution(schedule) == checkers.OPTIMA["job_shop"][1] == 7
     assert (
         checkers.evaluate_job_shop_solution({"start": [0, 4, 0, 4, 2, 5]}) is None
@@ -53,9 +55,9 @@ def test_job_shop():
     )  # jobs out of order
 
 
-def test_bin_packing():
+def test_bin_packing() -> None:
     # Total weight 30, capacity 10. A packing in three bins is optimal.
-    packing: dict = {"bin": [1, 2, 3, 2, 1, 3, 3]}
+    packing: dict[str, object] = {"bin": [1, 2, 3, 2, 1, 3, 3]}
     assert (
         checkers.evaluate_bin_packing_solution(packing)
         == checkers.OPTIMA["bin_packing_opt"][1]
@@ -64,8 +66,8 @@ def test_bin_packing():
     assert checkers.evaluate_bin_packing_solution({"bin": [1, 1, 3, 2, 1, 3, 3]}) is None
 
 
-def test_graph_coloring():
-    colouring: dict = {"colour": [1, 2, 1, 2, 3]}
+def test_graph_coloring() -> None:
+    colouring: dict[str, object] = {"colour": [1, 2, 1, 2, 3]}
     assert (
         checkers.evaluate_graph_coloring_solution(colouring)
         == checkers.OPTIMA["graph_coloring"][1]
@@ -77,16 +79,16 @@ def test_graph_coloring():
     assert checkers.evaluate_graph_coloring_solution({"colour": [2, 3, 2, 3, True]}) is None
 
 
-def test_knapsack():
-    good = {"x": [1, 0, 1, 0, 1, 0, 1, 1]}  # weight 22
+def test_knapsack() -> None:
+    good: dict[str, list[int]] = {"x": [1, 0, 1, 0, 1, 0, 1, 1]}  # weight 22
     assert checkers.is_valid_knapsack_solution(good)
     assert checkers.calculate_knapsack_value(good) == 12 + 6 + 14 + 9 + 13
     assert not checkers.is_valid_knapsack_solution({"x": [1] * 8})  # too heavy
     assert not checkers.is_valid_knapsack_solution({"x": [2, 0, 0, 0, 0, 0, 0, 0]})
 
 
-def test_knapsack_optimum():
-    fitting = [
+def test_knapsack_optimum() -> None:
+    fitting: list[dict[str, list[int]]] = [
         {"x": list(x)}
         for x in product((0, 1), repeat=8)
         if checkers.is_valid_knapsack_solution({"x": x})
@@ -95,11 +97,11 @@ def test_knapsack_optimum():
     assert checkers.OPTIMA["knapsack"][1] == 59
 
 
-def test_enumerate():
+def test_enumerate() -> None:
     assert checkers.is_valid_enumeration_solution({"x": [1, 2, 3]})
     assert not checkers.is_valid_enumeration_solution({"x": [2, 1, 3]})
     assert not checkers.is_valid_enumeration_solution({"x": [0, 1, 1]})
-    every: list[dict] = [{"x": list(x)} for x in product((1, 2, 3), repeat=3)]
+    every: list[dict[str, object]] = [{"x": list(x)} for x in product((1, 2, 3), repeat=3)]
     accepted: set[str] = {
         normalize_solution(x) for x in every if checkers.is_valid_enumeration_solution(x)
     }
@@ -107,16 +109,16 @@ def test_enumerate():
     assert accepted == reference.find_solutions_by_brute_force("enumerate")
 
 
-def test_sets():
+def test_sets() -> None:
     assert checkers.is_valid_set_solution({"s": {4, 5}, "t": {1, 3}})
     assert not checkers.is_valid_set_solution({"s": {4, 5}, "t": {4, 1}})  # not disjoint
     assert not checkers.is_valid_set_solution({"s": {4, 5}, "t": {1}})
     assert not checkers.is_valid_set_solution({"s": {4, 5}, "t": {0, 1}})
-    pairs = [set(pair) for pair in combinations(range(1, 6), 2)]
+    pairs: list[set[int]] = [set(pair) for pair in combinations(range(1, 6), 2)]
     assert sum(checkers.is_valid_set_solution({"s": s, "t": t}) for s in pairs for t in pairs) == 3
 
 
-def test_floats():
+def test_floats() -> None:
     assert checkers.is_valid_floats_solution({"x": 6.0, "y": 4.0})
     assert checkers.is_valid_floats_solution({"x": 6.00001, "y": 4.0})  # within the tolerance
     assert not checkers.is_valid_floats_solution({"x": 7.0, "y": 4.0})
@@ -126,9 +128,9 @@ def test_floats():
     )
 
 
-def test_floats_optimum():
-    grid = [i / 10 for i in range(101)]
-    points = [{"x": x, "y": y} for x in grid for y in grid]
+def test_floats_optimum() -> None:
+    grid: list[float] = [i / 10 for i in range(101)]
+    points: list[dict[str, float]] = [{"x": x, "y": y} for x in grid for y in grid]
     assert max(
         checkers.calculate_floats_objective(p)
         for p in points
@@ -136,10 +138,10 @@ def test_floats_optimum():
     ) == pytest.approx(34)
 
 
-RULER = {"mark": [0, 4, 6, 20, 35, 52, 59, 77, 78, 86, 89, 99, 122, 127]}
+RULER: dict[str, list[int]] = {"mark": [0, 4, 6, 20, 35, 52, 59, 77, 78, 86, 89, 99, 122, 127]}
 
 
-def test_golomb():
+def test_golomb() -> None:
     assert checkers.is_valid_golomb_ruler(RULER)
     assert not checkers.is_valid_golomb_ruler(
         {"mark": [*RULER["mark"][:-1], 126]}
@@ -150,11 +152,11 @@ def test_golomb():
 
 
 # Which of x1 to x40 are 1. SCIP and Gecode both found this.
-LINEAR01 = {2, 5, 6, 7, 12, 14, 15, 16, 17, 20, 22, 28, 29, 30, 31, 33, 34, 36, 39}
+LINEAR01: set[int] = {2, 5, 6, 7, 12, 14, 15, 16, 17, 20, 22, 28, 29, 30, 31, 33, 34, 36, 39}
 
 
-def test_linear01():
-    good = {f"x{i}": int(i in LINEAR01) for i in range(1, 41)}
+def test_linear01() -> None:
+    good: dict[str, int] = {f"x{i}": int(i in LINEAR01) for i in range(1, 41)}
     assert checkers.is_valid_linear01_solution(good)
     assert not checkers.is_valid_linear01_solution(good | {"x40": 1})
     assert not checkers.is_valid_linear01_solution(
@@ -163,13 +165,19 @@ def test_linear01():
     assert not checkers.is_valid_linear01_solution({f"x{i}": 0 for i in range(1, 41)})
 
 
-def stopped(**changes) -> Result:
+def stopped(**changes: object) -> Result:
     """What a good solver returns when it is stopped during the Golomb model."""
-    good = {"exit_code": 0, "solutions": [], "status": "UNKNOWN", "errors": [], "bad_lines": []}
+    good: dict[str, object] = {
+        "exit_code": 0,
+        "solutions": [],
+        "status": "UNKNOWN",
+        "errors": [],
+        "bad_lines": [],
+    }
     return Result(**(good | {"seconds": 3.0, "leftover": 0} | changes))
 
 
-def test_stopped_solver_may_have_found_something_or_nothing():
+def test_stopped_solver_may_have_found_something_or_nothing() -> None:
     assert checkers.check_interrupted_solver(stopped()) == []
     assert checkers.check_interrupted_solver(stopped(status=None, solutions=[RULER])) == []
 
@@ -187,22 +195,23 @@ def test_stopped_solver_may_have_found_something_or_nothing():
         {"seconds": 0.1},  # it gave up at once
     ],
 )
-def test_stopped_solver_must_not_claim_or_crash(wrong):
+def test_stopped_solver_must_not_claim_or_crash(wrong: dict[str, object]) -> None:
     assert checkers.check_interrupted_solver(stopped(**wrong)) != []
 
 
-SOLUTIONS = [{"x": [1, 2]}, {"x": [2, 1]}]
-EXPECTED = [normalize_solution(solution) for solution in SOLUTIONS]
+SOLUTIONS: list[dict[str, object]] = [{"x": [1, 2]}, {"x": [2, 1]}]
+EXPECTED: list[str] = [normalize_solution(solution) for solution in SOLUTIONS]
 
 
-def answer(solutions, status) -> Result:
+def answer(solutions: list[dict[str, object]], status: str | None) -> Result:
     return stopped(solutions=solutions, status=status)
 
 
-def test_solution_set():
-    compare = checkers.compare_solution_sets
+def test_solution_set() -> None:
+    compare: Callable[[Result, Collection[str], bool], list[str]] = checkers.compare_solution_sets
     assert compare(answer(SOLUTIONS[::-1], "ALL_SOLUTIONS"), EXPECTED, True) == []
     assert compare(answer(SOLUTIONS[1:], None), EXPECTED, False) == []
+    complete: bool
     for complete in (True, False):
         assert compare(answer([], "UNSATISFIABLE"), [], complete) == []
 
@@ -228,20 +237,26 @@ def test_solution_set():
         (SOLUTIONS[:1], "ALL_SOLUTIONS", [], True, 'invalid: {"x": [1, 2]}'),
     ],
 )
-def test_wrong_solution_set(solutions, status, expected, complete, problem):
-    solver_result = answer(solutions, status)
+def test_wrong_solution_set(
+    solutions: list[dict[str, object]],
+    status: str | None,
+    expected: list[str],
+    complete: bool,
+    problem: str,
+) -> None:
+    solver_result: Result = answer(solutions, status)
     assert problem in checkers.compare_solution_sets(solver_result, expected, complete)
 
 
-BEST: dict = {"x": [1, 0, 0, 1, 0, 0, 1, 1], "_objective": 59}  # weight 26
-WORSE: dict = {"x": [1, 0, 0, 0, 0, 0, 0, 0], "_objective": 12}
-HEAVY: dict = {"x": [1] * 8, "_objective": 106}
+BEST: dict[str, object] = {"x": [1, 0, 0, 1, 0, 0, 1, 1], "_objective": 59}  # weight 26
+WORSE: dict[str, object] = {"x": [1, 0, 0, 0, 0, 0, 0, 0], "_objective": 12}
+HEAVY: dict[str, object] = {"x": [1] * 8, "_objective": 106}
 # CP-SAT prints 4 for 4.0.
-FOUR: dict = {"a": 2, "b": 6, "cost": 4, "_objective": 4}
+FOUR: dict[str, object] = {"a": 2, "b": 6, "cost": 4, "_objective": 4}
 
 
-def test_optimum():
-    check: Callable = checkers.check_optimal_solution
+def test_optimum() -> None:
+    check: Callable[..., list[str]] = checkers.check_optimal_solution
     assert check(answer([WORSE, BEST], "OPTIMAL_SOLUTION"), "knapsack") == []
     assert check(answer([], "UNSATISFIABLE"), "float_objective/lower") == []
     # CP-SAT does not say that the optimum of a float objective is one.
@@ -281,7 +296,9 @@ def test_optimum():
         ),
     ],
 )
-def test_wrong_optimum(solutions, status, case, problem):
+def test_wrong_optimum(
+    solutions: list[dict[str, object]], status: str | None, case: str, problem: str
+) -> None:
     assert problem in checkers.check_optimal_solution(answer(solutions, status), case)
 
 
@@ -296,16 +313,16 @@ def test_wrong_optimum(solutions, status, case, problem):
         ),
     ],
 )
-def test_tolerance_is_not_for_integer_variables(case: str, solution: dict):
+def test_tolerance_is_not_for_integer_variables(case: str, solution: dict[str, object]) -> None:
     """The cost and the objective are right, but an integer variable has a float."""
     solver_result: Result = answer([solution], "OPTIMAL_SOLUTION")
     assert f"invalid: {solution}" in checkers.check_optimal_solution(solver_result, case)
 
 
 @pytest.mark.parametrize("sign", [1, -1])
-def test_negative_optimum(sign: int):
+def test_negative_optimum(sign: int) -> None:
     """4 is only reached at x = sign."""
-    values: dict = {
+    values: dict[int, int | None] = {
         x: checkers.evaluate_negative_optimum_solution(
             {"x": x, "double": 2 * x, "rest": sign * x}, sign
         )
@@ -319,8 +336,8 @@ def test_negative_optimum(sign: int):
     )
 
 
-def test_search_strategy_optimum():
-    values: dict = {
+def test_search_strategy_optimum() -> None:
+    values: dict[tuple[int, ...], int | None] = {
         x: checkers.evaluate_search_strategy_solution({"x": list(x)})
         for x in product(range(-1, 3), repeat=3)
     }
@@ -330,11 +347,11 @@ def test_search_strategy_optimum():
 
 
 @pytest.mark.parametrize("name, x, cost", [("upper", 6, 3.0), ("lower", 4, 2.0)])
-def test_float_bound_optimum(name: str, x: int, cost: float):
-    data: dict
-    optimum: float
+def test_float_bound_optimum(name: str, x: int, cost: float) -> None:
+    data: dict[str, float]
+    optimum: float | None
     data, optimum = checkers.OPTIMA[f"float_bound_opt/{name}"]
-    values: list = [
+    values: list[int | None] = [
         checkers.evaluate_float_bound_solution({"x": n, "cost": 0.5 * n}, **data) for n in range(11)
     ]
     assert max(value for value in values if value is not None) == optimum == data["sign"] * x
@@ -345,11 +362,11 @@ def test_float_bound_optimum(name: str, x: int, cost: float):
 @pytest.mark.parametrize(
     "case", [case for case in checkers.OPTIMA if case.startswith("float_objective/")]
 )
-def test_float_objective_optimum(case: str):
-    data: dict
+def test_float_objective_optimum(case: str) -> None:
+    data: dict[str, float]
     optimum: float | None
     data, optimum = checkers.OPTIMA[case]
-    values: list = []
+    values: list[float | None] = []
     a: int
     b: int
     for a, b in product(range(4), range(7)):
@@ -365,19 +382,19 @@ def test_float_objective_optimum(case: str):
 
 
 @pytest.mark.parametrize("name, x", [("excluding", 999999), ("exact", 1000000)])
-def test_large_float_optimum(name: str, x: int):
-    data: dict
-    optimum: float
+def test_large_float_optimum(name: str, x: int) -> None:
+    data: dict[str, float]
+    optimum: float | None
     data, optimum = checkers.OPTIMA[f"large_float_bound/{name}"]
     assert (
         checkers.evaluate_large_float_bound_solution({"x": x, "cost": x + 0.5}, **data) == optimum
     )
     # The next x, if the domain has one, is above the bound.
-    beyond: dict = {"x": x + 1, "cost": x + 1.5}
+    beyond: dict[str, object] = {"x": x + 1, "cost": x + 1.5}
     assert checkers.evaluate_large_float_bound_solution(beyond, **data) is None
     assert checkers.evaluate_large_float_bound_solution({"x": x, "cost": float(x)}, **data) is None
 
 
-def test_each_known_failure_is_listed_once():
+def test_each_known_failure_is_listed_once() -> None:
     """A second entry for a solver and a case would silently replace the first."""
     assert len(BY_CASE) == sum(len(failure[1]) for failure in KNOWN_FAILURES)

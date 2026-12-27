@@ -1,17 +1,19 @@
 """Checks solutions in plain Python. Shares no code with MiniZinc or the solvers.
 
-The reference package lists all solutions of small models. This module says what is right about the
+The brute_force package lists all solutions of small models. This module says what is right about the
 others: one solution of a model with too many, or the solutions of an optimisation.
 """
 
 import re
 from collections import Counter
-from collections.abc import Callable, Collection, Sequence
+from collections.abc import Callable, Collection, Mapping, Sequence
 from itertools import pairwise
 from pathlib import Path
-from typing import TypeGuard
+from typing import TypeGuard, cast
 
-from reference import normalize_solution
+from brute_force import normalize_solution
+
+from ocs.runner import Result
 
 LINEAR01: Path = Path(__file__).parents[1] / "models" / "linear01" / "model.mzn"
 
@@ -27,8 +29,8 @@ TOLERANCE: float = 1e-4
 GOLOMB_MARKS: int = 14
 
 
-def is_valid_queens_solution(solution: dict) -> bool:
-    q: list[int] = solution["q"]
+def is_valid_queens_solution(solution: Mapping[str, object]) -> bool:
+    q: list[int] = cast(list[int], solution["q"])
     columns: range = range(len(q))
     return (
         len(q) == 10
@@ -39,35 +41,35 @@ def is_valid_queens_solution(solution: dict) -> bool:
     )
 
 
-def is_valid_knapsack_solution(solution: dict) -> bool:
-    x: list[int] = solution["x"]
+def is_valid_knapsack_solution(solution: Mapping[str, object]) -> bool:
+    x: list[int] = cast(list[int], solution["x"])
     weight: int = sum(w * taken for w, taken in zip(WEIGHTS, x, strict=True))
     return all(taken in (0, 1) for taken in x) and weight <= CAPACITY
 
 
-def calculate_knapsack_value(solution: dict) -> int:
-    return sum(v * taken for v, taken in zip(VALUES, solution["x"], strict=True))
+def calculate_knapsack_value(solution: Mapping[str, object]) -> int:
+    return sum(v * taken for v, taken in zip(VALUES, cast(list[int], solution["x"]), strict=True))
 
 
-def is_valid_enumeration_solution(solution: dict) -> bool:
+def is_valid_enumeration_solution(solution: Mapping[str, object]) -> bool:
     a: int
     b: int
     c: int
-    a, b, c = solution["x"]
+    a, b, c = cast(list[int], solution["x"])
     return {a, b, c} <= {1, 2, 3} and (a < b or c == 1)
 
 
-def is_valid_set_solution(solution: dict) -> bool:
+def is_valid_set_solution(solution: Mapping[str, object]) -> bool:
     s: set[int]
     t: set[int]
-    s, t = solution["s"], solution["t"]
+    s, t = cast(set[int], solution["s"]), cast(set[int], solution["t"])
     return s | t <= {1, 2, 3, 4, 5} and len(s) == len(t) == 2 and not s & t and sum(s) == 9
 
 
-def is_valid_floats_solution(solution: dict) -> bool:
+def is_valid_floats_solution(solution: Mapping[str, object]) -> bool:
     x: float
     y: float
-    x, y = solution["x"], solution["y"]
+    x, y = cast(float, solution["x"]), cast(float, solution["y"])
     return (
         x + 2 * y <= 14 + TOLERANCE
         and 3 * x - y >= -TOLERANCE
@@ -76,12 +78,12 @@ def is_valid_floats_solution(solution: dict) -> bool:
     )
 
 
-def calculate_floats_objective(solution: dict) -> float:
-    return 3 * solution["x"] + 4 * solution["y"]
+def calculate_floats_objective(solution: Mapping[str, object]) -> float:
+    return 3 * cast(float, solution["x"]) + 4 * cast(float, solution["y"])
 
 
-def is_valid_golomb_ruler(solution: dict) -> bool:
-    mark: Sequence[int] = solution["mark"]
+def is_valid_golomb_ruler(solution: Mapping[str, object]) -> bool:
+    mark: Sequence[int] = cast(Sequence[int], solution["mark"])
     distances: list[int] = [b - a for i, a in enumerate(mark) for b in mark[i + 1 :]]
     return (
         len(mark) == GOLOMB_MARKS
@@ -91,14 +93,15 @@ def is_valid_golomb_ruler(solution: dict) -> bool:
     )
 
 
-def is_valid_linear01_solution(solution: dict) -> bool:
+def is_valid_linear01_solution(solution: Mapping[str, object]) -> bool:
     """Check the 15 sums, whose 600 coefficients are read from the model."""
     lines: list[str] = LINEAR01.read_text().splitlines()
     sums: list[list[str]] = [line.split("==") for line in lines if line.startswith("constraint ")]
     terms: list[list[tuple[str, str]]] = [re.findall(r"(\d+)\*(x\d+)", left) for left, _ in sums]
     assert [len(row) for row in terms] == [40] * 15
     return all(value in (0, 1) for value in solution.values()) and all(
-        sum(int(factor) * solution[name] for factor, name in row) == int(total.strip(" ;"))
+        sum(int(factor) * cast(int, solution[name]) for factor, name in row)
+        == int(total.strip(" ;"))
         for row, (_, total) in zip(terms, sums, strict=True)
     )
 
@@ -119,7 +122,7 @@ def _is_integer_sequence_in_domain(
 
 
 # For minimisation, return the cost of the assignment, or None if it is infeasible.
-def evaluate_tsp_solution(solution: dict) -> int | None:
+def evaluate_tsp_solution(solution: Mapping[str, object]) -> int | None:
     successor: object = solution["successor"]
     if not _is_integer_sequence_in_domain(values=successor, size=5, domain=range(1, 6)):
         return None
@@ -142,10 +145,13 @@ def evaluate_tsp_solution(solution: dict) -> int | None:
     return cost if city == 0 and len(visited) == 5 else None
 
 
-def evaluate_warehouse_solution(solution: dict) -> int | None:
+def evaluate_warehouse_solution(solution: Mapping[str, object]) -> int | None:
     active: list[bool]
     supplier: list[int]
-    active, supplier = solution["active"], solution["supplier"]
+    active, supplier = (
+        cast(list[bool], solution["active"]),
+        cast(list[int], solution["supplier"]),
+    )
     if len(active) != 3 or not all(type(flag) is bool for flag in active):
         return None
     if not _is_integer_sequence_in_domain(supplier, 5, range(1, 4)):
@@ -161,8 +167,8 @@ def evaluate_warehouse_solution(solution: dict) -> int | None:
     return total
 
 
-def evaluate_job_shop_solution(solution: dict) -> int | None:
-    start: list[int] = solution["start"]
+def evaluate_job_shop_solution(solution: Mapping[str, object]) -> int | None:
+    start: object = solution["start"]
     durations: list[int] = [3, 1, 4, 2, 1, 2]
     if not _is_integer_sequence_in_domain(start, 6, range(sum(durations) + 1)):
         return None
@@ -177,8 +183,8 @@ def evaluate_job_shop_solution(solution: dict) -> int | None:
     return max(end)
 
 
-def evaluate_bin_packing_solution(solution: dict) -> int | None:
-    bins: list[int] = solution["bin"]
+def evaluate_bin_packing_solution(solution: Mapping[str, object]) -> int | None:
+    bins: object = solution["bin"]
     if not _is_integer_sequence_in_domain(bins, 7, range(1, 6)):
         return None
     loads: list[int] = [0] * 5
@@ -189,8 +195,8 @@ def evaluate_bin_packing_solution(solution: dict) -> int | None:
     return max(bins) if max(loads) <= 10 else None
 
 
-def evaluate_graph_coloring_solution(solution: dict) -> int | None:
-    colours: list[int] = solution["colour"]
+def evaluate_graph_coloring_solution(solution: Mapping[str, object]) -> int | None:
+    colours: object = solution["colour"]
     if not _is_integer_sequence_in_domain(colours, 5, range(1, 6)):
         return None
     if colours[0] == colours[-1] or any(a == b for a, b in pairwise(colours)):
@@ -198,20 +204,20 @@ def evaluate_graph_coloring_solution(solution: dict) -> int | None:
     return max(colours)
 
 
-def evaluate_knapsack_solution(solution: dict) -> int | None:
+def evaluate_knapsack_solution(solution: Mapping[str, object]) -> int | None:
     return calculate_knapsack_value(solution) if is_valid_knapsack_solution(solution) else None
 
 
-def evaluate_negative_optimum_solution(solution: dict, sign: int) -> int | None:
-    x: int = solution["x"]
-    double: int = solution["double"]
-    rest: int = solution["rest"]
+def evaluate_negative_optimum_solution(solution: Mapping[str, object], sign: int) -> int | None:
+    x: int = cast(int, solution["x"])
+    double: int = cast(int, solution["double"])
+    rest: int = cast(int, solution["rest"])
     if not (x in (-1, 0, 1) and double == 2 * x and rest == sign * x):
         return None
     return 2 * rest + sign * double
 
 
-def evaluate_search_strategy_solution(solution: dict) -> int | None:
+def evaluate_search_strategy_solution(solution: Mapping[str, object]) -> int | None:
     x: object = solution["x"]
     if not _is_integer_sequence_in_domain(x, 3, range(-1, 3)) or sum(x) != 1 or x[0] == x[1]:
         return None
@@ -219,34 +225,41 @@ def evaluate_search_strategy_solution(solution: dict) -> int | None:
 
 
 def evaluate_float_bound_solution(
-    solution: dict, sign: int, low_cost: float, high_cost: float
+    solution: Mapping[str, object], sign: int, low_cost: float, high_cost: float
 ) -> int | None:
     x: object = solution["x"]
     if not _is_integer_in_domain(x, range(11)):
         return None
     cost: float = 0.5 * x
-    right: bool = abs(solution["cost"] - cost) <= TOLERANCE
+    right: bool = abs(cast(float, solution["cost"]) - cost) <= TOLERANCE
     return sign * x if right and low_cost <= cost <= high_cost else None
 
 
 def evaluate_float_objective_solution(
-    solution: dict, rate: float, fee: float, low_cost: float, high_cost: float, most: int
+    solution: Mapping[str, object],
+    rate: float,
+    fee: float,
+    low_cost: float,
+    high_cost: float,
+    most: int,
 ) -> float | None:
     a: object = solution["a"]
     b: object = solution["b"]
     if not (_is_integer_in_domain(a, range(most + 1)) and _is_integer_in_domain(b, range(7))):
         return None
     cost: float = rate * (a + b) + fee
-    right: bool = abs(solution["cost"] - cost) <= TOLERANCE
+    right: bool = abs(cast(float, solution["cost"]) - cost) <= TOLERANCE
     return cost if right and low_cost <= cost <= high_cost else None
 
 
-def evaluate_large_float_bound_solution(solution: dict, high_cost: float) -> float | None:
+def evaluate_large_float_bound_solution(
+    solution: Mapping[str, object], high_cost: float
+) -> float | None:
     x: object = solution["x"]
     if not _is_integer_in_domain(x, range(1000001)):
         return None
     cost: float = x + 0.5
-    right: bool = abs(solution["cost"] - cost) <= TOLERANCE
+    right: bool = abs(cast(float, solution["cost"]) - cost) <= TOLERANCE
     return cost if right and cost <= high_cost else None
 
 
@@ -266,13 +279,15 @@ OBJECTIVES: dict[str, Callable[..., float | None]] = {
 }
 
 
-def _bounded(rate: float, fee: float, low_cost: float, high_cost: float, most: int) -> dict:
+def _bounded(
+    rate: float, fee: float, low_cost: float, high_cost: float, most: int
+) -> dict[str, float]:
     """The data of float_objective."""
     return {"rate": rate, "fee": fee, "low_cost": low_cost, "high_cost": high_cost, "most": most}
 
 
 # By case, "<model>" or "<model>/<name>": the data and the optimum. None: there is no solution.
-OPTIMA: dict[str, tuple[dict, float | None]] = {
+OPTIMA: dict[str, tuple[dict[str, float], float | None]] = {
     "tsp": ({}, 15),
     "warehouse_location": ({}, 18),
     "job_shop": ({}, 7),
@@ -302,13 +317,13 @@ OPTIMA: dict[str, tuple[dict, float | None]] = {
 }
 
 
-def check_optimal_solution(solver_result, case: str, proven: bool = True) -> list[str]:
+def check_optimal_solution(solver_result: Result, case: str, proven: bool = True) -> list[str]:
     """Compare the solutions of an optimisation with its case of OPTIMA.
 
     Every solution must be right and have its value as the objective of the solver, and the last one
     must be optimal. Unless proven is false, the solver must also say that it is.
     """
-    data: dict
+    data: dict[str, float]
     optimum: float | None
     data, optimum = OPTIMA[case]
     if optimum is None:  # the case has no solution
@@ -319,7 +334,7 @@ def check_optimal_solution(solver_result, case: str, proven: bool = True) -> lis
     value: Callable[..., float | None] = OBJECTIVES[case.partition("/")[0]]
     validation_errors: list[str] = []
     last: float | None = None
-    solution: dict
+    solution: dict[str, object]
     for solution in solver_result.solutions:
         last = value(solution, **data)
         objective: object = solution.get("_objective")
@@ -342,13 +357,13 @@ def check_optimal_solution(solver_result, case: str, proven: bool = True) -> lis
 
 
 def compare_solution_sets(
-    solver_result, expected_solutions: Collection[str], complete: bool
+    solver_result: Result, expected_solutions: Collection[str], complete: bool
 ) -> list[str]:
-    """Compare the solutions found with all solutions, as the reference package finds them.
+    """Compare the solutions found with all solutions, as the brute_force package finds them.
 
     A solver that cannot look for all solutions must find one of them.
     """
-    actual_solutions: Counter = Counter(map(normalize_solution, solver_result.solutions))
+    actual_solutions: Counter[str] = Counter(map(normalize_solution, solver_result.solutions))
     validation_errors: list[str] = [
         f"invalid: {s}" for s in actual_solutions if s not in expected_solutions
     ]
@@ -371,7 +386,7 @@ def compare_solution_sets(
     return validation_errors
 
 
-def check_interrupted_solver(solver_result) -> list[str]:
+def check_interrupted_solver(solver_result: Result) -> list[str]:
     """Say what is wrong with the result of a solver that was stopped during the Golomb model.
 
     It may have found rulers or nothing yet. It must not claim more, and must not have crashed.

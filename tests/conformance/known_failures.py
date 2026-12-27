@@ -306,8 +306,12 @@ def get_known_failure(solver: str, case: str) -> tuple[str, int, str | None, int
 
 
 def mark_known_failure(
-    request, solver: str, case: str, solver_result: Result, validation_errors: list[str]
-):
+    request: pytest.FixtureRequest,
+    solver: str,
+    case: str,
+    solver_result: Result,
+    validation_errors: list[str],
+) -> None:
     failure: tuple[str, int, str | None, int] | None = get_known_failure(solver, case)
     if failure is None:
         return

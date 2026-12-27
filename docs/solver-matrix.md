@@ -702,7 +702,7 @@ Tested on 2026-12-23 in the same way, with MiniZinc 2.11.1, HiGHS 1.16.1, SCIP 1
 
 On 2026-12-24 the [models](../tests/models/) with JSON instances directly included all 118 files listed in MiniZinc 2.11.1's `globals.mzn`, plus `path.mzn`. This measures library coverage. A global can have several overloads and each solver can translate it differently **[T]**.
 
-The [Python reference](../tests/conformance/reference/) enumerates the solutions independently. A JSON instance can also fix a decision variable. For example, fixing `opens` to false in [code_pair](../tests/models/code_pair/rejected.json) leaves exactly one pair, `[2, 1]`. All eight configurations reported it infeasible **[T]**.
+The [Python reference](../tests/conformance/brute_force/) enumerates the solutions independently. A JSON instance can also fix a decision variable. For example, fixing `opens` to false in [code_pair](../tests/models/code_pair/rejected.json) leaves exactly one pair, `[2, 1]`. All eight configurations reported it infeasible **[T]**.
 
 The [conformance tests](../tests/conformance/test_correctness.py) compare complete solution sets on Gecode, Chuffed, CP-SAT and both Picat front ends. CBC, HiGHS and SCIP must return one valid solution or prove infeasibility. The float models use quarter or half units. Solvers without float support must reject them or return `UNKNOWN` without a solution. CP-SAT must solve `whole_price`, in which each float is equal to an integer. The tests also check the diagnostic for a regular expression without built-in Gecode, unequal lengths in MIP `lex_lesseq`, and reified Gecode `cumulatives` **[T]**.
 

@@ -1,19 +1,29 @@
 import dataclasses
 import re
+from collections.abc import ValuesView
+from pathlib import Path
+from typing import Protocol
 
 import pytest
 from support import write, write_toolchain
 
 from ocs.keys import component_files, component_keys, component_tag
-from ocs.manifest import load_components, load_toolchain
+from ocs.manifest import Component, Toolchain, load_components, load_toolchain
+
+
+class KeysOf(Protocol):
+    """The keys of the project's components, with changes to its toolchain."""
+
+    def __call__(self, **toolchain_changes: str) -> dict[str, str]: ...
 
 
 @pytest.fixture
-def root(tmp_path):
+def root(tmp_path: Path) -> Path:
     """cbc, minizinc (needs cbc) and gecode, each with a recipe."""
     write(tmp_path / "components", "cbc")
     write(tmp_path / "components", "minizinc", needs=["cbc"], solver=False)
     write(tmp_path / "components", "gecode", version="6.6.3")
+    path: Path
     for path in (tmp_path / "components").iterdir():
         (path / "Containerfile").write_text("FROM scratch\n")
     write_toolchain(tmp_path)
@@ -21,51 +31,53 @@ def root(tmp_path):
 
 
 @pytest.fixture
-def keys(root):
-    def current(**toolchain_changes):
-        toolchain = load_toolchain(root / "toolchains.toml")
+def keys(root: Path) -> KeysOf:
+    def current(**toolchain_changes: str) -> dict[str, str]:
+        toolchain: Toolchain = load_toolchain(root / "toolchains.toml")
         toolchain = dataclasses.replace(toolchain, **toolchain_changes)
         return component_keys(load_components(root / "components"), toolchain)
 
     return current
 
 
-def changed(before, after):
+def changed(before: dict[str, str], after: dict[str, str]) -> set[str]:
     return {name for name in before if before[name] != after[name]}
 
 
-def append(path, text):
+def append(path: Path, text: str) -> None:
     path.write_text(path.read_text() + text)
 
 
-def test_keys_are_sha256_and_differ(keys):
-    values = keys().values()
+def test_keys_are_sha256_and_differ(keys: KeysOf) -> None:
+    values: ValuesView[str] = keys().values()
     assert all(re.fullmatch("[0-9a-f]{64}", value) for value in values)
     assert len(set(values)) == 3
 
 
-def test_keys_do_not_depend_on_where_the_project_is(root, keys, tmp_path_factory):
-    before = keys()
-    elsewhere = tmp_path_factory.mktemp("elsewhere") / "copy"
+def test_keys_do_not_depend_on_where_the_project_is(
+    root: Path, keys: KeysOf, tmp_path_factory: pytest.TempPathFactory
+) -> None:
+    before: dict[str, str] = keys()
+    elsewhere: Path = tmp_path_factory.mktemp("elsewhere") / "copy"
     (root / "components").rename(elsewhere)
-    toolchain = load_toolchain(root / "toolchains.toml")
+    toolchain: Toolchain = load_toolchain(root / "toolchains.toml")
     assert component_keys(load_components(elsewhere), toolchain) == before
 
 
-def test_recipe_change_rebuilds_component_and_dependents_only(root, keys):
-    before = keys()
+def test_recipe_change_rebuilds_component_and_dependents_only(root: Path, keys: KeysOf) -> None:
+    before: dict[str, str] = keys()
     append(root / "components/cbc/Containerfile", "# x")
     assert changed(before, keys()) == {"cbc", "minizinc"}
 
 
-def test_leaf_change_rebuilds_only_itself(root, keys):
-    before = keys()
+def test_leaf_change_rebuilds_only_itself(root: Path, keys: KeysOf) -> None:
+    before: dict[str, str] = keys()
     append(root / "components/gecode/Containerfile", "# x")
     assert changed(before, keys()) == {"gecode"}
 
 
-def test_new_pin_rebuilds_component_and_dependents_only(root, keys):
-    before = keys()
+def test_new_pin_rebuilds_component_and_dependents_only(root: Path, keys: KeysOf) -> None:
+    before: dict[str, str] = keys()
     write(root / "components", "cbc", commit="d" * 40)
     assert changed(before, keys()) == {"cbc", "minizinc"}
 
@@ -78,69 +90,71 @@ def test_new_pin_rebuilds_component_and_dependents_only(root, keys):
         {"cpu_baseline": "x86-64-v3"},
     ],
 )
-def test_toolchain_change_rebuilds_everything(keys, change):
+def test_toolchain_change_rebuilds_everything(keys: KeysOf, change: dict[str, str]) -> None:
     assert changed(keys(), keys(**change)) == {"cbc", "minizinc", "gecode"}
 
 
-def test_base_image_change_rebuilds_nothing(keys):
+def test_base_image_change_rebuilds_nothing(keys: KeysOf) -> None:
     assert changed(keys(), keys(base_image="quay.io/example/base@sha256:" + "3" * 64)) == set()
 
 
-def test_capability_change_rebuilds_nothing(root, keys):
-    before = keys()
+def test_capability_change_rebuilds_nothing(root: Path, keys: KeysOf) -> None:
+    before: dict[str, str] = keys()
     write(root / "components", "cbc", capabilities=["float_vars"], time_limit_grace=15.0)
     assert changed(before, keys()) == set()
 
 
-def test_update_rule_change_rebuilds_nothing(root):
+def test_update_rule_change_rebuilds_nothing(root: Path) -> None:
     # The loader accepts [update] from Phase 3 on, so put it in by hand.
-    toolchain = load_toolchain(root / "toolchains.toml")
-    components = load_components(root / "components")
-    before = component_keys(components, toolchain)
+    toolchain: Toolchain = load_toolchain(root / "toolchains.toml")
+    components: dict[str, Component] = load_components(root / "components")
+    before: dict[str, str] = component_keys(components, toolchain)
     components["cbc"].raw["update"] = {"kind": "git-tag"}
     assert changed(before, component_keys(components, toolchain)) == set()
 
 
-def test_editor_and_hidden_files_are_ignored(root, keys):
-    before = keys()
+def test_editor_and_hidden_files_are_ignored(root: Path, keys: KeysOf) -> None:
+    before: dict[str, str] = keys()
+    name: str
     for name in (".DS_Store", "Containerfile~", ".idea/workspace.xml"):
-        path = root / "components/gecode" / name
+        path: Path = root / "components/gecode" / name
         path.parent.mkdir(exist_ok=True)
         path.write_text("junk")
     assert changed(before, keys()) == set()
 
 
-def test_new_file_and_its_name_count(root, keys):
-    before = keys()
+def test_new_file_and_its_name_count(root: Path, keys: KeysOf) -> None:
+    before: dict[str, str] = keys()
     (root / "components/gecode/a.patch").write_text("x")
-    with_a = keys()
+    with_a: dict[str, str] = keys()
     (root / "components/gecode/a.patch").rename(root / "components/gecode/b.patch")
     assert changed(before, with_a) == changed(with_a, keys()) == {"gecode"}
 
 
-def test_executable_bit_counts(root, keys):
-    launcher = root / "components/gecode/launcher"
+def test_executable_bit_counts(root: Path, keys: KeysOf) -> None:
+    launcher: Path = root / "components/gecode/launcher"
     launcher.write_text("#!/bin/sh\n")
     launcher.chmod(0o644)
-    before = keys()
+    before: dict[str, str] = keys()
     launcher.chmod(0o755)
     assert changed(before, keys()) == {"gecode"}
 
 
-def test_component_files_lists_what_the_build_sees(root):
-    gecode = root / "components/gecode"
+def test_component_files_lists_what_the_build_sees(root: Path) -> None:
+    gecode: Path = root / "components/gecode"
     (gecode / "patches").mkdir()
+    name: str
     for name in ("patches/one.patch", "Containerfile~", ".hidden"):
         (gecode / name).write_text("x")
-    component = load_components(root / "components")["gecode"]
-    names = [path.as_posix() for path in component_files(component)]
+    component: Component = load_components(root / "components")["gecode"]
+    names: list[str] = [path.as_posix() for path in component_files(component)]
     assert names == ["Containerfile", "component.toml", "patches/one.patch"]
 
 
-def test_tag_format(root, keys):
-    components = load_components(root / "components")
-    toolchain = load_toolchain(root / "toolchains.toml")
-    tag = component_tag(components["gecode"], toolchain, keys()["gecode"])
-    image = r"ghcr\.io/openconstraint/minizinc-solvers/components/gecode"
+def test_tag_format(root: Path, keys: KeysOf) -> None:
+    components: dict[str, Component] = load_components(root / "components")
+    toolchain: Toolchain = load_toolchain(root / "toolchains.toml")
+    tag: str = component_tag(components["gecode"], toolchain, keys()["gecode"])
+    image: str = r"ghcr\.io/openconstraint/minizinc-solvers/components/gecode"
     assert re.fullmatch(image + r":6\.6\.3-linux-amd64-[0-9a-f]{16}", tag)
     assert keys()["gecode"].startswith(tag.rpartition("-")[2])

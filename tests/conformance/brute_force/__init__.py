@@ -9,10 +9,11 @@ A case is an instance, such as "sudoku/first_row.json", or a model without data,
 """
 
 import json
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterator, Mapping
 from functools import cache
 from inspect import isfunction, signature
 from pathlib import Path
+from typing import cast
 
 from ocs.runner import decode_minizinc_value
 
@@ -38,7 +39,7 @@ MODELS_WITHOUT_DATA: tuple[str, ...] = (
 CASES: list[str] = sorted([*INSTANCES, *MODELS_WITHOUT_DATA])
 
 # By model name. It holds some helpers too, which no model is named after.
-FUNCTIONS: dict[str, Callable[..., Iterator[dict]]] = {
+FUNCTIONS: dict[str, Callable[..., Iterator[dict[str, object]]]] = {
     name: function
     for module in (arithmetic, counting, graphs, logic, ordering, packing, sets)
     for name, function in vars(module).items()
@@ -46,7 +47,7 @@ FUNCTIONS: dict[str, Callable[..., Iterator[dict]]] = {
 }
 
 
-def normalize_solution(solution: dict) -> str:
+def normalize_solution(solution: Mapping[str, object]) -> str:
     """The same text for equal solutions. Unlike Python's ==, it tells true from 1."""
     # Scalar float outputs lie on a quarter-unit grid. CBC can print 1.7500000000000002, and HiGHS
     # -0.0, which + 0.0 turns into 0.0.
@@ -60,16 +61,21 @@ def normalize_solution(solution: dict) -> str:
 @cache
 def find_solutions_by_brute_force(case: str) -> frozenset[str]:
     """All solutions of a case, each as the text that normalize_solution() makes of it."""
-    function: Callable[..., Iterator[dict]] = FUNCTIONS[case.partition("/")[0]]
-    data: dict = (
-        decode_minizinc_value(json.loads((MODELS / case).read_text()))
+    function: Callable[..., Iterator[dict[str, object]]] = FUNCTIONS[case.partition("/")[0]]
+    data: dict[str, object] = (
+        cast(
+            dict[str, object],
+            decode_minizinc_value(json.loads((MODELS / case).read_text())),
+        )
         if case.endswith(".json")
         else {}
     )
     # A data file can fix decision variables too. For b <-> p(x), fixing b to true
     # tests the posted constraint, while leaving it free tests both truth values.
-    fixed: dict = {key: data.pop(key) for key in data.keys() - signature(function).parameters}
-    found: Iterator[dict] = function(**data)
+    fixed: dict[str, object] = {
+        key: data.pop(key) for key in data.keys() - signature(function).parameters
+    }
+    found: Iterator[dict[str, object]] = function(**data)
     if fixed:
         required: str = normalize_solution(fixed)
         found = (s for s in found if normalize_solution({key: s[key] for key in fixed}) == required)

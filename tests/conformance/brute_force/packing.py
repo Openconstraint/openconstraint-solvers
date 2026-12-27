@@ -4,7 +4,7 @@ from collections.abc import Iterable, Iterator, Sequence
 from itertools import combinations, pairwise, product
 
 
-def domino_packing(columns: int, rows: int, dominoes: int) -> Iterator[dict]:
+def domino_packing(columns: int, rows: int, dominoes: int) -> Iterator[dict[str, object]]:
     places: list[tuple[int, int]] = list(product(range(columns - 1), range(rows)))
     chosen: tuple[tuple[int, int], ...]
     for chosen in product(places, repeat=dominoes):
@@ -13,7 +13,7 @@ def domino_packing(columns: int, rows: int, dominoes: int) -> Iterator[dict]:
             yield {"x": [x for x, _ in chosen], "y": [y for _, y in chosen]}
 
 
-def parcel_loads(bins: int, capacity: int, weight: list[int]) -> Iterator[dict]:
+def parcel_loads(bins: int, capacity: int, weight: list[int]) -> Iterator[dict[str, object]]:
     numbers: range = range(1, bins + 1)
     bin_: tuple[int, ...]
     for bin_ in product(numbers, repeat=len(weight)):
@@ -26,8 +26,8 @@ def parcel_loads(bins: int, capacity: int, weight: list[int]) -> Iterator[dict]:
 
 def repair_schedule(
     options: list[int], second: int, latest_repair: int, latest_inspection: int, longest: int
-) -> Iterator[dict]:
-    starts: Iterator = product(range(latest_inspection + 1), repeat=3)
+) -> Iterator[dict[str, object]]:
+    starts: Iterator[tuple[int, ...]] = product(range(latest_inspection + 1), repeat=3)
     duration: int
     option: int
     inspection: int
@@ -61,7 +61,7 @@ def machine_assignment(
     capacity: list[int],
     least: int,
     most: int,
-) -> Iterator[dict]:
+) -> Iterator[dict[str, object]]:
     tasks: list[tuple[int, int, int]] = list(zip(start, duration, usage, strict=True))
     machines: range = range(1, len(capacity) + 1)
 
@@ -85,7 +85,7 @@ def machine_assignment(
 
 def van_loads(
     first_van: int, last_van: int, capacity: int, high: int, limit: list[int], weight: list[int]
-) -> Iterator[dict]:
+) -> Iterator[dict[str, object]]:
     vans: range = range(first_van, last_van + 1)
     van: tuple[int, ...]
     for van in product(vans, repeat=len(weight)):
@@ -105,7 +105,7 @@ def van_loads(
 
 def left_parcels(
     first_van: int, last_van: int, capacity: int, limit: list[int], weight: list[int]
-) -> Iterator[dict]:
+) -> Iterator[dict[str, object]]:
     vans: range = range(first_van, last_van + 1)
     van: tuple[int | None, ...]
     for van in product((None, *vans), repeat=len(weight)):
@@ -132,7 +132,9 @@ def packed(boxes: Iterable[Sequence[tuple[int, int]]]) -> dict[str, bool]:
     }
 
 
-def picture_wall(pictures: int, wall: int, low_size: int, high_size: int) -> Iterator[dict]:
+def picture_wall(
+    pictures: int, wall: int, low_size: int, high_size: int
+) -> Iterator[dict[str, object]]:
     places: list[tuple[int, ...]] = list(product(range(wall + 1), repeat=pictures))
     sizes: list[tuple[int, ...]] = list(product(range(low_size, high_size + 1), repeat=pictures))
     height: tuple[int, ...]
@@ -140,14 +142,16 @@ def picture_wall(pictures: int, wall: int, low_size: int, high_size: int) -> Ite
     y: tuple[int, ...]
     x: tuple[int, ...]
     for x, y, width, height in product(places, places, sizes, sizes):
-        boxes: Iterator = zip(zip(x, width, strict=True), zip(y, height, strict=True), strict=True)
+        boxes: Iterator[tuple[tuple[int, int], tuple[int, int]]] = zip(
+            zip(x, width, strict=True), zip(y, height, strict=True), strict=True
+        )
         yield {"x": x, "y": y, "width": width, "height": height, **packed(boxes)}
 
 
 def crate_stack(
     crates: int, dimensions: int, space: int, low_size: int, high_size: int
-) -> Iterator[dict]:
-    places: Iterator = product(range(space + 1), repeat=dimensions)
+) -> Iterator[dict[str, object]]:
+    places: Iterator[tuple[int, ...]] = product(range(space + 1), repeat=dimensions)
     sizes: list[tuple[int, ...]] = list(product(range(low_size, high_size + 1), repeat=dimensions))
     position: tuple[tuple[int, ...], ...]
     for position in product(places, repeat=crates):
@@ -166,7 +170,7 @@ def falling_blocks(
     size: list[list[int]],
     offset: list[list[int]],
     shape: list[set[int]],
-) -> Iterator[dict]:
+) -> Iterator[dict[str, object]]:
     axes: range = range(dimensions)
     points: list[tuple[int, ...]] = list(product(range(space + 1), repeat=dimensions))
     corners: list[tuple[int, ...]] = list(product(range(space + 2), repeat=dimensions))
@@ -204,7 +208,7 @@ def falling_blocks(
 
 def shopping_bag(
     weight: list[int], profit: list[int], low: int, high: int, high_total: int
-) -> Iterator[dict]:
+) -> Iterator[dict[str, object]]:
     totals: range = range(low, high_total + 1)
     number: tuple[int, ...]
     for number in product(range(low, high + 1), repeat=len(weight)):
@@ -224,7 +228,9 @@ def shopping_bag(
             }
 
 
-def kitchen(starts: Iterable[Sequence], machines: int, ranges: Sequence[range]) -> Iterator[dict]:
+def kitchen(
+    starts: Iterable[Sequence[int | None]], machines: int, ranges: Sequence[range]
+) -> Iterator[dict[str, object]]:
     """The power changes only when a machine starts or stops."""
     capacities: range
     powers: range
@@ -261,7 +267,7 @@ def kitchen_power(
     high_power: int,
     low_capacity: int,
     high_capacity: int,
-) -> Iterator[dict]:
+) -> Iterator[dict[str, object]]:
     ranges: tuple[range, range, range] = (
         range(low_duration, high_duration + 1),
         range(low_power, high_power + 1),
@@ -279,7 +285,7 @@ def optional_power(
     high_power: int,
     low_capacity: int,
     high_capacity: int,
-) -> Iterator[dict]:
+) -> Iterator[dict[str, object]]:
     ranges: tuple[range, range, range] = (
         range(low_duration, high_duration + 1),
         range(low_power, high_power + 1),
@@ -297,13 +303,13 @@ def late_orders(
     high_power: int,
     low_capacity: int,
     high_capacity: int,
-) -> Iterator[dict]:
+) -> Iterator[dict[str, object]]:
     ranges: Sequence[range] = (
         range(low_duration, high_duration + 1),
         range(low_power, high_power + 1),
         range(low_capacity, high_capacity + 1),
     )
-    solution: dict
+    solution: dict[str, object]
     for solution in kitchen([(last_start,) * orders], orders, ranges):
         if solution.pop("enough"):
             yield solution
@@ -311,31 +317,31 @@ def late_orders(
 
 def power_budget(
     start: list[int], longest: int, power: int, high_budget: int, limit: int
-) -> Iterator[dict]:
+) -> Iterator[dict[str, object]]:
     if power <= limit <= high_budget:
         ranges: Sequence[range] = (
             range(longest + 1),
             range(power, power + 1),
             range(limit, limit + 1),
         )
-        solution: dict
+        solution: dict[str, object]
         for solution in kitchen([start], len(start), ranges):
             if solution["enough"]:
                 yield {"duration": solution["duration"], "budget": limit}
 
 
 def cranes(
-    starts: Iterable[Sequence],
+    starts: Iterable[tuple[int | None, ...]],
     first_crane: int,
     last_crane: int,
     durations: range,
     limits: range,
     weight: list[int],
     is_upper: bool,
-) -> Iterator[dict]:
+) -> Iterator[dict[str, object]]:
     numbers: range = range(first_crane, last_crane + 1)
     duration: tuple[int, ...]
-    start: tuple[int | None, int | None]
+    start: tuple[int | None, ...]
     for start, duration in product(starts, product(durations, repeat=len(weight))):
         crane: tuple[int, ...]
         for crane in product(numbers, repeat=len(weight)):
@@ -378,7 +384,7 @@ def crane_work(
     high_limit: int,
     weight: list[int],
     is_upper: bool,
-) -> Iterator[dict]:
+) -> Iterator[dict[str, object]]:
     starts: list[tuple[int, ...]] = list(product(range(1, times + 1), repeat=loads))
     limits: range
     durations: range
@@ -396,7 +402,7 @@ def optional_cranes(
     high_limit: int,
     weight: list[int],
     is_upper: bool,
-) -> Iterator[dict]:
+) -> Iterator[dict[str, object]]:
     starts: list[tuple[int | None, ...]] = list(product((None, *range(1, times + 1)), repeat=loads))
     limits: range
     durations: range
@@ -404,9 +410,11 @@ def optional_cranes(
     return cranes(starts, first_crane, last_crane, durations, limits, weight, is_upper)
 
 
-def meetings_in(starts: Iterable[Sequence], meetings: int, lengths: range) -> Iterator[dict]:
+def meetings_in(
+    starts: Iterable[tuple[int | None, ...]], meetings: int, lengths: range
+) -> Iterator[dict[str, object]]:
     length_of: tuple[int, ...]
-    start: tuple[int | None, int | None]
+    start: tuple[int | None, ...]
     for start, length_of in product(starts, product(lengths, repeat=meetings)):
         held: list[list[tuple[int, int]]] = [
             [(s, d)] for s, d in zip(start, length_of, strict=True) if s is not None
@@ -422,19 +430,23 @@ def meetings_in(starts: Iterable[Sequence], meetings: int, lengths: range) -> It
 
 def meeting_room(
     meetings: int, first_hour: int, last_hour: int, low_length: int, high_length: int
-) -> Iterator[dict]:
-    starts: Iterator = product(range(first_hour, last_hour + 1), repeat=meetings)
+) -> Iterator[dict[str, object]]:
+    starts: Iterator[tuple[int, ...]] = product(range(first_hour, last_hour + 1), repeat=meetings)
     return meetings_in(starts, meetings, range(low_length, high_length + 1))
 
 
 def optional_meetings(
     meetings: int, first_hour: int, last_hour: int, low_length: int, high_length: int
-) -> Iterator[dict]:
-    starts: Iterator = product((None, *range(first_hour, last_hour + 1)), repeat=meetings)
+) -> Iterator[dict[str, object]]:
+    starts: Iterator[tuple[int | None, ...]] = product(
+        (None, *range(first_hour, last_hour + 1)), repeat=meetings
+    )
     return meetings_in(starts, meetings, range(low_length, high_length + 1))
 
 
-def project_phase(tasks: int, first_day: int, last_day: int, high_length: int) -> Iterator[dict]:
+def project_phase(
+    tasks: int, first_day: int, last_day: int, high_length: int
+) -> Iterator[dict[str, object]]:
     days: tuple[int | None, ...] = (None, *range(first_day, last_day + 1))
     lengths: range = range(high_length + 1)
     start: tuple[int | None, ...]
@@ -461,7 +473,7 @@ def project_phase(tasks: int, first_day: int, last_day: int, high_length: int) -
                     }
 
 
-def reified_pack(capacity: int, weight: list[int]) -> Iterator[dict]:
+def reified_pack(capacity: int, weight: list[int]) -> Iterator[dict[str, object]]:
     b: int
     a: int
     for a, b in product((1, 2), repeat=2):
@@ -489,7 +501,7 @@ def reified_pack(capacity: int, weight: list[int]) -> Iterator[dict]:
         }
 
 
-def box_clearance(fixed_size: list[int], moving_size: list[int]) -> Iterator[dict]:
+def box_clearance(fixed_size: list[int], moving_size: list[int]) -> Iterator[dict[str, object]]:
     fixed: set[tuple[int, ...]] = set(product(*(range(n) for n in fixed_size)))
     origin: tuple[int, ...]
     for origin in product((-1, 0, 1), repeat=len(fixed_size)):
@@ -497,7 +509,7 @@ def box_clearance(fixed_size: list[int], moving_size: list[int]) -> Iterator[dic
         yield {"origin": origin, "separate": fixed.isdisjoint(product(*axes))}
 
 
-def gecode_spacing(travel: list[int], gap: int) -> Iterator[dict]:
+def gecode_spacing(travel: list[int], gap: int) -> Iterator[dict[str, object]]:
     departure: tuple[int, ...]
     for departure in product(range(4), repeat=len(travel)):
         arrival: set[int] = {d + t for d, t in zip(departure, travel, strict=True)}
@@ -507,7 +519,7 @@ def gecode_spacing(travel: list[int], gap: int) -> Iterator[dict]:
             yield {"departure": departure}
 
 
-def gecode_rectangles(min_width: int) -> Iterator[dict]:
+def gecode_rectangles(min_width: int) -> Iterator[dict[str, object]]:
     width: int
     for width in range(min_width, 2):
         yield {"x": None, "y": None, "width": width}
@@ -518,7 +530,7 @@ def gecode_rectangles(min_width: int) -> Iterator[dict]:
                 yield {"x": x, "y": y, "width": width}
 
 
-def gecode_jobs(rule: str) -> Iterator[dict]:
+def gecode_jobs(rule: str) -> Iterator[dict[str, object]]:
     b: int | None
     a: int | None
     for a, b in product((None, 0, 1, 2), repeat=2):
@@ -530,7 +542,7 @@ def gecode_jobs(rule: str) -> Iterator[dict]:
         yield {"start": [a or 0, b or 0], "active": [a is not None, b is not None]}
 
 
-def chuffed_priority(latest: int) -> Iterator[dict]:
+def chuffed_priority(latest: int) -> Iterator[dict[str, object]]:
     c: int
     b: int
     a: int
@@ -540,7 +552,7 @@ def chuffed_priority(latest: int) -> Iterator[dict]:
             yield {"start": [a, b, c], "remaining": [1, 1, 1]}
 
 
-def cumulative01() -> Iterator[dict]:
+def cumulative01() -> Iterator[dict[str, object]]:
     b: int
     for b in (0, 1):
         tasks: list[tuple[int, int, int]] = [(3, 1, 2), (2, 1, 1), (2, 1, 1), (3, b, 2)]

@@ -6,16 +6,19 @@ import os
 import re
 import shutil
 import subprocess
-from concurrent.futures import ThreadPoolExecutor
+from collections.abc import Sequence
+from concurrent.futures import Future, ThreadPoolExecutor
 from pathlib import Path
 
 import checkers
 import pytest
-from conftest import MODELS
+from conftest import MODELS, CreateTestTarget
 
 from ocs.assemble import NAME
+from ocs.build import Project
+from ocs.engine import Engine
 from ocs.manifest import Component, Source
-from ocs.runner import Result, TreeTarget
+from ocs.runner import ContainerTarget, Result, TreeTarget
 
 GECODE: str = "org.gecode.gecode"
 
@@ -42,7 +45,7 @@ PICAT_PROGRAMS: dict[str, tuple[str, str]] = {
 }
 
 
-def contents(tree) -> dict[str, tuple[str, bool]]:
+def contents(tree: Path) -> dict[str, tuple[str, bool]]:
     """SHA-256 and executable bit of every file."""
     return {
         path.relative_to(tree).as_posix(): (
@@ -54,7 +57,7 @@ def contents(tree) -> dict[str, tuple[str, bool]]:
     }
 
 
-def assert_solves_knapsack(target):
+def assert_solves_knapsack(target: ContainerTarget | TreeTarget) -> None:
     solver_result: Result = target.solve(GECODE, "knapsack/model.mzn")
     assert solver_result.errors == []
     assert (
@@ -63,8 +66,10 @@ def assert_solves_knapsack(target):
     assert solver_result.leftover == 0
 
 
-def test_version_matches_pin(component, engine, tree, version):
-    minizinc: list
+def test_version_matches_pin(
+    component: Component, engine: Engine | None, tree: Path, version: str
+) -> None:
+    minizinc: Sequence[str | Path]
     if engine is None:
         minizinc = [tree / "bin" / "minizinc"]
     else:
@@ -76,11 +81,12 @@ def test_version_matches_pin(component, engine, tree, version):
         solver["id"]: solver["version"] for solver in json.loads(done.stdout)
     }
     # CBC reports "2.10.13/1.17.11", with the version of Clp. SCIP reports four numbers, "10.1.0.0".
+    assert component.solver is not None
     reported: str = versions[component.solver.id].partition("/")[0]
     assert reported in (component.version, f"{component.version}.0")
 
 
-def test_every_component_has_licence_files(project, tree):
+def test_every_component_has_licence_files(project: Project, tree: Path) -> None:
     component: Component
     source: Source
     path: str
@@ -103,7 +109,7 @@ def test_every_component_has_licence_files(project, tree):
             assert (directory / "NOTICE").read_bytes() == notice.read_bytes()
 
 
-def test_every_global_library_has_an_instance(tree):
+def test_every_global_library_has_an_instance(tree: Path) -> None:
     """Flag new entries in globals.mzn when upgrading MiniZinc."""
     include: re.Pattern[str] = re.compile(r'^\s*include\s+"([^"]+)"', re.MULTILINE)
     globals_file: Path = tree / "share/minizinc/std/globals.mzn"
@@ -117,21 +123,21 @@ def test_every_global_library_has_an_instance(tree):
     assert libraries - covered == set()
 
 
-def test_no_python_in_tree(tree):
+def test_no_python_in_tree(tree: Path) -> None:
     names: list[str] = [path.name for path in tree.rglob("*")]
     assert "minizinc" in names
     assert not [name for name in names if name.endswith(".py") or name.startswith("python")]
 
 
-def test_no_python_in_image(engine, version):
+def test_no_python_in_image(engine: Engine | None, version: str) -> None:
     if engine is None:
         pytest.skip("only images have more than the tree")
-    command: list = engine.run_command(f"{NAME}:{version}", entrypoint="sh")
+    command: list[str] = engine.run_command(f"{NAME}:{version}", entrypoint="sh")
     search: str = "command -v sh && ! command -v python && ! command -v python3"
     assert subprocess.run([*command, "-c", search], capture_output=True).returncode == 0
 
 
-def test_restrictions_are_in_force(engine, version):
+def test_restrictions_are_in_force(engine: Engine | None, version: str) -> None:
     """Looks from inside the container, since a flag can be accepted and still do nothing."""
     if engine is None:
         pytest.skip("only containers are restricted")
@@ -142,7 +148,7 @@ def test_restrictions_are_in_force(engine, version):
         touch /opt/minizinc/x 2>/dev/null || touch /x 2>/dev/null || echo read-only
         touch /tmp/x && echo writable /tmp
     """
-    command: list = engine.run_command(f"{NAME}:{version}", entrypoint="sh")
+    command: list[str] = engine.run_command(f"{NAME}:{version}", entrypoint="sh")
     done: subprocess.CompletedProcess[str] = subprocess.run(
         [*command, "-c", look], capture_output=True, text=True, check=True
     )
@@ -155,14 +161,14 @@ def test_restrictions_are_in_force(engine, version):
     ]
 
 
-def test_arbitrary_user_id(engine, create_test_target):
+def test_arbitrary_user_id(engine: Engine | None, create_test_target: CreateTestTarget) -> None:
     if engine is None:
         pytest.skip("only containers run as another user")
     # Rootless Podman cannot map user IDs above 65535.
     assert_solves_knapsack(create_test_target(user="12345:0"))
 
 
-def test_runs_through_symlink(engine, unpacked, tmp_path):
+def test_runs_through_symlink(engine: Engine | None, unpacked: Path, tmp_path: Path) -> None:
     if engine is not None:
         pytest.skip("only the archive is installed by hand")
     link: Path = tmp_path / "bin" / "minizinc"
@@ -184,7 +190,9 @@ def copy_without_times(tree: Path, copy: Path) -> TreeTarget:
     return TreeTarget(copy / "bin" / "minizinc", MODELS)
 
 
-def test_solvers_work_from_a_read_only_tree(engine, unpacked, project, tmp_path):
+def test_solvers_work_from_a_read_only_tree(
+    engine: Engine | None, unpacked: Path, project: Project, tmp_path: Path
+) -> None:
     if engine is not None:
         pytest.skip("the containers are always read-only")
     copy: Path = tmp_path / "copy"
@@ -198,7 +206,7 @@ def test_solvers_work_from_a_read_only_tree(engine, unpacked, project, tmp_path)
         }
     finally:
         subprocess.run(["chmod", "-R", "u+w", copy], check=True)
-    failed: dict = {
+    failed: dict[str, list[str] | str | None] = {
         solver: solver_result.errors or solver_result.status
         for solver, solver_result in solver_results.items()
         if not any(map(checkers.is_valid_queens_solution, solver_result.solutions))
@@ -207,14 +215,17 @@ def test_solvers_work_from_a_read_only_tree(engine, unpacked, project, tmp_path)
     assert contents(copy) == before
 
 
-def test_first_starts_at_the_same_time(engine, unpacked, component, tmp_path):
+def test_first_starts_at_the_same_time(
+    engine: Engine | None, unpacked: Path, component: Component, tmp_path: Path
+) -> None:
     """A solver that writes files on its first run must not disturb the others."""
     if engine is not None:
         pytest.skip("the containers are always read-only")
     target: TreeTarget = copy_without_times(unpacked, tmp_path / "copy")
+    assert component.solver is not None
     pool: ThreadPoolExecutor
     with ThreadPoolExecutor(20) as pool:
-        runs: list = [
+        runs: list[Future[Result]] = [
             pool.submit(target.solve, component.solver.id, "queens/model.mzn") for _ in range(20)
         ]
     solver_results: list[Result] = [run.result() for run in runs]
@@ -225,10 +236,12 @@ def test_first_starts_at_the_same_time(engine, unpacked, component, tmp_path):
 
 
 @pytest.mark.parametrize("name", PRIVATE_LIBRARIES)
-def test_private_library_comes_from_the_tree(engine, unpacked, name):
+def test_private_library_comes_from_the_tree(
+    engine: Engine | None, unpacked: Path, name: str
+) -> None:
     if engine is not None:
         pytest.skip("the containers run the same files")
-    command: list = [unpacked / "bin" / "minizinc", "--solvers-json"]
+    command: list[str | Path] = [unpacked / "bin" / "minizinc", "--solvers-json"]
     env: dict[str, str] = {**os.environ, "LD_DEBUG": "libs"}
     done: subprocess.CompletedProcess[str] = subprocess.run(
         command, env=env, capture_output=True, text=True, check=True
@@ -241,9 +254,11 @@ def test_private_library_comes_from_the_tree(engine, unpacked, name):
     assert copies == {wanted.resolve()}
 
 
-def test_scip_program_starts(engine, unpacked, project, version):
+def test_scip_program_starts(
+    engine: Engine | None, unpacked: Path, project: Project, version: str
+) -> None:
     """MiniZinc loads the library. The program is for Picat, which finds it on the PATH."""
-    scip: list
+    scip: Sequence[str | Path]
     if engine is None:
         scip = [unpacked / "bin" / "scip"]
     else:
@@ -255,13 +270,15 @@ def test_scip_program_starts(engine, unpacked, project, version):
 
 
 @pytest.mark.parametrize("module", PICAT_PROGRAMS)
-def test_picat_command(engine, unpacked, version, tmp_path, module):
+def test_picat_command(
+    engine: Engine | None, unpacked: Path, version: str, tmp_path: Path, module: str
+) -> None:
     """The module mip starts our scip, and writes files to the current directory."""
     program: str
     expected: str
     program, expected = PICAT_PROGRAMS[module]
     script: str = 'cd "${TMPDIR:-/tmp}" && echo "$1" > program.pi && exec picat program.pi'
-    shell: list
+    shell: list[str]
     env: dict[str, str] | None
     if engine is None:
         shell = ["sh"]
@@ -269,14 +286,16 @@ def test_picat_command(engine, unpacked, version, tmp_path, module):
     else:
         shell = engine.run_command(f"{NAME}:{version}", entrypoint="sh")
         env = None
-    command: list = [*shell, "-c", script, "sh", f"import {module}.\n{program}"]
+    command: list[str] = [*shell, "-c", script, "sh", f"import {module}.\n{program}"]
     done: subprocess.CompletedProcess[str] = subprocess.run(
         command, env=env, capture_output=True, text=True
     )
     assert (done.stdout, done.stderr, done.returncode) == (f"{expected}\n", "", 0)
 
 
-def test_same_tree_everywhere(engine, tree, unpacked, version, tmp_path):
+def test_same_tree_everywhere(
+    engine: Engine | None, tree: Path, unpacked: Path, version: str, tmp_path: Path
+) -> None:
     if engine is None:
         pytest.skip("the container targets compare their images with the archive")
     engine.export(f"{NAME}:{version}-dist", "/opt/minizinc", tmp_path)

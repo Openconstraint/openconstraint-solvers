@@ -8,15 +8,16 @@ import uuid
 from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
+from typing import cast
 
 from ocs.engine import Engine
 
 # Seconds until a run that ignores every limit is killed.
-DEADLINE = 90
+DEADLINE: float = 90
 
 # Limit for each process of a run outside a container, where Engine.run_command sets no limit.
 # This counts reserved addresses too, so it is larger than the limit for containers.
-ADDRESS_SPACE_KB = 4_000_000
+ADDRESS_SPACE_KB: int = 4_000_000
 
 # Runs minizinc and reports its exit code, how many of its processes are left a second after it
 # ended, and when it started and ended. The same script runs in containers and on the host, so
@@ -25,7 +26,7 @@ ADDRESS_SPACE_KB = 4_000_000
 # A process gets the variable only from its parent, so if none is left, none can follow. Then there
 # is no need to wait the whole second. It takes two counts, in case one missed a process that had
 # just started another one and ended.
-PROBE = r"""
+PROBE: str = r"""
 [ -n "$OCS_ADDRESS_SPACE_KB" ] && ulimit -v "$OCS_ADDRESS_SPACE_KB"
 start=$(date +%s.%N)
 env OCS_MARK="$OCS_ID" "${OCS_MINIZINC:-minizinc}" "$@" & p=$!
@@ -51,7 +52,7 @@ printf '\nocs-probe %s %s %s %s\n' "$code" "$n" "$start" "$end" >&2
 @dataclass(frozen=True)
 class Result:
     exit_code: int
-    solutions: list[dict]
+    solutions: list[dict[str, object]]
     status: str | None
     errors: list[str]
     bad_lines: list[str]
@@ -59,7 +60,7 @@ class Result:
     leftover: int
 
 
-def decode_minizinc_value(value) -> object:
+def decode_minizinc_value(value: object) -> object:
     """Turn MiniZinc's {"set": [[4, 5], 7]} into {4, 5, 7}, at any depth."""
     if isinstance(value, list):
         return [decode_minizinc_value(item) for item in value]
@@ -67,25 +68,35 @@ def decode_minizinc_value(value) -> object:
         return value
     if value.keys() != {"set"}:
         return {key: decode_minizinc_value(item) for key, item in value.items()}
-    members = set()
+    members: set[int] = set()
+    item: int | list[int]
     for item in value["set"]:
         members.update(range(item[0], item[1] + 1) if isinstance(item, list) else [item])
     return members
 
 
-def parse_minizinc_output(stdout: str) -> tuple[list[dict], str | None, list[str], list[str]]:
+def parse_minizinc_output(
+    stdout: str,
+) -> tuple[list[dict[str, object]], str | None, list[str], list[str]]:
     """Return the solutions, the status, the errors, and the lines that should not be there."""
+    solutions: list[dict[str, object]]
+    status: str | None
+    errors: list[str]
+    bad_lines: list[str]
     solutions, status, errors, bad_lines = [], None, [], []
+    line: str
     for line in stdout.splitlines():
         if not line.strip():
             continue
         try:
-            message = json.loads(line)
-            kind = message["type"]
+            message: dict[str, object] = json.loads(line)
+            kind: object = message["type"]
             if kind == "solution":
-                solutions.append(decode_minizinc_value(message["output"]["json"]))
+                output: dict[str, object] = cast(dict[str, object], message["output"])
+                solution: object = decode_minizinc_value(output["json"])
+                solutions.append(cast(dict[str, object], solution))
             elif kind == "status":
-                status = message["status"]
+                status = cast(str, message["status"])
             elif kind == "error":
                 errors.append(f"{message['what']}: {message.get('message', '')}")
         except (ValueError, KeyError, TypeError):
@@ -102,31 +113,42 @@ def _probe_environment(term_after: float | None) -> dict[str, str]:
 
 
 def _build_solver_arguments(solver: str, args: tuple[str, ...], *files: str) -> list[str]:
-    options = ["--solver", solver, "--json-stream", "--output-mode", "json"]
+    options: list[str] = ["--solver", solver, "--json-stream", "--output-mode", "json"]
     return ["-c", PROBE, "sh", *options, *args, *files]
 
 
 def _run(command: list[str], env: Mapping[str, str] | None = None) -> Result:
-    done = subprocess.run(
+    done: subprocess.CompletedProcess[str] = subprocess.run(
         command, env=env, stdin=subprocess.DEVNULL, capture_output=True, encoding="utf-8"
     )
-    reports = [line for line in done.stderr.splitlines() if line.startswith("ocs-probe ")]
+    reports: list[str] = [
+        line for line in done.stderr.splitlines() if line.startswith("ocs-probe ")
+    ]
     if not reports:
         raise RuntimeError(f"the probe did not report, exit code {done.returncode}: {done.stderr}")
+    _: str
+    code: str
+    leftover: str
+    start: str
+    end: str
     _, code, leftover, start, end = reports[-1].split()
+    solutions: list[dict[str, object]]
+    status: str | None
+    errors: list[str]
+    bad_lines: list[str]
     solutions, status, errors, bad_lines = parse_minizinc_output(done.stdout)
-    seconds = float(end) - float(start)
+    seconds: float = float(end) - float(start)
     return Result(int(code), solutions, status, errors, bad_lines, seconds, int(leftover))
 
 
 class ContainerTarget:
     """MiniZinc in an image, run with the restrictions of Engine.run_command."""
 
-    def __init__(self, engine: Engine, image: str, models: Path, user: str | None = None):
-        self.engine = engine
-        self.image = image
-        self.models = models
-        self.user = user
+    def __init__(self, engine: Engine, image: str, models: Path, user: str | None = None) -> None:
+        self.engine: Engine = engine
+        self.image: str = image
+        self.models: Path = models
+        self.user: str | None = user
 
     def solve(
         self,
@@ -136,23 +158,23 @@ class ContainerTarget:
         data: str | None = None,
         term_after: float | None = None,
     ) -> Result:
-        command = self.engine.run_command(
+        command: list[str] = self.engine.run_command(
             self.image,
             mounts={self.models: "/models"},
             env=_probe_environment(term_after),
             entrypoint="sh",
             user=self.user,
         )
-        files = [f"/models/{name}" for name in (model, data) if name]
+        files: list[str] = [f"/models/{name}" for name in (model, data) if name]
         return _run([*command, *_build_solver_arguments(solver, args, *files)])
 
 
 class TreeTarget:
     """MiniZinc in a directory on this machine, shielded from the user's own configuration."""
 
-    def __init__(self, minizinc: Path, models: Path):
-        self.minizinc = minizinc
-        self.models = models
+    def __init__(self, minizinc: Path, models: Path) -> None:
+        self.minizinc: Path = minizinc
+        self.models: Path = models
 
     def solve(
         self,
@@ -162,12 +184,13 @@ class TreeTarget:
         data: str | None = None,
         term_after: float | None = None,
     ) -> Result:
-        hidden = ("MZN_SOLVER_PATH", "LD_LIBRARY_PATH")
-        env = {key: value for key, value in os.environ.items() if key not in hidden}
+        hidden: tuple[str, ...] = ("MZN_SOLVER_PATH", "LD_LIBRARY_PATH")
+        env: dict[str, str] = {key: value for key, value in os.environ.items() if key not in hidden}
         env |= _probe_environment(term_after)
         env["OCS_MINIZINC"] = str(self.minizinc)
         env["OCS_ADDRESS_SPACE_KB"] = str(ADDRESS_SPACE_KB)
-        files = [str(self.models / name) for name in (model, data) if name]
+        files: list[str] = [str(self.models / name) for name in (model, data) if name]
+        home: str
         with tempfile.TemporaryDirectory(prefix="ocs-home-") as home:
             env["HOME"] = home
             return _run(["sh", *_build_solver_arguments(solver, args, *files)], env)

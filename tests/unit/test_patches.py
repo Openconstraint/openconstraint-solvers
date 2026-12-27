@@ -328,7 +328,7 @@ def collected_tests() -> set[str]:
     return {line.partition("::")[2] for line in done.stdout.splitlines() if "::" in line}
 
 
-def test_every_patch_names_the_tests_that_need_it():
+def test_every_patch_names_the_tests_that_need_it() -> None:
     components: Path = ROOT / "components"
     patches: set[str] = {
         str(path.relative_to(components)) for path in components.glob("*/patches/*")
@@ -339,6 +339,6 @@ def test_every_patch_names_the_tests_that_need_it():
     assert [patch for patch, tests in DETECTED_BY.items() if not tests] == []
 
 
-def test_the_tests_that_need_a_patch_exist():
+def test_the_tests_that_need_a_patch_exist() -> None:
     named: set[str] = {test for tests in DETECTED_BY.values() for test in tests}
     assert sorted(named - collected_tests()) == []

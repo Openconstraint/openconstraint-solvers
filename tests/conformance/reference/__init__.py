@@ -14,7 +14,7 @@ from functools import cache
 from inspect import isfunction, signature
 from pathlib import Path
 
-from ocs.runner import decode
+from ocs.runner import decode_minizinc_value
 
 from . import arithmetic, counting, graphs, logic, ordering, packing, sets
 
@@ -46,7 +46,7 @@ FUNCTIONS: dict[str, Callable[..., Iterator[dict]]] = {
 }
 
 
-def canonical(solution: dict) -> str:
+def normalize_solution(solution: dict) -> str:
     """The same text for equal solutions. Unlike Python's ==, it tells true from 1."""
     # Scalar float outputs lie on a quarter-unit grid. CBC can print 1.7500000000000002, and HiGHS
     # -0.0, which + 0.0 turns into 0.0.
@@ -58,18 +58,22 @@ def canonical(solution: dict) -> str:
 
 
 @cache
-def solutions(case: str) -> frozenset[str]:
-    """All solutions of a case, each as the text that canonical() makes of it."""
+def find_solutions_by_brute_force(case: str) -> frozenset[str]:
+    """All solutions of a case, each as the text that normalize_solution() makes of it."""
     function: Callable[..., Iterator[dict]] = FUNCTIONS[case.partition("/")[0]]
-    data: dict = decode(json.loads((MODELS / case).read_text())) if case.endswith(".json") else {}
+    data: dict = (
+        decode_minizinc_value(json.loads((MODELS / case).read_text()))
+        if case.endswith(".json")
+        else {}
+    )
     # A data file can fix decision variables too. For b <-> p(x), fixing b to true
     # tests the posted constraint, while leaving it free tests both truth values.
     fixed: dict = {key: data.pop(key) for key in data.keys() - signature(function).parameters}
     found: Iterator[dict] = function(**data)
     if fixed:
-        required: str = canonical(fixed)
-        found = (s for s in found if canonical({key: s[key] for key in fixed}) == required)
-    texts: list[str] = [canonical(solution) for solution in found]
+        required: str = normalize_solution(fixed)
+        found = (s for s in found if normalize_solution({key: s[key] for key in fixed}) == required)
+    texts: list[str] = [normalize_solution(solution) for solution in found]
     if len(set(texts)) != len(texts):
         raise ValueError(f"{case}: brute force found a solution twice")
     return frozenset(texts)

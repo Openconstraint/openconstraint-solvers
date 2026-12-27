@@ -59,21 +59,21 @@ class Result:
     leftover: int
 
 
-def decode(value) -> object:
+def decode_minizinc_value(value) -> object:
     """Turn MiniZinc's {"set": [[4, 5], 7]} into {4, 5, 7}, at any depth."""
     if isinstance(value, list):
-        return [decode(item) for item in value]
+        return [decode_minizinc_value(item) for item in value]
     if not isinstance(value, dict):
         return value
     if value.keys() != {"set"}:
-        return {key: decode(item) for key, item in value.items()}
+        return {key: decode_minizinc_value(item) for key, item in value.items()}
     members = set()
     for item in value["set"]:
         members.update(range(item[0], item[1] + 1) if isinstance(item, list) else [item])
     return members
 
 
-def parse_stream(stdout: str) -> tuple[list[dict], str | None, list[str], list[str]]:
+def parse_minizinc_output(stdout: str) -> tuple[list[dict], str | None, list[str], list[str]]:
     """Return the solutions, the status, the errors, and the lines that should not be there."""
     solutions, status, errors, bad_lines = [], None, [], []
     for line in stdout.splitlines():
@@ -83,7 +83,7 @@ def parse_stream(stdout: str) -> tuple[list[dict], str | None, list[str], list[s
             message = json.loads(line)
             kind = message["type"]
             if kind == "solution":
-                solutions.append(decode(message["output"]["json"]))
+                solutions.append(decode_minizinc_value(message["output"]["json"]))
             elif kind == "status":
                 status = message["status"]
             elif kind == "error":
@@ -101,7 +101,7 @@ def _probe_environment(term_after: float | None) -> dict[str, str]:
     }
 
 
-def _arguments(solver: str, args: tuple[str, ...], *files: str) -> list[str]:
+def _build_solver_arguments(solver: str, args: tuple[str, ...], *files: str) -> list[str]:
     options = ["--solver", solver, "--json-stream", "--output-mode", "json"]
     return ["-c", PROBE, "sh", *options, *args, *files]
 
@@ -114,7 +114,7 @@ def _run(command: list[str], env: Mapping[str, str] | None = None) -> Result:
     if not reports:
         raise RuntimeError(f"the probe did not report, exit code {done.returncode}: {done.stderr}")
     _, code, leftover, start, end = reports[-1].split()
-    solutions, status, errors, bad_lines = parse_stream(done.stdout)
+    solutions, status, errors, bad_lines = parse_minizinc_output(done.stdout)
     seconds = float(end) - float(start)
     return Result(int(code), solutions, status, errors, bad_lines, seconds, int(leftover))
 
@@ -144,7 +144,7 @@ class ContainerTarget:
             user=self.user,
         )
         files = [f"/models/{name}" for name in (model, data) if name]
-        return _run([*command, *_arguments(solver, args, *files)])
+        return _run([*command, *_build_solver_arguments(solver, args, *files)])
 
 
 class TreeTarget:
@@ -170,4 +170,4 @@ class TreeTarget:
         files = [str(self.models / name) for name in (model, data) if name]
         with tempfile.TemporaryDirectory(prefix="ocs-home-") as home:
             env["HOME"] = home
-            return _run(["sh", *_arguments(solver, args, *files)], env)
+            return _run(["sh", *_build_solver_arguments(solver, args, *files)], env)

@@ -3,30 +3,35 @@ import time
 
 import pytest
 
-from ocs.runner import Result, TreeTarget, decode, parse_stream
+from ocs.runner import Result, TreeTarget, decode_minizinc_value, parse_minizinc_output
 
 
 def lines(*messages) -> str:
     return "".join((m if isinstance(m, str) else json.dumps(m)) + "\n" for m in messages)
 
 
-def test_parse_stream():
+def test_parse_minizinc_output():
     solution = {"type": "solution", "output": {"json": {"x": [1, 2]}}, "sections": ["json"]}
     error = {"type": "error", "what": "syntax error", "message": "oh no"}
     output = lines(solution, {"type": "status", "status": "ALL_SOLUTIONS"}, error)
-    assert parse_stream(output) == ([{"x": [1, 2]}], "ALL_SOLUTIONS", ["syntax error: oh no"], [])
+    assert parse_minizinc_output(output) == (
+        [{"x": [1, 2]}],
+        "ALL_SOLUTIONS",
+        ["syntax error: oh no"],
+        [],
+    )
 
 
 def test_other_messages_are_fine():
     output = lines({"type": "statistics", "statistics": {}}, {"type": "warning", "message": "hm"})
-    assert parse_stream(output) == ([], None, [], [])
+    assert parse_minizinc_output(output) == ([], None, [], [])
 
 
 @pytest.mark.parametrize(
     "line", ["Segmentation fault", "[1, 2]", '{"x": 1}', '{"type": "solution"}']
 )
 def test_unexpected_lines_are_kept(line):
-    assert parse_stream(lines(line)) == ([], None, [], [line])
+    assert parse_minizinc_output(lines(line)) == ([], None, [], [line])
 
 
 @pytest.mark.parametrize(
@@ -39,8 +44,8 @@ def test_unexpected_lines_are_kept(line):
         ({"s": [{"set": [1]}, {"set": [[2, 4]]}], "x": 1.5}, {"s": [{1}, {2, 3, 4}], "x": 1.5}),
     ],
 )
-def test_decode(value, expected):
-    assert decode(value) == expected
+def test_decode_minizinc_value(value, expected):
+    assert decode_minizinc_value(value) == expected
 
 
 @pytest.fixture

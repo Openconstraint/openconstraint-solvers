@@ -182,14 +182,14 @@ COUNTS: dict[str, int] = {
 
 
 def texts(*solutions: dict) -> set[str]:
-    return set(map(reference.canonical, solutions))
+    return set(map(reference.normalize_solution, solutions))
 
 
 @pytest.mark.parametrize("case", reference.CASES)
 def test_solutions(case: str):
     """solutions() itself fails if it finds one twice."""
     unsatisfiable: bool = case.endswith("_unsat.json") or case == "pigeonhole"
-    assert (not reference.solutions(case)) == unsatisfiable
+    assert (not reference.find_solutions_by_brute_force(case)) == unsatisfiable
 
 
 def test_a_solution_found_twice_is_an_error(monkeypatch):
@@ -201,12 +201,12 @@ def test_a_solution_found_twice_is_an_error(monkeypatch):
 
     monkeypatch.setitem(reference.FUNCTIONS, "twice", twice)
     with pytest.raises(ValueError, match="twice"):
-        reference.solutions("twice")
+        reference.find_solutions_by_brute_force("twice")
 
 
 @pytest.mark.parametrize("case", COUNTS)
 def test_known_count(case: str):
-    assert len(reference.solutions(case)) == COUNTS[case]
+    assert len(reference.find_solutions_by_brute_force(case)) == COUNTS[case]
 
 
 # No solver confirms the next five sets, so they are stated here.
@@ -214,20 +214,20 @@ def test_known_count(case: str):
 
 def test_code_pair_rejected():
     only: dict = {"digit": [2, 1], "opens": False, "cost": 0}
-    assert reference.solutions("code_pair/rejected.json") == texts(only)
+    assert reference.find_solutions_by_brute_force("code_pair/rejected.json") == texts(only)
 
 
 def test_last_shift_pattern():
     """Three days that end in shift 2."""
     shifts: list[list[int]] = [[1, 1, 2], [1, 2, 2], [2, 1, 2], [2, 2, 2]]
     expected: set[str] = texts(*({"shift": s, "pay": 3, "accepted": True} for s in shifts))
-    assert reference.solutions("last_shift/pattern.json") == expected
+    assert reference.find_solutions_by_brute_force("last_shift/pattern.json") == expected
 
 
 def test_marked_columns_one_column():
     """The grid is fixed and its first row has no mark, so it is in neither order."""
     only: dict = {"grid": [[0], [1]], "upward": False, "downward": False}
-    assert reference.solutions("marked_columns/one_column.json") == texts(only)
+    assert reference.find_solutions_by_brute_force("marked_columns/one_column.json") == texts(only)
 
 
 def test_seat_swap_outside():
@@ -239,7 +239,7 @@ def test_seat_swap_outside():
         )
     )
     assert len(expected) == 9
-    assert reference.solutions("seat_swap/outside.json") == expected
+    assert reference.find_solutions_by_brute_force("seat_swap/outside.json") == expected
 
 
 def test_island_bridges_no_circle():
@@ -257,7 +257,7 @@ def test_island_bridges_no_circle():
         )
     )
     assert len(expected) == 8 + 3 * 2 + 3
-    assert reference.solutions("island_bridges/no_circle.json") == expected
+    assert reference.find_solutions_by_brute_force("island_bridges/no_circle.json") == expected
 
 
 def test_division():
@@ -269,13 +269,13 @@ def test_division():
     assert trunc_div_mod(0, -3) == (0, 0)
     negative: list[tuple[int, int, int]] = [(-7, -2, -1), (-6, -2, 0), (-5, -1, -2)]
     expected: set[str] = texts(*({"x": x, "quotient": q, "remainder": r} for x, q, r in negative))
-    assert reference.solutions("division") == expected
-    assert len(reference.solutions("division_mixed")) == 28
+    assert reference.find_solutions_by_brute_force("division") == expected
+    assert len(reference.find_solutions_by_brute_force("division_mixed")) == 28
 
 
 def test_cumulative():
     """B = 1 would need 4 of the 2 units in tasks 1 and 4."""
-    assert reference.solutions("cumulative01") == texts({"B": 0})
+    assert reference.find_solutions_by_brute_force("cumulative01") == texts({"B": 0})
 
 
 def test_every_model_belongs_to_a_test():
@@ -287,20 +287,22 @@ def test_every_model_belongs_to_a_test():
 
 
 def test_equal_sets_have_one_text_but_true_is_not_1():
-    assert reference.canonical({"b": {3, 1}, "a": 1}) == '{"a": 1, "b": {"set": [1, 3]}}'
-    assert reference.canonical({"a": True}) != reference.canonical({"a": 1})
+    assert reference.normalize_solution({"b": {3, 1}, "a": 1}) == '{"a": 1, "b": {"set": [1, 3]}}'
+    assert reference.normalize_solution({"a": True}) != reference.normalize_solution({"a": 1})
 
 
 def test_float_noise_on_quarter_units():
-    expected: str = reference.canonical({"loose": 1.75})
-    assert reference.canonical({"loose": 1.7500000000000002}) == expected
-    assert reference.canonical({"loose": 1.76}) != expected
+    expected: str = reference.normalize_solution({"loose": 1.75})
+    assert reference.normalize_solution({"loose": 1.7500000000000002}) == expected
+    assert reference.normalize_solution({"loose": 1.76}) != expected
 
 
 def test_negative_zero_is_zero():
     """HiGHS and Gecode can print -0.0."""
-    assert reference.canonical({"loose": -0.0}) == reference.canonical({"loose": 0.0})
+    assert reference.normalize_solution({"loose": -0.0}) == reference.normalize_solution(
+        {"loose": 0.0}
+    )
 
 
 def test_search_strategy_reference():
-    assert len(reference.solutions("search_strategy")) == 10
+    assert len(reference.find_solutions_by_brute_force("search_strategy")) == 10

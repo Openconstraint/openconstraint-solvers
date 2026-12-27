@@ -293,25 +293,31 @@ REQUIRED_ERRORS: tuple[tuple[str, set[str], str], ...] = (
 )
 
 
-def required_error(solver: str, case: str) -> str | None:
+def get_expected_error_message(solver: str, case: str) -> str | None:
     errors: dict[tuple[str, str], str] = {
         (name, affected): text for name, solvers, text in REQUIRED_ERRORS for affected in solvers
     }
     return errors.get((case, solver))
 
 
-def known_failure(solver: str, case: str) -> tuple[str, int, str | None, int] | None:
+def get_known_failure(solver: str, case: str) -> tuple[str, int, str | None, int] | None:
     """The reason, and the exit code, status and number of solutions that we observed."""
     return BY_CASE.get((case, solver))
 
 
-def mark_known_failure(request, solver: str, case: str, result: Result, problems: list[str]):
-    failure: tuple[str, int, str | None, int] | None = known_failure(solver, case)
+def mark_known_failure(
+    request, solver: str, case: str, solver_result: Result, validation_errors: list[str]
+):
+    failure: tuple[str, int, str | None, int] | None = get_known_failure(solver, case)
     if failure is None:
         return
     reason: str
     observed: list[object]
     reason, *observed = failure
-    if result.exit_code or result.errors or problems:
-        assert [result.exit_code, result.status, len(result.solutions)] == observed
+    if solver_result.exit_code or solver_result.errors or validation_errors:
+        assert [
+            solver_result.exit_code,
+            solver_result.status,
+            len(solver_result.solutions),
+        ] == observed
     request.node.add_marker(pytest.mark.xfail(reason=reason, strict=True))

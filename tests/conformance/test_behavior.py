@@ -2,7 +2,7 @@
 
 import checkers
 import pytest
-from conftest import declares, fixed_or_free_search
+from conftest import declares_capability, fixed_or_free_search
 
 from ocs.runner import Result
 
@@ -11,49 +11,51 @@ timing: pytest.MarkDecorator = pytest.mark.xdist_group("timing")
 
 # Stopping a solver must also stop the threads or processes it started for `-p`.
 one_or_two_threads: pytest.MarkDecorator = pytest.mark.parametrize(
-    "args", [(), ("-p", "2")], ids=["p1", "p2"]
+    "solver_args", [(), ("-p", "2")], ids=["p1", "p2"]
 )
 
 
-def test_satisfaction(solve):
-    result: Result = solve("queens/model.mzn")
-    assert len(result.solutions) == 1
-    assert checkers.queens(result.solutions[0])
+def test_satisfaction(run_solver):
+    solver_result: Result = run_solver("queens/model.mzn")
+    assert len(solver_result.solutions) == 1
+    assert checkers.is_valid_queens_solution(solver_result.solutions[0])
     # MiniZinc gives no status when it stops at the first solution.
-    assert (result.status, result.exit_code) == (None, 0)
+    assert (solver_result.status, solver_result.exit_code) == (None, 0)
 
 
 @fixed_or_free_search
-def test_num_solutions(component, solve, args: tuple[str, ...]):
-    result: Result = solve("enumerate/model.mzn", "-n", "2", *args)
-    if declares(component, "num_solutions"):
-        assert len({tuple(solution["x"]) for solution in result.solutions}) == 2
-        assert len(result.solutions) == 2
-        assert all(map(checkers.enumerate_, result.solutions))
-        assert result.exit_code == 0
+def test_num_solutions(component, run_solver, solver_args: tuple[str, ...]):
+    solver_result: Result = run_solver("enumerate/model.mzn", "-n", "2", *solver_args)
+    if declares_capability(component, "num_solutions"):
+        assert len({tuple(solution["x"]) for solution in solver_result.solutions}) == 2
+        assert len(solver_result.solutions) == 2
+        assert all(map(checkers.is_valid_enumeration_solution, solver_result.solutions))
+        assert solver_result.exit_code == 0
     else:
-        assert result.exit_code != 0
-        assert any("`-n'" in error for error in result.errors)
+        assert solver_result.exit_code != 0
+        assert any("`-n'" in error for error in solver_result.errors)
 
 
-def test_intermediate_solutions(component, solve):
-    result: Result = solve("knapsack/model.mzn", "-i")
-    assert all(map(checkers.knapsack, result.solutions))
-    values: list[int] = [checkers.knapsack_value(solution) for solution in result.solutions]
+def test_intermediate_solutions(component, run_solver):
+    solver_result: Result = run_solver("knapsack/model.mzn", "-i")
+    assert all(map(checkers.is_valid_knapsack_solution, solver_result.solutions))
+    values: list[int] = [
+        checkers.calculate_knapsack_value(solution) for solution in solver_result.solutions
+    ]
     assert values == sorted(values)
     assert values[-1] == checkers.KNAPSACK_OPTIMUM
-    if declares(component, "intermediate_solutions"):
+    if declares_capability(component, "intermediate_solutions"):
         assert len(values) >= 2
 
 
-def test_sets(component, solve):
-    result: Result = solve("sets/model.mzn", "--time-limit", "10000")
-    if declares(component, "set_vars"):
-        assert len(result.solutions) == 1
-        assert checkers.sets(result.solutions[0])
+def test_sets(component, run_solver):
+    solver_result: Result = run_solver("sets/model.mzn", "--time-limit", "10000")
+    if declares_capability(component, "set_vars"):
+        assert len(solver_result.solutions) == 1
+        assert checkers.is_valid_set_solution(solver_result.solutions[0])
     else:
-        assert result.solutions == []
-        assert result.status != "UNSATISFIABLE"
+        assert solver_result.solutions == []
+        assert solver_result.status != "UNSATISFIABLE"
 
 
 @pytest.mark.parametrize(
@@ -79,30 +81,30 @@ def test_sets(component, solve):
         "function_bool2int",
     ],
 )
-def test_unneeded_local_variable(solve, form: str):
+def test_unneeded_local_variable(run_solver, form: str):
     """MiniZinc must refuse a local variable that may be unneeded, and not lose weights silently."""
-    result: Result = solve("unneeded_price/model.mzn", "-D", f'form = "{form}";')
-    assert (result.solutions, result.status, result.exit_code) == ([], None, 1)
-    assert len(result.errors) == 1
-    assert "free variable in non-positive context" in result.errors[0]
+    solver_result: Result = run_solver("unneeded_price/model.mzn", "-D", f'form = "{form}";')
+    assert (solver_result.solutions, solver_result.status, solver_result.exit_code) == ([], None, 1)
+    assert len(solver_result.errors) == 1
+    assert "free variable in non-positive context" in solver_result.errors[0]
 
 
-def test_guarded_inverse(solve):
+def test_guarded_inverse(run_solver):
     """Without an unconditional definition, reusing the inverse would also admit b = false."""
     data: str = "guarded = true;"
-    result: Result = solve("reused_inverse/model.mzn", "-D", data)
-    assert (result.solutions, result.status, result.exit_code) == ([], None, 1)
-    assert len(result.errors) == 1
-    assert "free variable in non-positive context" in result.errors[0]
+    solver_result: Result = run_solver("reused_inverse/model.mzn", "-D", data)
+    assert (solver_result.solutions, solver_result.status, solver_result.exit_code) == ([], None, 1)
+    assert len(solver_result.errors) == 1
+    assert "free variable in non-positive context" in solver_result.errors[0]
 
 
-def test_reused_local_variable(solve):
+def test_reused_local_variable(run_solver):
     """MiniZinc must refuse the second use of a rule if its price is free after the first."""
     data: str = "form = 6; lightest = -3; unsigned = false;"
-    result: Result = solve("insured_parcel/model.mzn", "-D", data)
-    assert (result.solutions, result.status, result.exit_code) == ([], None, 1)
-    assert len(result.errors) == 1
-    assert "free variable in non-positive context" in result.errors[0]
+    solver_result: Result = run_solver("insured_parcel/model.mzn", "-D", data)
+    assert (solver_result.solutions, solver_result.status, solver_result.exit_code) == ([], None, 1)
+    assert len(solver_result.errors) == 1
+    assert "free variable in non-positive context" in solver_result.errors[0]
 
 
 @pytest.mark.parametrize(
@@ -110,21 +112,25 @@ def test_reused_local_variable(solve):
     [([1, 2, 1], [2, 3, 2]), ([1, 2, 2], [2, 3, 1]), ([1, 2, 3], [2, 3, 3])],
     ids=["same", "reversed", "loop"],
 )
-def test_chuffed_tree_refuses(make_target, only_solver, from_node: list[int], to_node: list[int]):
+def test_chuffed_tree_refuses(
+    create_test_target, select_solver, from_node: list[int], to_node: list[int]
+):
     """Chuffed finds an edge by its nodes, so it would lose trees or crash for these graphs."""
-    solver: str = only_solver("chuffed")
+    solver: str = select_solver("chuffed")
     graph: str = f"nodes = 3; from_node = {from_node}; to_node = {to_node}; weight = [2, 1, 2];"
-    result: Result = make_target().solve(solver, "chuffed_tree/model.mzn", "-a", "-D", graph)
-    assert (result.solutions, result.status) == ([], "ERROR")
+    solver_result: Result = create_test_target().solve(
+        solver, "chuffed_tree/model.mzn", "-a", "-D", graph
+    )
+    assert (solver_result.solutions, solver_result.status) == ([], "ERROR")
 
 
 @timing
 @one_or_two_threads
-def test_time_limit(component, solve, args: tuple[str, ...]):
-    result: Result = solve("golomb/model.mzn", "--time-limit", "3000", *args)
-    assert checkers.stopped_problems(result) == []
-    assert result.exit_code == 0
-    assert result.seconds <= 3 + component.solver.time_limit_grace
+def test_time_limit(component, run_solver, solver_args: tuple[str, ...]):
+    solver_result: Result = run_solver("golomb/model.mzn", "--time-limit", "3000", *solver_args)
+    assert checkers.check_interrupted_solver(solver_result) == []
+    assert solver_result.exit_code == 0
+    assert solver_result.seconds <= 3 + component.solver.time_limit_grace
 
 
 # CBC took "out of time" for "infeasible" in one step of pre-processing, see components/cbc/patches.
@@ -132,19 +138,21 @@ def test_time_limit(component, solve, args: tuple[str, ...]):
 # in it, even on a machine four times slower than ours. They go to CBC itself: MiniZinc's own
 # limit includes the time to flatten the model, which varies too much.
 @pytest.mark.parametrize("seconds", [round(0.35 * 1.07**i, 2) for i in range(22)])
-def test_cbc_stopped_in_preprocessing(make_target, only_solver, seconds: float):
-    solver: str = only_solver("cbc")
-    result: Result = make_target().solve(solver, "golomb/model.mzn", "--cbcArgs", f"-sec {seconds}")
-    assert all(map(checkers.golomb, result.solutions))
-    assert result.status == (None if result.solutions else "UNKNOWN")
-    assert (result.errors, result.exit_code) == ([], 0)
+def test_cbc_stopped_in_preprocessing(create_test_target, select_solver, seconds: float):
+    solver: str = select_solver("cbc")
+    solver_result: Result = create_test_target().solve(
+        solver, "golomb/model.mzn", "--cbcArgs", f"-sec {seconds}"
+    )
+    assert all(map(checkers.is_valid_golomb_ruler, solver_result.solutions))
+    assert solver_result.status == (None if solver_result.solutions else "UNKNOWN")
+    assert (solver_result.errors, solver_result.exit_code) == ([], 0)
 
 
 @timing
 @one_or_two_threads
-def test_terminate(component, solve, args: tuple[str, ...]):
-    result: Result = solve("golomb/model.mzn", *args, term_after=2)
-    assert all(map(checkers.golomb, result.solutions))
-    assert result.status in (None, "UNKNOWN")
-    assert result.exit_code == 143
-    assert result.seconds <= 2 + component.solver.time_limit_grace
+def test_terminate(component, run_solver, solver_args: tuple[str, ...]):
+    solver_result: Result = run_solver("golomb/model.mzn", *solver_args, term_after=2)
+    assert all(map(checkers.is_valid_golomb_ruler, solver_result.solutions))
+    assert solver_result.status in (None, "UNKNOWN")
+    assert solver_result.exit_code == 143
+    assert solver_result.seconds <= 2 + component.solver.time_limit_grace

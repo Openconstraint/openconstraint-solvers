@@ -11,7 +11,7 @@ from itertools import pairwise
 from pathlib import Path
 from typing import TypeGuard
 
-from reference import canonical
+from reference import normalize_solution
 
 LINEAR01: Path = Path(__file__).parents[1] / "models" / "linear01" / "model.mzn"
 
@@ -27,7 +27,7 @@ TOLERANCE: float = 1e-4
 GOLOMB_MARKS: int = 14
 
 
-def queens(solution: dict) -> bool:
+def is_valid_queens_solution(solution: dict) -> bool:
     q: list[int] = solution["q"]
     columns: range = range(len(q))
     return (
@@ -39,17 +39,17 @@ def queens(solution: dict) -> bool:
     )
 
 
-def knapsack(solution: dict) -> bool:
+def is_valid_knapsack_solution(solution: dict) -> bool:
     x: list[int] = solution["x"]
     weight: int = sum(w * taken for w, taken in zip(WEIGHTS, x, strict=True))
     return all(taken in (0, 1) for taken in x) and weight <= CAPACITY
 
 
-def knapsack_value(solution: dict) -> int:
+def calculate_knapsack_value(solution: dict) -> int:
     return sum(v * taken for v, taken in zip(VALUES, solution["x"], strict=True))
 
 
-def enumerate_(solution: dict) -> bool:
+def is_valid_enumeration_solution(solution: dict) -> bool:
     a: int
     b: int
     c: int
@@ -57,14 +57,14 @@ def enumerate_(solution: dict) -> bool:
     return {a, b, c} <= {1, 2, 3} and (a < b or c == 1)
 
 
-def sets(solution: dict) -> bool:
+def is_valid_set_solution(solution: dict) -> bool:
     s: set[int]
     t: set[int]
     s, t = solution["s"], solution["t"]
     return s | t <= {1, 2, 3, 4, 5} and len(s) == len(t) == 2 and not s & t and sum(s) == 9
 
 
-def floats(solution: dict) -> bool:
+def is_valid_floats_solution(solution: dict) -> bool:
     x: float
     y: float
     x, y = solution["x"], solution["y"]
@@ -76,11 +76,11 @@ def floats(solution: dict) -> bool:
     )
 
 
-def floats_value(solution: dict) -> float:
+def calculate_floats_objective(solution: dict) -> float:
     return 3 * solution["x"] + 4 * solution["y"]
 
 
-def golomb(solution: dict) -> bool:
+def is_valid_golomb_ruler(solution: dict) -> bool:
     mark: Sequence[int] = solution["mark"]
     distances: list[int] = [b - a for i, a in enumerate(mark) for b in mark[i + 1 :]]
     return (
@@ -91,7 +91,7 @@ def golomb(solution: dict) -> bool:
     )
 
 
-def linear01(solution: dict) -> bool:
+def is_valid_linear01_solution(solution: dict) -> bool:
     """Check the 15 sums, whose 600 coefficients are read from the model."""
     lines: list[str] = LINEAR01.read_text().splitlines()
     sums: list[list[str]] = [line.split("==") for line in lines if line.startswith("constraint ")]
@@ -103,7 +103,9 @@ def linear01(solution: dict) -> bool:
     )
 
 
-def _integers(values: object, size: int, domain: range) -> TypeGuard[Sequence[int]]:
+def _is_integer_sequence_in_domain(
+    values: object, size: int, domain: range
+) -> TypeGuard[Sequence[int]]:
     return (
         isinstance(values, Sequence)
         and len(values) == size
@@ -112,9 +114,9 @@ def _integers(values: object, size: int, domain: range) -> TypeGuard[Sequence[in
 
 
 # For minimisation, return the cost of the assignment, or None if it is infeasible.
-def tsp(solution: dict) -> int | None:
+def evaluate_tsp_solution(solution: dict) -> int | None:
     successor: object = solution["successor"]
-    if not _integers(values=successor, size=5, domain=range(1, 6)):
+    if not _is_integer_sequence_in_domain(values=successor, size=5, domain=range(1, 6)):
         return None
     distance: list[list[int]] = [
         [0, 2, 7, 5, 4],
@@ -135,13 +137,13 @@ def tsp(solution: dict) -> int | None:
     return cost if city == 0 and len(visited) == 5 else None
 
 
-def warehouse_location(solution: dict) -> int | None:
+def evaluate_warehouse_solution(solution: dict) -> int | None:
     active: list[bool]
     supplier: list[int]
     active, supplier = solution["active"], solution["supplier"]
     if len(active) != 3 or not all(type(flag) is bool for flag in active):
         return None
-    if not _integers(supplier, 5, range(1, 4)):
+    if not _is_integer_sequence_in_domain(supplier, 5, range(1, 4)):
         return None
     shipping: list[tuple[int, int, int]] = [(3, 2, 7), (4, 1, 3), (7, 3, 2), (2, 8, 3), (7, 9, 2)]
     total: int = 4 * sum(active)
@@ -154,10 +156,10 @@ def warehouse_location(solution: dict) -> int | None:
     return total
 
 
-def job_shop(solution: dict) -> int | None:
+def evaluate_job_shop_solution(solution: dict) -> int | None:
     start: list[int] = solution["start"]
     durations: list[int] = [3, 1, 4, 2, 1, 2]
-    if not _integers(start, 6, range(sum(durations) + 1)):
+    if not _is_integer_sequence_in_domain(start, 6, range(sum(durations) + 1)):
         return None
     end: list[int] = [s + d for s, d in zip(start, durations, strict=True)]
     if any(end[i] > start[i + 1] for i in (0, 2, 4)):
@@ -170,9 +172,9 @@ def job_shop(solution: dict) -> int | None:
     return max(end)
 
 
-def bin_packing(solution: dict) -> int | None:
+def evaluate_bin_packing_solution(solution: dict) -> int | None:
     bins: list[int] = solution["bin"]
-    if not _integers(bins, 7, range(1, 6)):
+    if not _is_integer_sequence_in_domain(bins, 7, range(1, 6)):
         return None
     loads: list[int] = [0] * 5
     index: int
@@ -182,20 +184,20 @@ def bin_packing(solution: dict) -> int | None:
     return max(bins) if max(loads) <= 10 else None
 
 
-def graph_coloring(solution: dict) -> int | None:
+def evaluate_graph_coloring_solution(solution: dict) -> int | None:
     colours: list[int] = solution["colour"]
-    if not _integers(colours, 5, range(1, 6)):
+    if not _is_integer_sequence_in_domain(colours, 5, range(1, 6)):
         return None
     if colours[0] == colours[-1] or any(a == b for a, b in pairwise(colours)):
         return None
     return max(colours)
 
 
-def knapsack_cost(solution: dict) -> int | None:
-    return knapsack_value(solution) if knapsack(solution) else None
+def evaluate_knapsack_solution(solution: dict) -> int | None:
+    return calculate_knapsack_value(solution) if is_valid_knapsack_solution(solution) else None
 
 
-def negative_optimum(solution: dict, sign: int) -> int | None:
+def evaluate_negative_optimum_solution(solution: dict, sign: int) -> int | None:
     x: int = solution["x"]
     double: int = solution["double"]
     rest: int = solution["rest"]
@@ -204,21 +206,23 @@ def negative_optimum(solution: dict, sign: int) -> int | None:
     return 2 * rest + sign * double
 
 
-def search_strategy_opt(solution: dict) -> int | None:
+def evaluate_search_strategy_solution(solution: dict) -> int | None:
     x: object = solution["x"]
-    if not _integers(x, 3, range(-1, 3)) or sum(x) != 1 or x[0] == x[1]:
+    if not _is_integer_sequence_in_domain(x, 3, range(-1, 3)) or sum(x) != 1 or x[0] == x[1]:
         return None
     return x[0] + 2 * x[2]
 
 
-def float_bound_opt(solution: dict, sign: int, low_cost: float, high_cost: float) -> int | None:
+def evaluate_float_bound_solution(
+    solution: dict, sign: int, low_cost: float, high_cost: float
+) -> int | None:
     x: int = solution["x"]
     cost: float = 0.5 * x
     right: bool = x in range(11) and abs(solution["cost"] - cost) <= TOLERANCE
     return sign * x if right and low_cost <= cost <= high_cost else None
 
 
-def float_objective(
+def evaluate_float_objective_solution(
     solution: dict, rate: float, fee: float, low_cost: float, high_cost: float, most: int
 ) -> float | None:
     a: int = solution["a"]
@@ -228,7 +232,7 @@ def float_objective(
     return cost if right and low_cost <= cost <= high_cost else None
 
 
-def large_float_bound(solution: dict, high_cost: float) -> float | None:
+def evaluate_large_float_bound_solution(solution: dict, high_cost: float) -> float | None:
     x: int = solution["x"]
     cost: float = x + 0.5
     right: bool = 0 <= x <= 1000000 and abs(solution["cost"] - cost) <= TOLERANCE
@@ -237,17 +241,17 @@ def large_float_bound(solution: dict, high_cost: float) -> float | None:
 
 # By model: the objective value of a solution, or None if it is wrong. It takes the data.
 OBJECTIVES: dict[str, Callable[..., float | None]] = {
-    "tsp": tsp,
-    "warehouse_location": warehouse_location,
-    "job_shop": job_shop,
-    "bin_packing_opt": bin_packing,
-    "graph_coloring": graph_coloring,
-    "knapsack": knapsack_cost,
-    "negative_optimum": negative_optimum,
-    "search_strategy_opt": search_strategy_opt,
-    "float_bound_opt": float_bound_opt,
-    "float_objective": float_objective,
-    "large_float_bound": large_float_bound,
+    "tsp": evaluate_tsp_solution,
+    "warehouse_location": evaluate_warehouse_solution,
+    "job_shop": evaluate_job_shop_solution,
+    "bin_packing_opt": evaluate_bin_packing_solution,
+    "graph_coloring": evaluate_graph_coloring_solution,
+    "knapsack": evaluate_knapsack_solution,
+    "negative_optimum": evaluate_negative_optimum_solution,
+    "search_strategy_opt": evaluate_search_strategy_solution,
+    "float_bound_opt": evaluate_float_bound_solution,
+    "float_objective": evaluate_float_objective_solution,
+    "large_float_bound": evaluate_large_float_bound_solution,
 }
 
 
@@ -287,7 +291,7 @@ OPTIMA: dict[str, tuple[dict, float | None]] = {
 }
 
 
-def optimum_problems(result, case: str, proven: bool = True) -> list[str]:
+def check_optimal_solution(solver_result, case: str, proven: bool = True) -> list[str]:
     """Compare the solutions of an optimisation with its case of OPTIMA.
 
     Every solution must be right and have its value as the objective of the solver, and the last one
@@ -297,66 +301,78 @@ def optimum_problems(result, case: str, proven: bool = True) -> list[str]:
     optimum: float | None
     data, optimum = OPTIMA[case]
     if optimum is None:  # the case has no solution
-        if (result.status, result.solutions) == ("UNSATISFIABLE", []):
+        if (solver_result.status, solver_result.solutions) == ("UNSATISFIABLE", []):
             return []
-        count: int = len(result.solutions)
-        return [f"status {result.status} with {count} solutions, not unsatisfiable"]
+        count: int = len(solver_result.solutions)
+        return [f"status {solver_result.status} with {count} solutions, not unsatisfiable"]
     value: Callable[..., float | None] = OBJECTIVES[case.partition("/")[0]]
-    problems: list[str] = []
+    validation_errors: list[str] = []
     last: float | None = None
     solution: dict
-    for solution in result.solutions:
+    for solution in solver_result.solutions:
         last = value(solution, **data)
         objective: object = solution.get("_objective")
         if last is None:
-            problems.append(f"invalid: {solution}")
+            validation_errors.append(f"invalid: {solution}")
         elif (
             # An integer objective must be printed as one. CP-SAT prints 4 for 4.0.
             not isinstance(objective, int | float)
             or (type(last) is int and type(objective) is not int)
             or abs(objective - last) > TOLERANCE
         ):
-            problems.append(f"objective {objective} instead of {last}: {solution}")
+            validation_errors.append(f"objective {objective} instead of {last}: {solution}")
     if last is None or abs(last - optimum) > TOLERANCE:
-        problems.append(f"the last value is {last}, not {optimum}")
+        validation_errors.append(f"the last value is {last}, not {optimum}")
     status: str | None = "OPTIMAL_SOLUTION" if proven else None
-    if result.status != status:
-        problems.append(f"status {result.status} instead of {status}")
-    return problems
+    if solver_result.status != status:
+        validation_errors.append(f"status {solver_result.status} instead of {status}")
+    return validation_errors
 
 
-def solution_set_problems(result, expected: Collection[str], complete: bool) -> list[str]:
+def compare_solution_sets(
+    solver_result, expected_solutions: Collection[str], complete: bool
+) -> list[str]:
     """Compare the solutions found with all solutions, as the reference package finds them.
 
     A solver that cannot look for all solutions must find one of them.
     """
-    found: Counter = Counter(map(canonical, result.solutions))
-    problems: list[str] = [f"invalid: {s}" for s in found if s not in expected]
-    problems += [f"found {n} times: {solution}" for solution, n in found.items() if n > 1]
+    actual_solutions: Counter = Counter(map(normalize_solution, solver_result.solutions))
+    validation_errors: list[str] = [
+        f"invalid: {s}" for s in actual_solutions if s not in expected_solutions
+    ]
+    validation_errors += [
+        f"found {n} times: {solution}" for solution, n in actual_solutions.items() if n > 1
+    ]
     if complete:
-        problems += [f"missing: {s}" for s in sorted(expected) if s not in found]
+        validation_errors += [
+            f"missing: {s}" for s in sorted(expected_solutions) if s not in actual_solutions
+        ]
         status: str | None = "ALL_SOLUTIONS"
     else:
-        if expected and len(result.solutions) != 1:
-            problems.append(f"{len(result.solutions)} solutions instead of one")
+        if expected_solutions and len(solver_result.solutions) != 1:
+            validation_errors.append(f"{len(solver_result.solutions)} solutions instead of one")
         status = None  # MiniZinc gives no status when it stops at the first solution
-    if not expected:
+    if not expected_solutions:
         status = "UNSATISFIABLE"
-    if result.status != status:
-        problems.append(f"status {result.status} instead of {status}")
-    return problems
+    if solver_result.status != status:
+        validation_errors.append(f"status {solver_result.status} instead of {status}")
+    return validation_errors
 
 
-def stopped_problems(result) -> list[str]:
+def check_interrupted_solver(solver_result) -> list[str]:
     """Say what is wrong with the result of a solver that was stopped during the Golomb model.
 
     It may have found rulers or nothing yet. It must not claim more, and must not have crashed.
     """
-    problems: list[str] = [f"error: {error}" for error in result.errors]
-    problems += [f"not a Golomb ruler: {s}" for s in result.solutions if not golomb(s)]
-    expected: str | None = None if result.solutions else "UNKNOWN"
-    if result.status != expected:
-        problems.append(f"status {result.status} after {len(result.solutions)} solutions")
-    if result.seconds < 1.5:
-        problems.append(f"it ended by itself after {result.seconds:.2f} s")
-    return problems
+    validation_errors: list[str] = [f"error: {error}" for error in solver_result.errors]
+    validation_errors += [
+        f"not a Golomb ruler: {s}" for s in solver_result.solutions if not is_valid_golomb_ruler(s)
+    ]
+    expected: str | None = None if solver_result.solutions else "UNKNOWN"
+    if solver_result.status != expected:
+        validation_errors.append(
+            f"status {solver_result.status} after {len(solver_result.solutions)} solutions"
+        )
+    if solver_result.seconds < 1.5:
+        validation_errors.append(f"it ended by itself after {solver_result.seconds:.2f} s")
+    return validation_errors

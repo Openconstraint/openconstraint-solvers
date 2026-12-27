@@ -9,8 +9,8 @@ import json
 import checkers
 import pytest
 import reference
-from conftest import declares, fixed_or_free_search
-from known_failures import mark_known_failure, required_error
+from conftest import declares_capability, fixed_or_free_search
+from known_failures import get_expected_error_message, mark_known_failure
 
 from ocs.runner import Result
 
@@ -131,112 +131,130 @@ OPT_SEARCH_STRATEGIES: tuple[str, ...] = (
 )
 
 
-def refuses_floats(component, case: str) -> bool:
+def should_reject_float_model(component, case: str) -> bool:
     """Whether the solver must refuse the case, because it has float variables."""
-    model: str = case.partition("/")[0]
-    if model not in FLOAT_MODELS or declares(component, "float_vars"):
+    model_name: str = case.partition("/")[0]
+    if model_name not in FLOAT_MODELS or declares_capability(component, "float_vars"):
         return False
     # CP-SAT also replaces a float variable that is equal to an integer, as in whole_price.
-    supported: bool = model == "whole_price" or case in CP_SAT_FLOAT_OBJECTIVES
+    supported: bool = model_name == "whole_price" or case in CP_SAT_FLOAT_OBJECTIVES
     return not (component.name == "or-tools" and supported)
 
 
-def test_solution_set(component, solve, instance: str, request):
-    model: str = instance.partition("/")[0]
-    find_all: bool = declares(component, "all_solutions") and instance not in ONE_SOLUTION
-    args: tuple[str, ...] = ("-a",) if find_all else ()
-    data: str | None = instance if instance.endswith(".json") else None
+def test_solution_set(component, run_solver, instance: str, request):
+    model_name: str = instance.partition("/")[0]
+    find_all_solutions: bool = (
+        declares_capability(component, "all_solutions") and instance not in ONE_SOLUTION
+    )
+    solver_args: tuple[str, ...] = ("-a",) if find_all_solutions else ()
+    instance_file: str | None = instance if instance.endswith(".json") else None
     # The limit only stops runs that never end. CP-SAT needs 4 s for exam_ranking on a fast machine,
     # because it finds each solution about 2,000 times, and more than 10 s on GitHub's runners.
-    result: Result = solve(f"{model}/model.mzn", "--time-limit", "60000", *args, data=data)
-    valid: frozenset[str] = reference.solutions(instance)
-    problems: list[str] = checkers.solution_set_problems(result, valid, find_all)
-    if refuses_floats(component, instance):
-        mark_known_failure(request, component.name, instance, result, problems)
-        assert result.solutions == []
-        assert result.status in ("ERROR", "UNKNOWN")
+    solver_result: Result = run_solver(
+        f"{model_name}/model.mzn", "--time-limit", "60000", *solver_args, data=instance_file
+    )
+    expected_solutions: frozenset[str] = reference.find_solutions_by_brute_force(instance)
+    validation_errors: list[str] = checkers.compare_solution_sets(
+        solver_result, expected_solutions, find_all_solutions
+    )
+    if should_reject_float_model(component, instance):
+        mark_known_failure(request, component.name, instance, solver_result, validation_errors)
+        assert solver_result.solutions == []
+        assert solver_result.status in ("ERROR", "UNKNOWN")
         return
-    diagnostic: str | None = required_error(component.name, instance)
+    diagnostic: str | None = get_expected_error_message(component.name, instance)
     if diagnostic:
-        assert result.exit_code == 1 and not result.solutions and result.status is None
-        assert len(result.errors) == 1 and diagnostic in result.errors[0]
+        assert (
+            solver_result.exit_code == 1
+            and not solver_result.solutions
+            and solver_result.status is None
+        )
+        assert len(solver_result.errors) == 1 and diagnostic in solver_result.errors[0]
         return
-    mark_known_failure(request, component.name, instance, result, problems)
-    assert result.errors == []
-    assert result.exit_code == 0
-    assert problems == []
+    mark_known_failure(request, component.name, instance, solver_result, validation_errors)
+    assert solver_result.errors == []
+    assert solver_result.exit_code == 0
+    assert validation_errors == []
 
 
 @fixed_or_free_search
-@pytest.mark.parametrize("model", ALL_SOLUTIONS_MODELS)
-def test_all_solutions(component, solve, model: str, args: tuple[str, ...], request):
+@pytest.mark.parametrize("model_name", ALL_SOLUTIONS_MODELS)
+def test_all_solutions(
+    component, run_solver, model_name: str, solver_args: tuple[str, ...], request
+):
     """`-a` also goes to a solver that cannot find all solutions, which must then give one.
 
     Free search may change the order of the solutions, but not their number.
     """
-    result: Result = solve(f"{model}/model.mzn", "-a", *args)
-    problems: list[str] = checkers.solution_set_problems(
-        result, reference.solutions(model), declares(component, "all_solutions")
+    solver_result: Result = run_solver(f"{model_name}/model.mzn", "-a", *solver_args)
+    validation_errors: list[str] = checkers.compare_solution_sets(
+        solver_result,
+        reference.find_solutions_by_brute_force(model_name),
+        declares_capability(component, "all_solutions"),
     )
-    mark_known_failure(request, component.name, model, result, problems)
-    assert result.errors == []
-    assert result.exit_code == 0
-    assert problems == []
+    mark_known_failure(request, component.name, model_name, solver_result, validation_errors)
+    assert solver_result.errors == []
+    assert solver_result.exit_code == 0
+    assert validation_errors == []
 
 
 @pytest.mark.parametrize("strategy", SEARCH_STRATEGIES)
-def test_search_strategy(component, solve, strategy: str, request):
+def test_search_strategy(component, run_solver, strategy: str, request):
     """MiniZinc search, restart, warm-start and LNS annotations must keep the solution set."""
-    find_all: bool = declares(component, "all_solutions")
-    args: tuple[str, ...] = ("-a",) if find_all else ()
-    result: Result = solve(
+    find_all_solutions: bool = declares_capability(component, "all_solutions")
+    solver_args: tuple[str, ...] = ("-a",) if find_all_solutions else ()
+    solver_result: Result = run_solver(
         "search_strategy/model.mzn",
         "--time-limit",
         "3000",
-        *args,
+        *solver_args,
         "-D",
         f'strategy = "{strategy}";',
     )
-    problems: list[str] = checkers.solution_set_problems(
-        result, reference.solutions("search_strategy"), find_all
+    validation_errors: list[str] = checkers.compare_solution_sets(
+        solver_result,
+        reference.find_solutions_by_brute_force("search_strategy"),
+        find_all_solutions,
     )
-    mark_known_failure(request, component.name, f"search_strategy/{strategy}", result, problems)
-    assert result.errors == []
-    assert result.exit_code == 0
-    assert problems == []
+    mark_known_failure(
+        request, component.name, f"search_strategy/{strategy}", solver_result, validation_errors
+    )
+    assert solver_result.errors == []
+    assert solver_result.exit_code == 0
+    assert validation_errors == []
 
 
 # search_strategy_opt has the strategy as its data, so test_search_strategy_optimisation runs it.
 @pytest.mark.parametrize("case", [c for c in checkers.OPTIMA if c != "search_strategy_opt"])
-def test_optimum(component, solve, case: str, request):
+def test_optimum(component, run_solver, case: str, request):
     """Every solution is right and has its value as the objective, and the last one is optimal."""
     data: dict = checkers.OPTIMA[case][0]
-    model: str = case.partition("/")[0]
+    model_name: str = case.partition("/")[0]
     defines: str = " ".join(f"{name} = {json.dumps(value)};" for name, value in data.items())
-    args: list[str] = ["-D", defines] if data else []
-    result: Result = solve(
-        f"{model}/model.mzn", "--time-limit", "10000", "--output-objective", *args
+    solver_args: list[str] = ["-D", defines] if data else []
+    solver_result: Result = run_solver(
+        f"{model_name}/model.mzn", "--time-limit", "10000", "--output-objective", *solver_args
     )
-    if refuses_floats(component, case):
-        assert result.solutions == []
-        assert result.status in ("ERROR", "UNKNOWN")
+    if should_reject_float_model(component, case):
+        assert solver_result.solutions == []
+        assert solver_result.status in ("ERROR", "UNKNOWN")
         return
     # CP-SAT 9.15 does not say that the optimum of a float objective is one.
     proven: bool = not (component.name == "or-tools" and case in CP_SAT_FLOAT_OBJECTIVES)
-    problems: list[str] = checkers.optimum_problems(result, case, proven)
+    validation_errors: list[str] = checkers.check_optimal_solution(solver_result, case, proven)
     if case == "large_float_bound/exact":
         # CP-SAT has a known failure here, but only for the cost. Its x must be right.
-        assert result.solutions[-1]["x"] == 1000000
-    mark_known_failure(request, component.name, case, result, problems)
-    assert result.errors == []
-    assert result.exit_code == 0
-    assert problems == []
+        assert solver_result.solutions[-1]["x"] == 1000000
+    mark_known_failure(request, component.name, case, solver_result, validation_errors)
+    assert solver_result.errors == []
+    assert solver_result.exit_code == 0
+    assert validation_errors == []
 
 
 @pytest.mark.parametrize("strategy", OPT_SEARCH_STRATEGIES)
-def test_search_strategy_optimisation(component, solve, strategy: str, request):
+def test_search_strategy_optimisation(component, run_solver, strategy: str, request):
     """Search, restart, warm-start and LNS annotations must preserve the proven optimum."""
-    result: Result = solve(
+    solver_result: Result = run_solver(
         "search_strategy_opt/model.mzn",
         "--time-limit",
         "3000",
@@ -244,23 +262,27 @@ def test_search_strategy_optimisation(component, solve, strategy: str, request):
         "-D",
         f'strategy = "{strategy}";',
     )
-    problems: list[str] = checkers.optimum_problems(result, "search_strategy_opt")
-    mark_known_failure(request, component.name, f"search_strategy_opt/{strategy}", result, problems)
-    assert result.errors == []
-    assert result.exit_code == 0
-    assert problems == []
+    validation_errors: list[str] = checkers.check_optimal_solution(
+        solver_result, "search_strategy_opt"
+    )
+    mark_known_failure(
+        request, component.name, f"search_strategy_opt/{strategy}", solver_result, validation_errors
+    )
+    assert solver_result.errors == []
+    assert solver_result.exit_code == 0
+    assert validation_errors == []
 
 
-def test_float_search(component, solve):
+def test_float_search(component, run_solver):
     """MiniZinc's float_search annotation works on float solvers and fails cleanly elsewhere."""
-    result: Result = solve("float_search/model.mzn", "--time-limit", "3000")
-    if not declares(component, "float_vars"):
-        assert result.solutions == []
-        assert result.status in ("ERROR", "UNKNOWN")
+    solver_result: Result = run_solver("float_search/model.mzn", "--time-limit", "3000")
+    if not declares_capability(component, "float_vars"):
+        assert solver_result.solutions == []
+        assert solver_result.status in ("ERROR", "UNKNOWN")
         return
-    assert (result.exit_code, result.errors, result.status) == (0, [], None)
-    assert len(result.solutions) == 1
-    solution: dict = result.solutions[0]
+    assert (solver_result.exit_code, solver_result.errors, solver_result.status) == (0, [], None)
+    assert len(solver_result.solutions) == 1
+    solution: dict = solver_result.solutions[0]
     x: float = solution["x"]
     y: float = solution["y"]
     assert -checkers.TOLERANCE <= x <= 2.0 + checkers.TOLERANCE
@@ -268,62 +290,81 @@ def test_float_search(component, solve):
     assert x + y >= 1.5 - checkers.TOLERANCE
 
 
-def test_floats(component, solve):
+def test_floats(component, run_solver):
     # Gecode finds good solutions but never finishes, so it needs the limit.
-    result: Result = solve("floats/model.mzn", "--time-limit", "4000")
-    if declares(component, "float_vars"):
-        assert result.solutions
-        assert all(map(checkers.floats, result.solutions))
-        assert result.status in (None, "OPTIMAL_SOLUTION")
-        if result.status == "OPTIMAL_SOLUTION":
-            best: float = checkers.floats_value(result.solutions[-1])
+    solver_result: Result = run_solver("floats/model.mzn", "--time-limit", "4000")
+    if declares_capability(component, "float_vars"):
+        assert solver_result.solutions
+        assert all(map(checkers.is_valid_floats_solution, solver_result.solutions))
+        assert solver_result.status in (None, "OPTIMAL_SOLUTION")
+        if solver_result.status == "OPTIMAL_SOLUTION":
+            best: float = checkers.calculate_floats_objective(solver_result.solutions[-1])
             assert best == pytest.approx(checkers.FLOATS_OPTIMUM, abs=checkers.TOLERANCE)
     else:
-        assert result.solutions == []
-        assert result.status in ("ERROR", "UNKNOWN")
+        assert solver_result.solutions == []
+        assert solver_result.status in ("ERROR", "UNKNOWN")
 
 
 @pytest.mark.parametrize("divisor", ["lowest", "highest", "always"])
 @pytest.mark.parametrize("name", ["chuffed", "or-tools"])
-def test_zero_divisor(make_target, only_solver, name: str, divisor: str):
+def test_zero_divisor(create_test_target, select_solver, name: str, divisor: str):
     """FlatZinc in which 0 is the only divisor left. MiniZinc excludes it in most models."""
-    solver: str = only_solver(name)
-    result: Result = make_target().solve(solver, f"zero_divisor/{divisor}.fzn")
-    assert (result.status, result.solutions, result.bad_lines) == ("UNSATISFIABLE", [], [])
-    assert (result.errors, result.exit_code) == ([], 0)
+    solver: str = select_solver(name)
+    solver_result: Result = create_test_target().solve(solver, f"zero_divisor/{divisor}.fzn")
+    assert (solver_result.status, solver_result.solutions, solver_result.bad_lines) == (
+        "UNSATISFIABLE",
+        [],
+        [],
+    )
+    assert (solver_result.errors, solver_result.exit_code) == ([], 0)
 
 
-def test_chuffed_without_explanations(make_target, only_solver):
+def test_chuffed_without_explanations(create_test_target, select_solver):
     """With --lazy off, all_different in a condition must not write explanations."""
-    solver: str = only_solver("chuffed")
-    model: str = "separate_rooms/model.mzn"
+    solver: str = select_solver("chuffed")
+    model_file: str = "separate_rooms/model.mzn"
     instance: str = "separate_rooms/one_group.json"
-    result: Result = make_target().solve(solver, model, "-a", "--lazy", "off", data=instance)
-    assert checkers.solution_set_problems(result, reference.solutions(instance), True) == []
-    assert (result.errors, result.exit_code) == ([], 0)
+    solver_result: Result = create_test_target().solve(
+        solver, model_file, "-a", "--lazy", "off", data=instance
+    )
+    assert (
+        checkers.compare_solution_sets(
+            solver_result, reference.find_solutions_by_brute_force(instance), True
+        )
+        == []
+    )
+    assert (solver_result.errors, solver_result.exit_code) == ([], 0)
 
 
-def test_gecode_bound_that_leaves_one_value(make_target, only_solver):
+def test_gecode_bound_that_leaves_one_value(create_test_target, select_solver):
     """Gecode needs two decisions for each tank, and no search for the water."""
-    solver: str = only_solver("gecode")
+    solver: str = select_solver("gecode")
     options: tuple[str, ...] = ("--fzn-flags", "-node 1000", "-D", "tanks = 100;")
-    result: Result = make_target().solve(solver, "gecode_full_tanks/model.mzn", *options)
-    assert (result.status, result.errors, result.exit_code) == (None, [], 0)
+    solver_result: Result = create_test_target().solve(
+        solver, "gecode_full_tanks/model.mzn", *options
+    )
+    assert (solver_result.status, solver_result.errors, solver_result.exit_code) == (None, [], 0)
     full: dict = {"water": [0.0] * 100, "stone": [1] * 100, "fits": [True] * 100}
-    assert result.solutions == [full]
+    assert solver_result.solutions == [full]
 
 
 @pytest.mark.parametrize("decide_first", [False, True], ids=["price_first", "condition_first"])
 @pytest.mark.parametrize("negative", [False, True], ids=["above_zero", "below_zero"])
-def test_gecode_neighbouring_floats(make_target, only_solver, negative: bool, decide_first: bool):
-    """A condition holds for the printed float. canonical() would round the floats away."""
-    solver: str = only_solver("gecode")
+def test_gecode_neighbouring_floats(
+    create_test_target, select_solver, negative: bool, decide_first: bool
+):
+    """A condition holds for the printed float. normalize_solution() would round the floats away."""
+    solver: str = select_solver("gecode")
     data: str = f"negative = {json.dumps(negative)}; decide_first = {json.dumps(decide_first)};"
-    model: str = "gecode_neighbouring_floats/model.mzn"
-    result: Result = make_target().solve(solver, model, "-a", "-D", data)
-    assert (result.status, result.errors, result.exit_code) == ("ALL_SOLUTIONS", [], 0)
+    model_file: str = "gecode_neighbouring_floats/model.mzn"
+    solver_result: Result = create_test_target().solve(solver, model_file, "-a", "-D", data)
+    assert (solver_result.status, solver_result.errors, solver_result.exit_code) == (
+        "ALL_SOLUTIONS",
+        [],
+        0,
+    )
     sign: float = -1.0 if negative else 1.0
-    assert sorted((sign * s["price"], s["within"]) for s in result.solutions) == [
+    assert sorted((sign * s["price"], s["within"]) for s in solver_result.solutions) == [
         (0.9999999999999998, True),
         (0.9999999999999999, True),
         (1.0, True),
@@ -332,8 +373,8 @@ def test_gecode_neighbouring_floats(make_target, only_solver, negative: bool, de
 
 
 # Only for Picat, whose bug it was. Other solvers can take much longer.
-def test_picat_linear01(make_target, only_solver):
-    result: Result = make_target().solve(only_solver("picat"), "linear01/model.mzn")
-    assert len(result.solutions) == 1
-    assert checkers.linear01(result.solutions[0])
-    assert (result.status, result.errors, result.exit_code) == (None, [], 0)
+def test_picat_linear01(create_test_target, select_solver):
+    solver_result: Result = create_test_target().solve(select_solver("picat"), "linear01/model.mzn")
+    assert len(solver_result.solutions) == 1
+    assert checkers.is_valid_linear01_solution(solver_result.solutions[0])
+    assert (solver_result.status, solver_result.errors, solver_result.exit_code) == (None, [], 0)

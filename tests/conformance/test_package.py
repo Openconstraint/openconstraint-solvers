@@ -54,10 +54,12 @@ def contents(tree) -> dict[str, tuple[str, bool]]:
 
 
 def assert_solves_knapsack(target):
-    result: Result = target.solve(GECODE, "knapsack/model.mzn")
-    assert result.errors == []
-    assert checkers.knapsack_value(result.solutions[-1]) == checkers.KNAPSACK_OPTIMUM
-    assert result.leftover == 0
+    solver_result: Result = target.solve(GECODE, "knapsack/model.mzn")
+    assert solver_result.errors == []
+    assert (
+        checkers.calculate_knapsack_value(solver_result.solutions[-1]) == checkers.KNAPSACK_OPTIMUM
+    )
+    assert solver_result.leftover == 0
 
 
 def test_version_matches_pin(component, engine, tree, version):
@@ -107,10 +109,10 @@ def test_every_global_library_has_an_instance(tree):
     libraries: set[str] = set(include.findall(globals_file.read_text()))
     assert libraries
     covered: set[str] = set()
-    model: Path
-    for model in MODELS.glob("*/model.mzn"):
-        if any(model.parent.glob("*.json")):
-            covered.update(include.findall(model.read_text()))
+    model_file: Path
+    for model_file in MODELS.glob("*/model.mzn"):
+        if any(model_file.parent.glob("*.json")):
+            covered.update(include.findall(model_file.read_text()))
     assert libraries - covered == set()
 
 
@@ -152,11 +154,11 @@ def test_restrictions_are_in_force(engine, version):
     ]
 
 
-def test_arbitrary_user_id(engine, make_target):
+def test_arbitrary_user_id(engine, create_test_target):
     if engine is None:
         pytest.skip("only containers run as another user")
     # Rootless Podman cannot map user IDs above 65535.
-    assert_solves_knapsack(make_target(user="12345:0"))
+    assert_solves_knapsack(create_test_target(user="12345:0"))
 
 
 def test_runs_through_symlink(engine, unpacked, tmp_path):
@@ -190,15 +192,15 @@ def test_solvers_work_from_a_read_only_tree(engine, unpacked, project, tmp_path)
     subprocess.run(["chmod", "-R", "a-w", copy], check=True)
     try:
         solvers: list[str] = [c.solver.id for c in project.components.values() if c.solver]
-        results: dict[str, Result] = {
+        solver_results: dict[str, Result] = {
             solver: target.solve(solver, "queens/model.mzn") for solver in solvers
         }
     finally:
         subprocess.run(["chmod", "-R", "u+w", copy], check=True)
     failed: dict = {
-        solver: result.errors or result.status
-        for solver, result in results.items()
-        if not any(map(checkers.queens, result.solutions))
+        solver: solver_result.errors or solver_result.status
+        for solver, solver_result in solver_results.items()
+        if not any(map(checkers.is_valid_queens_solution, solver_result.solutions))
     }
     assert failed == {}
     assert contents(copy) == before
@@ -214,8 +216,11 @@ def test_first_starts_at_the_same_time(engine, unpacked, component, tmp_path):
         runs: list = [
             pool.submit(target.solve, component.solver.id, "queens/model.mzn") for _ in range(20)
         ]
-    results: list[Result] = [run.result() for run in runs]
-    assert [any(map(checkers.queens, result.solutions)) for result in results] == [True] * 20
+    solver_results: list[Result] = [run.result() for run in runs]
+    assert [
+        any(map(checkers.is_valid_queens_solution, solver_result.solutions))
+        for solver_result in solver_results
+    ] == [True] * 20
 
 
 @pytest.mark.parametrize("name", PRIVATE_LIBRARIES)

@@ -79,8 +79,7 @@ dist/Containerfile       assembles runtime and dist images
 src/ocs/                 Python CLI, developer and CI use only
 tests/
   models/                one directory for each model: model.mzn, and a JSON file for each instance
-  solutions/             all solutions of each instance
-  conformance/           conformance cases and solution checkers
+  conformance/           conformance cases, brute force and solution checkers
   unit/                  fast tests of ocs itself
 docs/
 ```
@@ -370,7 +369,7 @@ Conformance cases for each solver, filtered by its declared capabilities:
 8. Integer, float and set variables where supported
 9. Regression models from upstream bug reports
 
-**Stored solutions.** Small models have several instances, with their data in `tests/models/<model>/<instance>.json`. MiniZinc and Python read the same file, so no data is written twice. `tests/conformance/reference.py` finds all solutions by trying all values, without MiniZinc or a solver, and stores them in `tests/solutions/`. The unit tests check that the files still hold what it finds, and the conformance tests compare every solver with them. An instance whose name ends in `_unsat` has no solution.
+**Brute force.** Small models have several instances, with their data in `tests/models/<model>/<instance>.json`. MiniZinc and Python read the same file, so no data is written twice. `tests/conformance/reference/` finds all solutions by trying all values, without MiniZinc or a solver, and the conformance tests compare every solver with them. Nothing is stored: all instances take under 2 s. For an optimisation, the tests check every solution and the optimum, which the unit tests confirm. An instance whose name ends in `_unsat` has no solution.
 
 An undeclared capability is tested too: the solver must fail clearly or return `UNKNOWN`, never a wrong answer. Solutions are checked independently, because two solvers agreeing is not proof.
 

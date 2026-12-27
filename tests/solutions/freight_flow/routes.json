@@ -1,4 +1,0 @@
-[
-{"balanced": true, "cost": 2, "flow": [1, 1, 0], "right_cost": true},
-{"balanced": true, "cost": 3, "flow": [0, 0, 1], "right_cost": true}
-]

@@ -23,16 +23,16 @@ DETECTED_BY: dict[str, tuple[str, ...]] = {
     ),
     "chuffed/patches/01-round-division-towards-zero.patch": (
         "test_solution_set[chuffed-quotient/negative_mod.json]",
-        "test_negative_division[chuffed-division_neg_divisor-fixed]",
-        "test_negative_division[chuffed-division_neg_var_divisor-free]",
+        "test_all_solutions[chuffed-division_neg_divisor-fixed]",
+        "test_all_solutions[chuffed-division_neg_var_divisor-free]",
         "test_zero_divisor[chuffed-lowest]",
         "test_zero_divisor[chuffed-highest]",
     ),
     "chuffed/patches/02-non-sign-fixed-division.patch": (
         "test_solution_set[chuffed-quotient/mixed_div.json]",
         "test_solution_set[chuffed-optional_division/missing.json]",
-        "test_negative_division[chuffed-division_mixed-fixed]",
-        "test_negative_division[chuffed-division_mixed-free]",
+        "test_all_solutions[chuffed-division_mixed-fixed]",
+        "test_all_solutions[chuffed-division_mixed-free]",
     ),
     # The change to the element constraint has no effect, because MiniZinc passes the offset 1.
     "chuffed/patches/03-negative-offsets.patch": (
@@ -255,9 +255,9 @@ DETECTED_BY: dict[str, tuple[str, ...]] = {
         "test_solution_set[or-tools-price_cap/loose.json]",
         "test_solution_set[or-tools-whole_price/between_unsat.json]",
         "test_solution_set[or-tools-whole_price/huge_bounds.json]",
-        "test_float_objective[or-tools-upper]",
-        "test_float_objective[or-tools-lower]",
-        "test_large_float_bound[or-tools-excluding]",
+        "test_optimum[or-tools-float_objective/upper]",
+        "test_optimum[or-tools-float_objective/lower]",
+        "test_optimum[or-tools-large_float_bound/excluding]",
     ),
     # always needs the fixed-zero check. The other cases need zero removed from a variable domain.
     "or-tools/patches/03-divisor-domain.patch": (
@@ -274,18 +274,18 @@ DETECTED_BY: dict[str, tuple[str, ...]] = {
         "test_solution_set[picat-parcel_price/refund.json]",
     ),
     "picat/patches/known-sign.sed": (
-        "test_negative_optimum[picat-1]",
-        "test_negative_optimum[picat--1]",
+        "test_optimum[picat-negative_optimum/1]",
+        "test_optimum[picat-negative_optimum/-1]",
     ),
     "picat/patches/truncated-division.sed": (
         "test_solution_set[picat-quotient/negative_mod.json]",
-        "test_negative_division[picat-division_neg_divisor-fixed]",
-        "test_negative_division[picat-division_neg_var_divisor-free]",
+        "test_all_solutions[picat-division_neg_divisor-fixed]",
+        "test_all_solutions[picat-division_neg_var_divisor-free]",
     ),
     "picat-cp/patches/all-solutions.patch": (
         "test_solution_set[picat-cp-optional_totals/signed.json]",
         "test_solution_set[picat-cp-sparse_search/gaps.json]",
-        "test_all_solutions[picat-cp-free]",
+        "test_all_solutions[picat-cp-enumerate-free]",
         "test_num_solutions[picat-cp-free]",
     ),
     "picat-cp/patches/ignored-annotations.patch": (
@@ -306,11 +306,11 @@ DETECTED_BY: dict[str, tuple[str, ...]] = {
     "picat-cp/patches/remainder.patch": (
         "test_solution_set[picat-cp-quotient/negative_mod.json]",
         "test_solution_set[picat-cp-optional_division/missing.json]",
-        "test_negative_division[picat-cp-division-fixed]",
-        "test_negative_division[picat-cp-division_mixed-free]",
+        "test_all_solutions[picat-cp-division-fixed]",
+        "test_all_solutions[picat-cp-division_mixed-free]",
     ),
     "picat-cp/patches/split.patch": (
-        "test_split_annotation[picat-cp]",
+        "test_solution_set[picat-cp-split]",
         "test_search_strategy[picat-cp-indomain_split]",
         "test_search_strategy[picat-cp-indomain_reverse_split]",
         "test_search_strategy_optimisation[picat-cp-split_search]",

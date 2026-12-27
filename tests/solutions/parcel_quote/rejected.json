@@ -1,5 +1,0 @@
-[
-{"rule": [false, false, false, false, false, false], "weight": 0},
-{"rule": [false, false, false, false, false, false], "weight": 1},
-{"rule": [false, false, false, false, true, false], "weight": -1}
-]

@@ -9,14 +9,23 @@ import reference
 from ocs.assemble import NAME, archive_path
 from ocs.build import load_project
 from ocs.engine import Engine, default_engine
-from ocs.runner import ContainerTarget, TreeTarget
+from ocs.runner import ContainerTarget, Result, TreeTarget
 
-ROOT = Path(__file__).parents[2]
-MODELS = ROOT / "tests" / "models"
+ROOT: Path = Path(__file__).parents[2]
+MODELS: Path = ROOT / "tests" / "models"
+
+# Free search may change the order of the solutions, but not their number.
+fixed_or_free_search: pytest.MarkDecorator = pytest.mark.parametrize(
+    "args", [(), ("-f",)], ids=["fixed", "free"]
+)
+
+
+def declares(component, capability: str) -> bool:
+    return capability in component.solver.capabilities
 
 
 def pytest_addoption(parser):
-    group = parser.getgroup("ocs")
+    group: pytest.OptionGroup = parser.getgroup("ocs")
     group.addoption("--target", choices=("docker", "podman", "archive"), default=default_engine())
     group.addoption("--archive-engine", default=default_engine(), help="engine that built it")
     group.addoption("--solver", help="test this component only")
@@ -26,9 +35,9 @@ def pytest_addoption(parser):
 def pytest_generate_tests(metafunc):
     if "component" not in metafunc.fixturenames:
         return
-    components = load_project(ROOT).components
-    names = [name for name, component in components.items() if component.solver]
-    wanted = metafunc.config.getoption("--solver")
+    components: dict = load_project(ROOT).components
+    names: list[str] = [name for name, component in components.items() if component.solver]
+    wanted: str | None = metafunc.config.getoption("--solver")
     if wanted:
         if wanted not in names:
             raise pytest.UsageError(f"--solver {wanted}: choose from {', '.join(names)}")
@@ -36,7 +45,9 @@ def pytest_generate_tests(metafunc):
     if "instance" in metafunc.fixturenames:
         # A model using a solver's own include file runs only with that solver.
         cases: list = []
-        for instance in reference.INSTANCES:
+        instance: str
+        name: str
+        for instance in reference.CASES:
             prefix: str = instance.partition("_")[0]
             for name in names:
                 if prefix in {"gecode", "chuffed"} and prefix != name:
@@ -60,10 +71,10 @@ def version(pytestconfig):
 @pytest.fixture(scope="session")
 def engine(pytestconfig):
     """The verified engine of a container target, or None for the archive."""
-    name = pytestconfig.getoption("--target")
+    name: str = pytestconfig.getoption("--target")
     if name == "archive":
         return None
-    engine = Engine(name)
+    engine: Engine = Engine(name)
     engine.verify()
     return engine
 
@@ -71,12 +82,14 @@ def engine(pytestconfig):
 @pytest.fixture(scope="session")
 def unpacked(pytestconfig, project, version, tmp_path_factory):
     """The archive, unpacked to a new directory with a space in its name."""
-    target = pytestconfig.getoption("--target")
-    built_by = pytestconfig.getoption("--archive-engine") if target == "archive" else target
-    archive = archive_path(project, built_by, version)
-    directory = tmp_path_factory.mktemp("open constraint")
+    target: str = pytestconfig.getoption("--target")
+    built_by: str = pytestconfig.getoption("--archive-engine") if target == "archive" else target
+    archive: Path = archive_path(project, built_by, version)
+    directory: Path = tmp_path_factory.mktemp("open constraint")
+    tar: tarfile.TarFile
     with tarfile.open(archive) as tar:
         tar.extractall(directory, filter="data")
+    tree: Path
     (tree,) = directory.iterdir()
     return tree
 
@@ -86,7 +99,7 @@ def tree(engine, unpacked, version, tmp_path_factory):
     """The files that the target runs: those in the runtime image, or the unpacked archive."""
     if engine is None:
         return unpacked
-    directory = tmp_path_factory.mktemp("image")
+    directory: Path = tmp_path_factory.mktemp("image")
     engine.export(f"{NAME}:{version}", "/opt/minizinc", directory)
     return directory
 
@@ -106,9 +119,21 @@ def solve(make_target, component):
     """Runs a model with the solver under test, and makes the checks that hold for every run."""
 
     def run(model: str, *args: str, **options):
-        result = make_target().solve(component.solver.id, model, *args, **options)
+        result: Result = make_target().solve(component.solver.id, model, *args, **options)
         assert result.bad_lines == []
         assert result.leftover == 0
         return result
 
     return run
+
+
+@pytest.fixture
+def only_solver(pytestconfig, project):
+    """For a test of one solver: its ID, or a skip if another solver was chosen."""
+
+    def choose(name: str) -> str:
+        if pytestconfig.getoption("--solver") not in (None, name):
+            pytest.skip("another solver was chosen")
+        return project.components[name].solver.id
+
+    return choose

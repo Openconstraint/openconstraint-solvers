@@ -5,8 +5,8 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Protocol, TypedDict, Unpack
 
-import pytest
 import brute_force
+import pytest
 
 from ocs.assemble import NAME, archive_path
 from ocs.build import Project, load_project

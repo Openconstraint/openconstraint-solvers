@@ -8,9 +8,9 @@ import json
 from collections.abc import Callable
 from typing import cast
 
+import brute_force
 import checkers
 import pytest
-import brute_force
 from conftest import (
     CreateTestTarget,
     RunSolver,

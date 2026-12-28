@@ -74,7 +74,7 @@ components/
     solver.msc           MiniZinc solver configuration, when we own it
     launcher             optional, for JVM solvers
   ...
-toolchains.toml          build images, Rust and JDK, pinned by digest or checksum
+toolchains.toml          build and base images, pinned by digest, and the licence allowlist
 dist/Containerfile       assembles runtime and dist images
 src/ocs/                 Python CLI, developer and CI use only
 tests/
@@ -120,6 +120,8 @@ A component often needs several sources. CBC needs five. MiniZinc's own build do
 
 `deps/` is reserved in a component's directory. The build puts what each needed component provides into `deps/<name>/`, and refuses a component that has files of its own under `deps/`.
 
+A source with `cargo_lock = "Cargo.lock"` is a Rust program. `ocs` downloads every crate of that file from crates.io and checks it against the checksum in the file, so the manifest does not repeat them. It refuses a crate whose licence expression the allowlist does not permit, or which has no licence text. `unlinked_crates` names crates that are in the lock file but not in the program, such as those for another platform: they need no text, and a test checks that none is linked. A git dependency needs a `[[source]]` block of its own, with the commit that the lock file names. The build gets the unpacked crates in `vendor/`, which is reserved like `deps/`.
+
 `capabilities` is a claim that the tests check. It is also published for consumers (see [Capability file](#capability-file)).
 
 ## Building
@@ -127,8 +129,9 @@ A component often needs several sources. CBC needs five. MiniZinc's own build do
 ### Toolchain
 
 - Build in `quay.io/pypa/manylinux_2_28_x86_64`, pinned by digest. It has [GCC 14 and a glibc 2.28 floor](https://github.com/pypa/manylinux) **[V]**, so binaries run on Debian 10+, Ubuntu 20.04+ and RHEL 8+ **[A]**. MiniZinc uses the same base **[V]**.
-- **Builds have no network.** `ocs` downloads and checks the sources first, then builds with `--network none`. All nine components so far build this way **[T]**.
+- **Builds have no network.** `ocs` downloads and checks the sources first, then builds with `--network none`. All ten components so far build this way **[T]**.
 - Link libstdc++ and libgcc statically, and use `-Wl,--as-needed`. A finished binary may depend only on glibc and files in our own tree. CI checks every binary. A test build of `minizinc` without `--as-needed` asked for `libatomic` and `libz`. It ran on a desktop and failed in Debian slim **[T]**. With both flags, `minizinc`, `fzn-gecode`, `fzn-chuffed`, `fzn-cp-sat`, `libhighs.so`, `libscip.so`, `scip` and `picat` need only glibc libraries, and nothing newer than glibc 2.26 **[T]**.
+- **Rust** comes from the official installer, as a `[[source]]` of the component and not from `toolchains.toml`. Its standard library is linked into the solver, so its licences and `COPYRIGHT-library.html` belong to that component.
 - Never pull from Docker Hub. Anonymous pulls hit its rate limit during this research **[T]**. Use quay.io, gcr.io or the AWS public mirror.
 
 ### Component caching
@@ -171,7 +174,7 @@ Standard public runners have [4 CPUs, 16 GB RAM and 14 GB disk](https://docs.git
 |---|---|---|---|---|
 | 19–21 min | 18–22 min | 6–35 min | 6–27 min | 6–7 min |
 
-On a 20-core desktop Pumpkin and Huub each built in under a minute, and Picat in 5 seconds **[T]**. On the same machine Podman built Chuffed in 24 s, and then Gecode in 147 s while CBC and MiniZinc took 200 s together. Docker needed 118 s and 142 s for the last two **[T]**. SCIP, with SoPlex and PaPILO, took 141 s with Podman **[T]**. OR-Tools took 194 s with Podman and 159 s with Docker **[T]**.
+On a 20-core desktop Pumpkin and Huub each built in under a minute, and Picat in 5 seconds **[T]**. Our `pumpkin` component, with its sources already downloaded, took 79 s with Podman and under 43 s with Docker (2026-12-28) **[T]**. On the same machine Podman built Chuffed in 24 s, and then Gecode in 147 s while CBC and MiniZinc took 200 s together. Docker needed 118 s and 142 s for the last two **[T]**. SCIP, with SoPlex and PaPILO, took 141 s with Podman **[T]**. OR-Tools took 194 s with Podman and 159 s with Docker **[T]**.
 
 On GitHub's 4-core runners our own components took this long in the [first run](https://github.com/Openconstraint/openconstraint-solvers/actions/runs/51285057512) on 2026-12-23, one after the other **[T]**:
 
@@ -232,7 +235,8 @@ Start with each project's own release flags and a plain x86-64 baseline. LTO, PG
   lib/minizinc/<solver>/     private libraries and files, one directory per solver
   share/minizinc/            standard library, solver libraries, solvers/*.msc
   jre/                       Java runtime
-  licenses/<component>/      licence texts, notices, and SOURCE: where to get the source code
+  licenses/<component>/      licence texts, notices, and SOURCE: where to get the source code.
+                             For Rust also CRATES, crates/ and LINKED, the list of packages
   manifest.json              versions, commits, checksums, component keys
   solvers.json               capability file (from Phase 5 on)
 ```

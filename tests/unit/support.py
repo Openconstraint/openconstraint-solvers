@@ -1,9 +1,11 @@
 """Helpers that write small, valid projects for the unit tests."""
 
+import hashlib
 import io
 import json
 import tarfile
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Mapping, Sequence
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import NoReturn, TypedDict, Unpack
 
@@ -18,6 +20,7 @@ SOURCE_KEYS: set[str] = {
     "sha256",
     "license_files",
     "license_exception",
+    "cargo_lock",
 }
 
 
@@ -35,6 +38,8 @@ class Changes(TypedDict, total=False):
     sha256: object
     license_files: object
     license_exception: object
+    cargo_lock: object
+    unlinked_crates: object
     id: object
     capabilities: object
     time_limit_grace: object
@@ -112,17 +117,101 @@ def write_toolchain(root: Path, **changes: object) -> Path:
 LICENSE: bytes = b"Do what you like.\n"
 
 
-def make_archive() -> bytes:
+def make_tar(top: str, files: Mapping[str, bytes]) -> bytes:
+    """A .tar.gz with the files below one directory, as GitHub and crates.io make them."""
     buffer: io.BytesIO = io.BytesIO()
     tar: tarfile.TarFile
+    # mtime 0 in the gzip header would need gzip itself; the tests take each hash from the bytes.
     with tarfile.open(fileobj=buffer, mode="w:gz") as tar:
-        info: tarfile.TarInfo = tarfile.TarInfo("demo-1.2.3/LICENSE")
-        info.size = len(LICENSE)
-        tar.addfile(info, io.BytesIO(LICENSE))
+        name: str
+        data: bytes
+        for name, data in files.items():
+            info: tarfile.TarInfo = tarfile.TarInfo(f"{top}/{name}")
+            info.size = len(data)
+            tar.addfile(info, io.BytesIO(data))
     return buffer.getvalue()
 
 
-ARCHIVE: bytes = make_archive()
+ARCHIVE: bytes = make_tar("demo-1.2.3", {"LICENSE": LICENSE})
+
+
+def sha256(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
+
+
+REGISTRY: str = "registry+https://github.com/rust-lang/crates.io-index"
+
+
+def make_crate(
+    name: str,
+    *,
+    license: str | None = "MIT",
+    files: Mapping[str, bytes] | None = None,
+) -> bytes:
+    """A crate of version 1.0.0, with a file LICENSE unless other files are given."""
+    manifest: str = f'[package]\nname = "{name}"\nversion = "1.0.0"\n'
+    if license is not None:
+        manifest += f'license = "{license}"\n'
+    content: dict[str, bytes] = {"Cargo.toml": manifest.encode(), "src/lib.rs": b""}
+    content |= {"LICENSE": LICENSE} if files is None else files
+    return make_tar(f"{name}-1.0.0", content)
+
+
+def write_rust(
+    root: Path,
+    cache: Path,
+    crates: Mapping[str, bytes],
+    *,
+    directory: str = "demo",
+    extra_lock: str = "",
+    unlinked_crates: Sequence[str] = (),
+) -> Path:
+    """Write a component with a Cargo.lock. Its archive and its crates are already in the cache."""
+    lock: str = 'version = 4\n\n[[package]]\nname = "solver"\nversion = "0.1.0"\n'
+    name: str
+    data: bytes
+    for name, data in crates.items():
+        lock += f'\n[[package]]\nname = "{name}"\nversion = "1.0.0"\n'
+        lock += f'source = "{REGISTRY}"\nchecksum = "{sha256(data)}"\n'
+    archive: bytes = make_tar(
+        "demo-1.2.3", {"LICENSE": LICENSE, "Cargo.lock": (lock + extra_lock).encode()}
+    )
+    cache.mkdir(parents=True, exist_ok=True)
+    for data in (archive, *crates.values()):
+        (cache / sha256(data)).write_bytes(data)
+    return write(
+        root,
+        directory,
+        sha256=sha256(archive),
+        license_files={"LICENSE": sha256(LICENSE)},
+        cargo_lock="Cargo.lock",
+        unlinked_crates=list(unlinked_crates),
+    )
+
+
+class Server:
+    """Serves the bytes in `files`, and remembers which paths were asked for."""
+
+    def __init__(self) -> None:
+        self.files: dict[str, bytes] = {}
+        self.promised_length: int | None = None
+        self.requests: list[str] = []
+        server: Server = self
+
+        class Handler(BaseHTTPRequestHandler):
+            def do_GET(self) -> None:
+                server.requests.append(self.path)
+                body: bytes | None = server.files.get(self.path)
+                self.send_response(200 if body is not None else 404)
+                self.send_header("Content-Length", str(server.promised_length or len(body or b"")))
+                self.end_headers()
+                self.wfile.write(body or b"")
+
+            def log_message(self, format: str, *args: object) -> None:
+                pass
+
+        self.http: ThreadingHTTPServer = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        self.url: str = f"http://127.0.0.1:{self.http.server_port}"
 
 
 def files_in(directory: Path) -> list[str]:

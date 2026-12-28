@@ -6,7 +6,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-from ocs import sources
+from ocs import crates, sources
 from ocs.assemble import NAME, CollisionError, archive_path, assemble
 from ocs.base import BaseImageError, update
 from ocs.build import BuildError, Project, build_component, load_project
@@ -33,6 +33,7 @@ def _find_root() -> Path:
 def _licenses(args: argparse.Namespace) -> int:
     root: Path = _find_root()
     toolchain: Toolchain = load_toolchain(root / "toolchains.toml")
+    cache: Path = root / ".ocs" / "sources"
     problems: list[str] = []
     component: Component
     for component in load_components(root / "components").values():
@@ -41,7 +42,8 @@ def _licenses(args: argparse.Namespace) -> int:
         directory: str
         with tempfile.TemporaryDirectory() as directory:
             try:
-                sources.extract_licenses(component, root / ".ocs" / "sources", Path(directory))
+                sources.extract_licenses(component, cache, Path(directory))
+                problems += crates.crate_problems(component, toolchain, cache)
             except sources.SourceError as error:
                 problems.append(str(error))
     problem: str

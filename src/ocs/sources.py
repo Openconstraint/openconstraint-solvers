@@ -31,11 +31,16 @@ def _sha256(path: Path) -> str:
 
 def fetch(source: Source, cache: Path) -> Path:
     """Return the verified source archive, downloading it unless a good copy is cached."""
-    path: Path = cache / source.sha256
-    if path.is_file() and _sha256(path) == source.sha256:
+    return fetch_url(source.url, source.sha256, cache)
+
+
+def fetch_url(url: str, sha256: str, cache: Path) -> Path:
+    """Return the file with this SHA-256, downloading it unless a good copy is cached."""
+    path: Path = cache / sha256
+    if path.is_file() and _sha256(path) == sha256:
         return path
 
-    _require_https(source.url)
+    _require_https(url)
     cache.mkdir(parents=True, exist_ok=True)
     handle: int
     name: str
@@ -46,21 +51,21 @@ def fetch(source: Source, cache: Path) -> Path:
         response: HTTPResponse
         with (
             os.fdopen(handle, "wb") as file,
-            urllib.request.urlopen(source.url, timeout=60) as response,
+            urllib.request.urlopen(url, timeout=60) as response,
         ):
             shutil.copyfileobj(response, file, 1 << 20)
         actual: str = _sha256(temporary)
-        if actual != source.sha256:
-            raise SourceError(f"{source.url}: expected {source.sha256}, got {actual}")
+        if actual != sha256:
+            raise SourceError(f"{url}: expected {sha256}, got {actual}")
         os.replace(temporary, path)
     except (OSError, HTTPException) as error:
-        raise SourceError(f"{source.url}: {error}") from error
+        raise SourceError(f"{url}: {error}") from error
     finally:
         temporary.unlink(missing_ok=True)
     return path
 
 
-def _read_files(archive: Path, wanted: set[str]) -> dict[str, bytes]:
+def read_files(archive: Path, wanted: set[str]) -> dict[str, bytes]:
     """Read files from the archive. Names leave out its single top directory."""
     found: dict[str, bytes] = {}
     try:
@@ -84,6 +89,8 @@ def source_statement(component: Component) -> str:
     text: str = f"{name} was built from the source code listed here. The source code is available\n"
     text += f"under the same licences: {', '.join(component.licenses)}."
     text += " Their texts are next to this file.\n"
+    if any(source.cargo_lock for source in component.sources):
+        text += "It also contains Rust crates from https://crates.io, listed in CRATES.\n"
     if any(source.license_exception for source in component.sources):
         text += 'This does not apply to sources marked "licence: none".\n'
     source: Source
@@ -107,7 +114,7 @@ def extract_licenses(component: Component, cache: Path, dest: Path) -> None:
     texts: dict[Path, bytes] = {}
     source: Source
     for source in component.sources:
-        found: dict[str, bytes] = _read_files(fetch(source, cache), set(source.license_files))
+        found: dict[str, bytes] = read_files(fetch(source, cache), set(source.license_files))
         path: str
         expected: str
         for path, expected in source.license_files.items():

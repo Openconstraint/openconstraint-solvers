@@ -1,15 +1,13 @@
 import hashlib
 import io
 import tarfile
-import threading
-from collections.abc import Callable, Iterator
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from collections.abc import Callable
 from io import TextIOWrapper
 from pathlib import Path
 from typing import Unpack
 
 import pytest
-from support import Changes, write, write_toolchain
+from support import Changes, Server, write, write_toolchain
 
 from ocs.cli import main
 from ocs.manifest import (
@@ -52,49 +50,10 @@ ARCHIVE: bytes = archive(
 )
 
 
-class Server:
-    """Serves the bytes in `files`, and remembers which paths were asked for."""
-
-    def __init__(self) -> None:
-        self.files: dict[str, bytes] = {}
-        self.promised_length: int | None = None
-        self.requests: list[str] = []
-        server: Server = self
-
-        class Handler(BaseHTTPRequestHandler):
-            def do_GET(self) -> None:
-                server.requests.append(self.path)
-                body: bytes | None = server.files.get(self.path)
-                self.send_response(200 if body is not None else 404)
-                self.send_header("Content-Length", str(server.promised_length or len(body or b"")))
-                self.end_headers()
-                self.wfile.write(body or b"")
-
-            def log_message(self, format: str, *args: object) -> None:
-                pass
-
-        self.http: ThreadingHTTPServer = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
-        self.url: str = f"http://127.0.0.1:{self.http.server_port}"
-
-
 @pytest.fixture
-def server(monkeypatch: pytest.MonkeyPatch) -> Iterator[Server]:
-    monkeypatch.setattr("ocs.sources._require_https", lambda url: None)
-    server: Server = Server()
+def server(server: Server) -> Server:
     server.files["/demo.tar.gz"] = ARCHIVE
-    thread: threading.Thread = threading.Thread(target=server.http.serve_forever, args=(0.01,))
-    thread.start()
-    yield server
-    server.http.shutdown()
-    server.http.server_close()
-    thread.join()
-
-
-@pytest.fixture
-def cache(tmp_path: Path) -> Path:
-    path: Path = tmp_path / "cache"
-    path.mkdir()
-    return path
+    return server
 
 
 def component(
@@ -189,6 +148,13 @@ def test_missing_download_is_reported(
     with pytest.raises(SourceError, match="404"):
         fetch(source, cache)
     assert not any(cache.iterdir())
+
+
+@pytest.mark.parametrize("lock", [None, "Cargo.lock"])
+def test_source_statement_names_the_crates(tmp_path: Path, lock: str | None) -> None:
+    changes: Changes = {} if lock is None else {"cargo_lock": lock}
+    text: str = source_statement(load_component(write(tmp_path, **changes)))
+    assert ("Rust crates" in text) == (lock is not None)
 
 
 def test_licence_files_are_extracted(

@@ -1,7 +1,8 @@
-"""Reproductions on the pinned builds, 2026-12-25. See docs/solver-matrix.md.
+"""Reproductions on the pinned builds, 2026-12-25, Pumpkin's on 2026-12-28.
+See docs/solver-matrix.md.
 
 Each entry identifies one case, the affected solvers and the observed result.
-A case is an instance with data, or the name of a model or of a search strategy.
+A case is an instance with data, or the name of a model, of a search strategy or of a test.
 Check the result before marking the assertion so a crash cannot hide behind a
 wrong-answer mark. A fix gives a strict XPASS until the entry is removed.
 """
@@ -10,11 +11,13 @@ import pytest
 
 from ocs.runner import Result
 
-ENUMERATING: set[str] = {"chuffed", "gecode", "picat", "picat-cp"}
+ENUMERATING: set[str] = {"chuffed", "gecode", "picat", "picat-cp", "pumpkin"}
 MIP: set[str] = {"cbc", "highs", "scip"}
 ALL: set[str] = ENUMERATING | MIP
 # Not in a group: it does not share all their failures, so each entry that it shares names it.
 CP_SAT: set[str] = {"or-tools"}
+# Like CP_SAT, for the entries of its own.
+PUMPKIN: set[str] = {"pumpkin"}
 
 # Case, solvers, reason, and the exit code, status and number of solutions that we observed.
 # A wrong set of solutions gives no status from the MIP solvers, which cannot look for all of them.
@@ -32,11 +35,19 @@ KNOWN_FAILURES: tuple[tuple[str, set[str], str, int, str | None, int], ...] = (
     ),
     (
         "island_bridges/no_circle.json",
-        {"gecode", "picat", "picat-cp"} | CP_SAT,
+        {"gecode", "picat", "picat-cp"} | CP_SAT | PUMPKIN,
         "dag accepts missing edge sources",
         0,
         "ALL_SOLUTIONS",
         26,
+    ),
+    (
+        "kitchen_power/sparse_shared.json",
+        PUMPKIN,
+        "cumulative rejects a task without a duration",
+        0,
+        "ALL_SOLUTIONS",
+        46,
     ),
     (
         "mailing_list/outside.json",
@@ -94,6 +105,14 @@ KNOWN_FAILURES: tuple[tuple[str, set[str], str, int, str | None, int], ...] = (
     ),
     ("guest_numbers/negative.json", {"picat"}, "negative seq_precede_chain", 0, "UNSATISFIABLE", 0),
     (
+        "kitchen_power/zero_duration.json",
+        PUMPKIN,
+        "cumulative rejects a task without a duration",
+        0,
+        "UNSATISFIABLE",
+        0,
+    ),
+    (
         "meeting_room/both_empty.json",
         {"chuffed"},
         "strict disjunction of empty tasks",
@@ -130,6 +149,15 @@ KNOWN_FAILURES: tuple[tuple[str, set[str], str, int, str | None, int], ...] = (
         "UNKNOWN",
         0,
     ),
+    # Pumpkin finds 10 of the 16 solutions, and prints those again and again until the time limit.
+    (
+        "optional_totals/signed.json",
+        PUMPKIN,
+        "a solution repeats for each value of the hidden variables",
+        0,
+        None,
+        10,
+    ),
     ("pen_pals/unequal_unsat.json", {"picat"}, "unequal inverse ranges", 0, "UNKNOWN", 0),
     ("quotient/negative_mod.json", CP_SAT, "divisor of mod that can be negative", 0, "UNKNOWN", 0),
     (
@@ -158,7 +186,14 @@ KNOWN_FAILURES: tuple[tuple[str, set[str], str, int, str | None, int], ...] = (
         "ERROR",
         0,
     ),
-    ("excluded_price/fixed.json", {"chuffed"}, "unexpected test in FlatZinc", 1, "ERROR", 0),
+    (
+        "excluded_price/fixed.json",
+        {"chuffed"} | PUMPKIN,
+        "unexpected test in FlatZinc",
+        1,
+        "ERROR",
+        0,
+    ),
     ("first_index/negative.json", {"gecode"}, "negative index in inverse", 1, "ERROR", 0),
     ("first_match/negative.json", {"gecode"}, "negative index in argmax", 1, "ERROR", 0),
     ("gift_exchange/negative.json", {"gecode"}, "negative index in inverse", 1, "ERROR", 0),
@@ -184,9 +219,46 @@ KNOWN_FAILURES: tuple[tuple[str, set[str], str, int, str | None, int], ...] = (
     ),
     ("price_lookup/gap_unsat.json", {"chuffed"}, "element with no possible value", 1, "ERROR", 0),
     ("road_trip/directed_cost.json", {"chuffed"}, "bounded directed path", 1, "ERROR", 0),
+    ("division_mixed", PUMPKIN, "panic in the multiplication propagator", 1, "ERROR", 18),
+    *(
+        (f"lift_stops/{name}.json", PUMPKIN, "panic if a divisor can be 0", 1, "ERROR", 0)
+        for name in ("long_stops", "negative", "with_rest")
+    ),
+    ("team_skills/no_skills.json", PUMPKIN, "empty array in FlatZinc", 1, "ERROR", 0),
+    *(
+        (f"search_strategy/{name}", PUMPKIN, "variable selection not implemented", 1, "ERROR", 0)
+        for name in ("dom_w_deg", "impact", "most_constrained", "occurrence")
+    ),
+    # Pumpkin reads only the first solve annotation. MiniZinc may put a restart there.
+    *(
+        (case, PUMPKIN, "panic on a restart annotation", 1, "ERROR", 0)
+        for case in (
+            "search_strategy/restart_constant",
+            "search_strategy/restart_geometric",
+            "search_strategy/restart_linear",
+            "search_strategy/restart_luby",
+            "search_strategy/restart_none",
+            "search_strategy/relax_and_reconstruct",
+            "search_strategy_opt/relax_and_reconstruct",
+        )
+    ),
+    ("search_strategy/empty_search", PUMPKIN, "panic on an empty seq_search", 1, "ERROR", 0),
+    (
+        "search_strategy/indomain_split_random",
+        PUMPKIN,
+        "panic in indomain_split_random",
+        1,
+        "ERROR",
+        0,
+    ),
+    # MiniZinc aborts on a statistic whose name starts with a digit.
+    ("verbose_statistics", PUMPKIN, "MiniZinc cannot read -s -v statistics", 134, "UNKNOWN", 0),
     # CP-SAT 9.15 prints floats with six digits, so this cost of 1000000.5 becomes 1e+06.
     ("large_float_bound/exact", CP_SAT, "prints floats with six digits", 0, None, 1),
 )
+
+# These fail only with the model's own search: with `-f` they must pass. Case and solver.
+ONLY_WITHOUT_FREE_SEARCH: set[tuple[str, str]] = {("division_mixed", "pumpkin")}
 
 BY_CASE: dict[tuple[str, str], tuple[str, int, str | None, int]] = {
     (case, solver): (reason, exit_code, status, count)
@@ -226,9 +298,10 @@ def mark_known_failure(
     case: str,
     solver_result: Result,
     validation_errors: list[str],
+    free_search: bool = False,
 ) -> None:
     failure: tuple[str, int, str | None, int] | None = get_known_failure(solver, case)
-    if failure is None:
+    if failure is None or (free_search and (case, solver) in ONLY_WITHOUT_FREE_SEARCH):
         return
     reason: str
     observed: list[int | str | None]

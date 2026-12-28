@@ -1,0 +1,22 @@
+{
+  "id": "nl.tudelft.algorithmics.pumpkin",
+  "name": "Pumpkin",
+  "version": "0.5.0",
+  "mznlib": "../pumpkin",
+  "executable": "../../../bin/pumpkin-solver",
+  "tags": [
+    "cp",
+    "lcg",
+    "int"
+  ],
+  "stdFlags": [
+    "-a",
+    "-f",
+    "-r",
+    "-s",
+    "-t",
+    "-v"
+  ],
+  "supportsFzn": true,
+  "needsSolns2Out": true
+}

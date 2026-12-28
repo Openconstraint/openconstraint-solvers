@@ -177,8 +177,11 @@ def test_forbidden_licence_is_a_problem(
         {"vendor/c/LICENSE": LICENSE},
         # Source files about licences are no licence texts.
         {"src/LicenseProtection/mod.rs": b"", "src/license.rs": b"", "license.rs": b""},
+        # A notice or a line of copyright gives no licence.
+        {"NOTICE": b"Thanks.\n"},
+        {"COPYRIGHT": b"Copyright the authors.\n"},
     ],
-    ids=["none", "nested", "source"],
+    ids=["none", "nested", "source", "notice", "copyright"],
 )
 def test_missing_licence_text_is_a_problem(
     tmp_path: Path, cache: Path, files: dict[str, bytes]

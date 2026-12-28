@@ -29,6 +29,8 @@ VERSION: re.Pattern[str] = re.compile(r"[0-9A-Za-z.+-]+")
 TEXT_NAME: re.Pattern[str] = re.compile(
     r"(?i)(licen[cs]e|copying|notice|unlicense|copyright)([-_.].*)?"
 )
+# A notice or a line of copyright goes with the texts that we ship, but it is no licence.
+LICENCE_NAME: re.Pattern[str] = re.compile(r"(?i)(licen[cs]e|copying|unlicense)([-_.].*)?")
 # The REUSE specification puts the texts into such a directory, with names such as MIT.txt.
 TEXT_DIRECTORIES: frozenset[str] = frozenset({"licenses", "licences"})
 
@@ -134,9 +136,11 @@ def _is_licence_text(path: PurePosixPath) -> bool:
     return in_directory or bool(TEXT_NAME.fullmatch(path.name))
 
 
-def _is_own_text(path: PurePosixPath) -> bool:
-    """Whether the text is about the crate, and not about code of others inside it."""
-    return len(path.parts) == 1 or path.parts[0].lower() in TEXT_DIRECTORIES
+def _is_own_licence(path: PurePosixPath) -> bool:
+    """Whether the text licenses the crate, and not code of others inside it."""
+    if len(path.parts) > 1:
+        return path.parts[0].lower() in TEXT_DIRECTORIES
+    return bool(LICENCE_NAME.fullmatch(path.name))
 
 
 def _inspect(archive: Path, crate: Crate) -> tuple[str, dict[PurePosixPath, bytes]]:
@@ -230,7 +234,7 @@ def crate_problems(component: Component, toolchain: Toolchain, cache: Path) -> l
                 f"{where} has licence {expression}, which the allowlist in toolchains.toml "
                 "does not permit"
             )
-        if crate.name not in component.unlinked_crates and not any(map(_is_own_text, texts)):
+        if crate.name not in component.unlinked_crates and not any(map(_is_own_licence, texts)):
             problems.append(f"{where} has no licence text")
     return problems
 

@@ -11,6 +11,7 @@ from conftest import (
     declares_capability,
     fixed_or_free_search,
 )
+from known_failures import mark_known_failure
 
 from ocs.manifest import Component
 from ocs.runner import Result
@@ -30,6 +31,21 @@ def test_satisfaction(run_solver: RunSolver) -> None:
     assert checkers.is_valid_queens_solution(solver_result.solutions[0])
     # MiniZinc gives no status when it stops at the first solution.
     assert (solver_result.status, solver_result.exit_code) == (None, 0)
+
+
+def test_verbose_statistics(
+    component: Component, create_test_target: CreateTestTarget, request: pytest.FixtureRequest
+) -> None:
+    """`-s -v` makes a solver print more statistics, and MiniZinc must survive all of them."""
+    assert component.solver is not None
+    solver_result: Result = create_test_target().solve(
+        component.solver.id, "queens/model.mzn", "-s", "-v"
+    )
+    mark_known_failure(request, component.name, "verbose_statistics", solver_result, [])
+    # HiGHS writes its log to standard output, so this does not look for other lines.
+    assert (solver_result.errors, solver_result.exit_code) == ([], 0)
+    assert len(solver_result.solutions) == 1
+    assert solver_result.leftover == 0
 
 
 @fixed_or_free_search

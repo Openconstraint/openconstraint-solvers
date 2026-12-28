@@ -28,8 +28,8 @@ RUN mkdir -p /rust-dist /src /cargo /static /vendor/fnv \
       '[source.vendored]' 'directory = "/vendor"' > /cargo/config.toml
 ENV PATH=/rust/bin:$PATH CARGO_HOME=/cargo CARGO_NET_OFFLINE=true \
     RUSTFLAGS="-L native=/static -C link-arg=-Wl,--as-needed"
-# NO_CHECKERS leaves out C programs that only Pumpkin's own tests use. LINKED lists every package in
-# the solver, for the tests to check that each has its notice.
+# NO_CHECKERS leaves out C programs that only Pumpkin's own tests use. LINKED lists the solver's
+# dependency tree, with what runs only during the build. The tests check that each has its notice.
 RUN cd /src \
  && NO_CHECKERS=true cargo build --release --locked -j "${JOBS}" -p pumpkin-solver \
  && install -D -t /tree/bin target/release/pumpkin-solver && strip /tree/bin/pumpkin-solver \

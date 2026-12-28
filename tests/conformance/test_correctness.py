@@ -206,7 +206,14 @@ def test_all_solutions(
         brute_force.find_solutions_by_brute_force(model_name),
         declares_capability(component, "all_solutions"),
     )
-    mark_known_failure(request, component.name, model_name, solver_result, validation_errors)
+    mark_known_failure(
+        request,
+        component.name,
+        model_name,
+        solver_result,
+        validation_errors,
+        free_search="-f" in solver_args,
+    )
     assert solver_result.errors == []
     assert solver_result.exit_code == 0
     assert validation_errors == []

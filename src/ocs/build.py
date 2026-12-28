@@ -103,7 +103,9 @@ def pull_if_possible(engine: ContainerEngine, tag: str) -> bool:
         return False
 
 
-def build_component(project: Project, name: str, engine: ContainerEngine, *, push: bool = False) -> str:
+def build_component(
+    project: Project, name: str, engine: ContainerEngine, *, push: bool = False
+) -> str:
     """Make sure the component's image exists locally, and in the registry too if push is set."""
     tag: str = project.tag(name)
     if push:

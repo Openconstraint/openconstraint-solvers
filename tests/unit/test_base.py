@@ -31,7 +31,9 @@ def test_a_local_base_image_needs_no_registry(local: str) -> None:
 
 
 def test_our_copy_is_used_before_the_upstream_image() -> None:
-    engine: FakeContainerEngine = FakeContainerEngine(registry=[COPY + "@sha256", UPSTREAM + "@sha256"])
+    engine: FakeContainerEngine = FakeContainerEngine(
+        registry=[COPY + "@sha256", UPSTREAM + "@sha256"]
+    )
     assert find(f"{UPSTREAM}@{OLD}", engine) == f"{COPY}@{OLD}"
 
 

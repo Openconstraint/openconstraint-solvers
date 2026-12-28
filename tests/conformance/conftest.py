@@ -128,7 +128,10 @@ def unpacked(
 
 @pytest.fixture(scope="session")
 def tree(
-    engine: ContainerEngine | None, unpacked: Path, version: str, tmp_path_factory: pytest.TempPathFactory
+    engine: ContainerEngine | None,
+    unpacked: Path,
+    version: str,
+    tmp_path_factory: pytest.TempPathFactory,
 ) -> Path:
     """The files that the target runs: those in the runtime image, or the unpacked archive."""
     if engine is None:

@@ -161,14 +161,18 @@ def test_restrictions_are_in_force(engine: ContainerEngine | None, version: str)
     ]
 
 
-def test_arbitrary_user_id(engine: ContainerEngine | None, create_test_target: CreateTestTarget) -> None:
+def test_arbitrary_user_id(
+    engine: ContainerEngine | None, create_test_target: CreateTestTarget
+) -> None:
     if engine is None:
         pytest.skip("only containers run as another user")
     # Rootless Podman cannot map user IDs above 65535.
     assert_solves_knapsack(create_test_target(user="12345:0"))
 
 
-def test_runs_through_symlink(engine: ContainerEngine | None, unpacked: Path, tmp_path: Path) -> None:
+def test_runs_through_symlink(
+    engine: ContainerEngine | None, unpacked: Path, tmp_path: Path
+) -> None:
     if engine is not None:
         pytest.skip("only the archive is installed by hand")
     link: Path = tmp_path / "bin" / "minizinc"

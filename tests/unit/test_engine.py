@@ -11,7 +11,7 @@ PODMAN_AS_DOCKER: str = "Podman Engine;Conmon;OCI Runtime (crun);Engine;"
 
 
 class RunOptions(TypedDict):
-    """What Engine passes to subprocess.run."""
+    """What ContainerEngine passes to subprocess.run."""
 
     stdin: int
     stdout: int
@@ -156,7 +156,9 @@ def test_pull_says_whether_the_registry_has_the_image() -> None:
         "error from registry: denied",
         "Requesting bearer token: received unexpected HTTP status: 403 Forbidden",  # Podman, GHCR
     ):
-        assert not ContainerEngine("docker", run=FakeRun(pull=f"echo '{answer}' >&2; exit 1")).pull("demo:1")
+        assert not ContainerEngine("docker", run=FakeRun(pull=f"echo '{answer}' >&2; exit 1")).pull(
+            "demo:1"
+        )
 
 
 def test_unexpected_pull_failure_is_not_mistaken_for_an_absent_image() -> None:
@@ -192,7 +194,9 @@ def test_export_removes_container_when_copy_fails(tmp_path: Path) -> None:
 
 def test_default_engine(monkeypatch: pytest.MonkeyPatch) -> None:
     installed: set[str] = {"docker", "podman"}
-    monkeypatch.setattr("ocs.containerengine.py.shutil.which", lambda name: name if name in installed else None)
+    monkeypatch.setattr(
+        "ocs.containerengine.shutil.which", lambda name: name if name in installed else None
+    )
     monkeypatch.setenv("OCS_ENGINE", "docker")
     assert default_engine() == "docker"
     monkeypatch.delenv("OCS_ENGINE")

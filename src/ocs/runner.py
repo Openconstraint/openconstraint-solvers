@@ -15,7 +15,7 @@ from ocs.containerengine import ContainerEngine
 # Seconds until a run that ignores every limit is killed.
 DEADLINE: float = 90
 
-# Limit for each process of a run outside a container, where Engine.run_command sets no limit.
+# Per-process limit for runs outside a container.
 # This counts reserved addresses too, so it is larger than the limit for containers.
 ADDRESS_SPACE_KB: int = 4_000_000
 
@@ -156,9 +156,11 @@ def _run(command: list[str], env: Mapping[str, str] | None = None) -> Result:
 
 
 class ContainerTarget:
-    """MiniZinc in an image, run with the restrictions of Engine.run_command."""
+    """MiniZinc in an image, run with the restrictions of ContainerEngine.run_command."""
 
-    def __init__(self, engine: ContainerEngine, image: str, models: Path, user: str | None = None) -> None:
+    def __init__(
+        self, engine: ContainerEngine, image: str, models: Path, user: str | None = None
+    ) -> None:
         self.engine: ContainerEngine = engine
         self.image: str = image
         self.models: Path = models

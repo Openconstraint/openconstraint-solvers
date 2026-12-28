@@ -12,8 +12,8 @@ from pathlib import Path
 
 from ocs.base import find
 from ocs.build import BuildError, Project, build_component
-from ocs.elf import check_tree
 from ocs.containerengine import ContainerEngine
+from ocs.elf import check_tree
 from ocs.manifest import VERSION, build_order
 
 NAME: str = "minizinc-solvers"
@@ -125,7 +125,9 @@ def _local_image(project: Project, name: str, engine: ContainerEngine) -> str:
     return tag
 
 
-def assemble(project: Project, engine: ContainerEngine, version: str, *, build_missing: bool = True) -> Path:
+def assemble(
+    project: Project, engine: ContainerEngine, version: str, *, build_missing: bool = True
+) -> Path:
     """Make the runtime image, the dist image and the archive.
 
     A component without a local image is pulled or built first, or refused if build_missing is
@@ -137,7 +139,9 @@ def assemble(project: Project, engine: ContainerEngine, version: str, *, build_m
     tree: Path = base / "tree"
     work: Path = project.work / "work"
     work.mkdir(parents=True, exist_ok=True)
-    make: Callable[[Project, str, ContainerEngine], str] = build_component if build_missing else _local_image
+    make: Callable[[Project, str, ContainerEngine], str] = (
+        build_component if build_missing else _local_image
+    )
     directory: str
     with tempfile.TemporaryDirectory(dir=work, prefix="assemble-") as directory:
         trees: dict[str, Path] = {}

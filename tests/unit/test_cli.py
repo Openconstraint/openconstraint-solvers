@@ -35,7 +35,9 @@ def add_archive(root: Path, engine: str) -> None:
 def test_test_runs_the_conformance_tests_and_returns_their_result(
     root: Path, pytest_runs: list[list[str]], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr("ocs.cli.ContainerEngine", lambda name: FakeContainerEngine(local=["minizinc-solvers"]))
+    monkeypatch.setattr(
+        "ocs.cli.ContainerEngine", lambda name: FakeContainerEngine(local=["minizinc-solvers"])
+    )
     add_archive(root, "docker")
     assert main(["test", "--target", "docker", "--solver", "gecode"]) == 5
     command: list[str]

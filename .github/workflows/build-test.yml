@@ -55,6 +55,8 @@ jobs:
             components: or-tools
           - name: picat
             components: picat picat-cp
+          - name: pumpkin
+            components: pumpkin
     env:
       OCS_ENGINE: ${{ matrix.engine }}
     steps:

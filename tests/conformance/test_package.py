@@ -109,6 +109,29 @@ def test_every_component_has_licence_files(project: Project, tree: Path) -> None
             assert (directory / "NOTICE").read_bytes() == notice.read_bytes()
 
 
+def test_every_linked_crate_has_a_notice(project: Project, tree: Path) -> None:
+    """A Rust solver's recipe writes LINKED from `cargo tree`. It must not name a crate that has
+    no licence text, such as one that unlinked_crates calls absent.
+    """
+    component: Component
+    line: str
+    for component in project.components.values():
+        if not any(source.cargo_lock for source in component.sources):
+            continue
+        directory: Path = tree / "licenses" / component.name
+        linked: list[str] = (directory / "LINKED").read_text().splitlines()
+        assert any((directory / "crates").iterdir())
+        assert linked
+        for line in linked:
+            name: str
+            version: str
+            name, version = line.split()[:2]  # such as "fnv v1.0.7 (https://github.com/…)"
+            crate: Path = directory / "crates" / f"{name}-{version.removeprefix('v')}"
+            own: bool = "(/src/" in line  # a package of the solver's own repository
+            pinned: bool = any(s.repo in line and s.commit[:8] in line for s in component.sources)
+            assert own or pinned or any(crate.glob("*")), line
+
+
 def test_every_global_library_has_an_instance(tree: Path) -> None:
     """Flag new entries in globals.mzn when upgrading MiniZinc."""
     include: re.Pattern[str] = re.compile(r'^\s*include\s+"([^"]+)"', re.MULTILINE)

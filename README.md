@@ -2,7 +2,7 @@
 
 A reproducible MiniZinc distribution with as many free solvers as we can legally ship and reliably test.
 
-> **Status: early development.** MiniZinc, CBC, Gecode, Chuffed, HiGHS, SCIP, OR-Tools CP-SAT, Picat SAT and Picat CP build and run. Small models expose [known wrong answers and errors](docs/solver-matrix.md#small-constraint-models). There is no release yet, so the commands under [Planned usage](#planned-usage) do not work today. You can [build it yourself](#build-it-yourself).
+> **Status: early development.** MiniZinc, CBC, Gecode, Chuffed, HiGHS, SCIP, OR-Tools CP-SAT, Picat SAT, Picat CP and Pumpkin build and run. Small models expose [known wrong answers and errors](docs/solver-matrix.md#small-constraint-models). There is no release yet, so the commands under [Planned usage](#planned-usage) do not work today. You can [build it yourself](#build-it-yourself).
 
 ## What it will provide
 
@@ -31,7 +31,7 @@ All of them run through MiniZinc 2.11.1. Solvers marked "Works" are included in 
 | OR-Tools CP-SAT | C++ | 9.15 | CP/SAT/LP hybrid | Apache-2.0 | Works |
 | Choco | Java | 6.0.5 | CP and lazy clause generation | BSD-3-Clause | Phase 4 |
 | Huub | Rust | 100.1.0 | Lazy clause generation | MPL-2.0 | Phase 2 |
-| Pumpkin | Rust | 0.5.0 | Lazy clause generation | MIT OR Apache-2.0 | Phase 2 |
+| Pumpkin | Rust | 0.5.0 | Lazy clause generation | MIT OR Apache-2.0 | Works |
 | Yuck | Scala | 20260620 | Local search | MPL-2.0 | Phase 4 |
 
 All of these allow commercial SaaS use and redistribution without a paid licence.

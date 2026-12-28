@@ -63,6 +63,12 @@ ONE_SOLUTION: frozenset[str] = frozenset(
     }
 )
 
+# Milliseconds, for the instances that need more than the usual 60 s. The limit only stops runs that
+# never end. MiniZinc leaves helper variables free in exam_ranking, and CP-SAT and Pumpkin go
+# through all their values, so they find each solution about 2,000 times. Pumpkin needs 27 s for
+# that on a 20-core desktop, and more than 60 s on some of GitHub's runners.
+TIME_LIMITS: dict[str, int] = {"exam_ranking/ties.json": 180_000}
+
 # Models that every solver gets `-a` for, with and without free search.
 ALL_SOLUTIONS_MODELS: tuple[str, ...] = (
     "enumerate",
@@ -158,10 +164,9 @@ def test_solution_set(
     )
     solver_args: tuple[str, ...] = ("-a",) if find_all_solutions else ()
     instance_file: str | None = instance if instance.endswith(".json") else None
-    # The limit only stops runs that never end. CP-SAT needs 4 s for exam_ranking on a fast machine,
-    # because it finds each solution about 2,000 times, and more than 10 s on GitHub's runners.
+    time_limit: str = str(TIME_LIMITS.get(instance, 60_000))
     solver_result: Result = run_solver(
-        f"{model_name}/model.mzn", "--time-limit", "60000", *solver_args, data=instance_file
+        f"{model_name}/model.mzn", "--time-limit", time_limit, *solver_args, data=instance_file
     )
     expected_solutions: frozenset[str] = brute_force.find_solutions_by_brute_force(instance)
     validation_errors: list[str] = checkers.compare_solution_sets(

@@ -149,7 +149,7 @@ KNOWN_FAILURES: tuple[tuple[str, set[str], str, int, str | None, int], ...] = (
         "UNKNOWN",
         0,
     ),
-    # Pumpkin prints all 10, and then repeats them until the time limit.
+    # Pumpkin finds 10 of the 16 solutions, and prints those again and again until the time limit.
     (
         "optional_totals/signed.json",
         PUMPKIN,

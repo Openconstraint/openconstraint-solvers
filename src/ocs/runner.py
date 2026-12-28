@@ -12,8 +12,8 @@ from typing import NamedTuple, cast
 
 from ocs.containerengine import ContainerEngine
 
-# Seconds until a run that ignores every limit is killed.
-DEADLINE: float = 90
+# Seconds until a run that ignores every limit is killed. Longer than the longest limit of a test.
+DEADLINE: float = 200
 
 # Per-process limit for runs outside a container.
 # This counts reserved addresses too, so it is larger than the limit for containers.

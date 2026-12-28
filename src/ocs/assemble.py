@@ -14,7 +14,6 @@ from ocs.base import find
 from ocs.build import BuildError, Project, build_component
 from ocs.elf import check_tree
 from ocs.engine import Engine
-from ocs.keys import component_tag
 from ocs.manifest import VERSION, build_order
 
 NAME: str = "minizinc-solvers"
@@ -29,7 +28,7 @@ class CollisionError(RuntimeError):
 
 def _set_mode(path: Path) -> None:
     # Everyone may read the tree, whatever the umask was: the image runs as any user.
-    executable: int = path.is_dir() or path.stat().st_mode & 0o100
+    executable: bool = path.is_dir() or bool(path.stat().st_mode & 0o100)
     path.chmod(0o755 if executable else 0o644)
 
 
@@ -120,7 +119,7 @@ def archive_path(project: Project, engine: str, version: str) -> Path:
 
 
 def _local_image(project: Project, name: str, engine: Engine) -> str:
-    tag: str = component_tag(project.components[name], project.toolchain, project.keys[name])
+    tag: str = project.tag(name)
     if not engine.exists(tag):
         raise BuildError(f"{name}: there is no local image {tag}")
     return tag
@@ -138,14 +137,12 @@ def assemble(project: Project, engine: Engine, version: str, *, build_missing: b
     tree: Path = base / "tree"
     work: Path = project.work / "work"
     work.mkdir(parents=True, exist_ok=True)
+    make: Callable[[Project, str, Engine], str] = build_component if build_missing else _local_image
     directory: str
     with tempfile.TemporaryDirectory(dir=work, prefix="assemble-") as directory:
         trees: dict[str, Path] = {}
         name: str
         for name in build_order(project.components, project.components):
-            make: Callable[[Project, str, Engine], str] = (
-                build_component if build_missing else _local_image
-            )
             tag: str = make(project, name, engine)
             trees[name] = Path(directory, name)
             engine.export(tag, "/tree", trees[name])

@@ -12,16 +12,12 @@ def test_context_contents(root: Path, tmp_path: Path) -> None:
     minizinc: Path = root / "components/minizinc"
     (minizinc / "NOTICE").write_text("Thanks.\n")
     (minizinc / "Containerfile~").write_text("old")
-    libraries: Path = tmp_path / "cbc-files"
-    (libraries / "lib").mkdir(parents=True)
-    (libraries / "lib/libcbc.a").write_text("x")
     dest: Path = tmp_path / "context"
-    prepare_context(load_project(root), "minizinc", {"cbc": libraries}, dest)
+    prepare_context(load_project(root), "minizinc", dest)
     assert files_in(dest) == [
         "Containerfile",
         "NOTICE",
         "component.toml",
-        "deps/cbc/lib/libcbc.a",
         "licenses/minizinc/NOTICE",
         "licenses/minizinc/SOURCE",
         "licenses/minizinc/contains/cbc/SOURCE",

@@ -32,6 +32,10 @@ class Project:
     keys: dict[str, str]
     work: Path
 
+    def tag(self, name: str) -> str:
+        """Name the component's image."""
+        return component_tag(self.components[name], self.toolchain, self.keys[name])
+
 
 def load_project(root: Path) -> Project:
     components: dict[str, Component] = load_components(root / "components")
@@ -40,8 +44,8 @@ def load_project(root: Path) -> Project:
     return Project(root, components, toolchain, keys, root / ".ocs")
 
 
-def prepare_context(project: Project, name: str, dep_files: dict[str, Path], dest: Path) -> None:
-    """Collect everything the build needs, since it has no network."""
+def prepare_context(project: Project, name: str, dest: Path) -> None:
+    """Add the component's files, licences and sources to dest. The build has no network."""
     component: Component = project.components[name]
     cache: Path = project.work / "sources"
     path: Path
@@ -58,9 +62,6 @@ def prepare_context(project: Project, name: str, dep_files: dict[str, Path], des
     source: Source
     for source in component.sources:
         shutil.copyfile(fetch(source, cache), dest / "sources" / f"{source.name}.tar.gz")
-    files: Path
-    for need, files in dep_files.items():
-        shutil.copytree(files, dest / "deps" / need, symlinks=True)
 
 
 def _build(project: Project, name: str, engine: Engine, tag: str, push: bool) -> None:
@@ -68,14 +69,12 @@ def _build(project: Project, name: str, engine: Engine, tag: str, push: bool) ->
     work.mkdir(parents=True, exist_ok=True)
     directory: str
     with tempfile.TemporaryDirectory(dir=work, prefix=f"{name}-") as directory:
-        dep_files: dict[str, Path] = {}
+        context: Path = Path(directory)
         need: str
         for need in project.components[name].needs:
             need_tag: str = build_component(project, need, engine, push=push)
-            dep_files[need] = Path(directory, "deps", need)
-            engine.export(need_tag, "/dev-files", dep_files[need])
-        context: Path = Path(directory, "context")
-        prepare_context(project, name, dep_files, context)
+            engine.export(need_tag, "/dev-files", context / "deps" / need)
+        prepare_context(project, name, context)
         print(f"{name}: building {tag}", flush=True)
         jobs: str = str(os.cpu_count() or 1)
         build_args: dict[str, str] = {"BUILD_IMAGE": project.toolchain.build_image, "JOBS": jobs}
@@ -103,7 +102,7 @@ def pull_if_possible(engine: Engine, tag: str) -> bool:
 
 def build_component(project: Project, name: str, engine: Engine, *, push: bool = False) -> str:
     """Make sure the component's image exists locally, and in the registry too if push is set."""
-    tag: str = component_tag(project.components[name], project.toolchain, project.keys[name])
+    tag: str = project.tag(name)
     if push:
         _refuse_unlicensed(project, name)
         # A published image is never replaced: others may already have used it. So this stops when

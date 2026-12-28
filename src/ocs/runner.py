@@ -70,8 +70,14 @@ def decode_minizinc_value(value: object) -> object:
         return {key: decode_minizinc_value(item) for key, item in value.items()}
     members: set[int] = set()
     item: int | list[int]
+    low: int
+    high: int
     for item in value["set"]:
-        members.update(range(item[0], item[1] + 1) if isinstance(item, list) else [item])
+        if isinstance(item, list):
+            low, high = item  # a range: anything but a pair raises ValueError
+            members.update(range(low, high + 1))
+        else:
+            members.add(item)
     return members
 
 
@@ -79,11 +85,10 @@ def parse_minizinc_output(
     stdout: str,
 ) -> tuple[list[dict[str, object]], str | None, list[str], list[str]]:
     """Return the solutions, the status, the errors, and the lines that should not be there."""
-    solutions: list[dict[str, object]]
-    status: str | None
-    errors: list[str]
-    bad_lines: list[str]
-    solutions, status, errors, bad_lines = [], None, [], []
+    solutions: list[dict[str, object]] = []
+    status: str | None = None
+    errors: list[str] = []
+    bad_lines: list[str] = []
     line: str
     for line in stdout.splitlines():
         if not line.strip():
@@ -126,19 +131,14 @@ def _run(command: list[str], env: Mapping[str, str] | None = None) -> Result:
     ]
     if not reports:
         raise RuntimeError(f"the probe did not report, exit code {done.returncode}: {done.stderr}")
-    _: str
     code: str
     leftover: str
     start: str
     end: str
-    _, code, leftover, start, end = reports[-1].split()
-    solutions: list[dict[str, object]]
-    status: str | None
-    errors: list[str]
-    bad_lines: list[str]
-    solutions, status, errors, bad_lines = parse_minizinc_output(done.stdout)
+    code, leftover, start, end = reports[-1].split()[1:]  # the first word is "ocs-probe"
     seconds: float = float(end) - float(start)
-    return Result(int(code), solutions, status, errors, bad_lines, seconds, int(leftover))
+    # parse_minizinc_output returns the next four fields of Result, in their order.
+    return Result(int(code), *parse_minizinc_output(done.stdout), seconds, int(leftover))
 
 
 class ContainerTarget:

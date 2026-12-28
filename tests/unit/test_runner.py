@@ -48,7 +48,17 @@ def test_other_messages_are_fine() -> None:
 
 
 @pytest.mark.parametrize(
-    "line", ["Segmentation fault", "[1, 2]", '{"x": 1}', '{"type": "solution"}']
+    "line",
+    [
+        "Segmentation fault",
+        "[1, 2]",
+        '{"x": 1}',
+        '{"type": "solution"}',
+        # a range in a set is a pair
+        '{"type": "solution", "output": {"json": {"x": {"set": [[]]}}}}',
+        '{"type": "solution", "output": {"json": {"x": {"set": [[1]]}}}}',
+        '{"type": "solution", "output": {"json": {"x": {"set": [[1, 2, 3]]}}}}',
+    ],
 )
 def test_unexpected_lines_are_kept(line: str) -> None:
     assert parse_minizinc_output(lines(line)) == ([], None, [], [line])

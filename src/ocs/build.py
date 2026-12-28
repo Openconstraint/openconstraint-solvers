@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from ocs.containerengine import ContainerEngine, EngineError
+from ocs.crates import crate_problems, vendor, write_crate_licenses
 from ocs.keys import component_files, component_keys, component_tag
 from ocs.manifest import (
     Component,
@@ -50,24 +51,44 @@ def prepare_context(project: Project, name: str, dest: Path) -> None:
     cache: Path = project.work / "sources"
     path: Path
     for path in component_files(component):
-        # What the component needs is in dest/deps already, and copying would overwrite it.
-        if path.parts[0] == "deps":
-            raise BuildError(f"{name}: {path.as_posix()} is not allowed, deps/ is reserved")
+        # What the component needs goes into dest/deps and its crates into dest/vendor. Its own
+        # files there would be overwritten or mixed in.
+        if path.parts[0] in ("deps", "vendor"):
+            raise BuildError(
+                f"{name}: {path.as_posix()} is not allowed, {path.parts[0]}/ is reserved"
+            )
         target: Path = dest / path
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(component.dir / path, target)
     extract_licenses(component, cache, dest / "licenses")
+    write_crate_licenses(component, cache, dest / "licenses" / name)
     need: str
     # What a component needs can be linked into it, and its image is also published on its own.
+    contains: Path = dest / "licenses" / name / "contains"
     for need in build_order(project.components, [name])[:-1]:
-        extract_licenses(project.components[need], cache, dest / "licenses" / name / "contains")
+        extract_licenses(project.components[need], cache, contains)
+        write_crate_licenses(project.components[need], cache, contains / need)
+    vendor(component, cache, dest / "vendor")
     (dest / "sources").mkdir()
     source: Source
     for source in component.sources:
         shutil.copyfile(fetch(source, cache), dest / "sources" / f"{source.name}.tar.gz")
 
 
+def _crate_problems(project: Project, name: str) -> list[str]:
+    cache: Path = project.work / "sources"
+    problems: list[str] = []
+    part: str
+    for part in build_order(project.components, [name]):
+        problems += crate_problems(project.components[part], project.toolchain, cache)
+    return problems
+
+
 def _build(project: Project, name: str, engine: ContainerEngine, tag: str, push: bool) -> None:
+    # Before any container starts, also those of what the component needs.
+    problems: list[str] = _crate_problems(project, name)
+    if problems:
+        raise BuildError(f"{name} cannot be built:\n" + "\n".join(problems))
     work: Path = project.work / "work"
     work.mkdir(parents=True, exist_ok=True)
     directory: str
@@ -90,6 +111,7 @@ def _refuse_unlicensed(project: Project, name: str) -> None:
     part: str
     for part in build_order(project.components, [name]):
         problems += license_problems(project.components[part], project.toolchain)
+    problems += _crate_problems(project, name)
     if problems:
         raise BuildError(f"{name} must not be published:\n" + "\n".join(problems))
 

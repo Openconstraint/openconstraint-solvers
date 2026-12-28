@@ -1,8 +1,30 @@
 import hashlib
+import threading
+from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
-from support import ARCHIVE, LICENSE, Pins, write, write_toolchain
+from support import ARCHIVE, LICENSE, Pins, Server, write, write_toolchain
+
+
+@pytest.fixture
+def server(monkeypatch: pytest.MonkeyPatch) -> Iterator[Server]:
+    """A local web server, which speaks no https."""
+    monkeypatch.setattr("ocs.sources._require_https", lambda url: None)
+    server: Server = Server()
+    thread: threading.Thread = threading.Thread(target=server.http.serve_forever, args=(0.01,))
+    thread.start()
+    yield server
+    server.http.shutdown()
+    server.http.server_close()
+    thread.join()
+
+
+@pytest.fixture
+def cache(tmp_path: Path) -> Path:
+    path: Path = tmp_path / "cache"
+    path.mkdir()
+    return path
 
 
 @pytest.fixture

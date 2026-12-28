@@ -33,6 +33,7 @@ class Source:
     sha256: str
     license_files: dict[str, str]
     license_exception: str | None  # why we ship it without a licence, see AGENTS.md
+    cargo_lock: str | None  # the path of its lock file in the archive, for Rust crates
 
 
 @dataclass(frozen=True)
@@ -49,6 +50,7 @@ class Component:
     licenses: tuple[str, ...]
     needs: tuple[str, ...]
     sources: tuple[Source, ...]
+    unlinked_crates: tuple[str, ...]  # crates of a lock file that are not in our binaries
     solver: Solver | None
     dir: Path
     raw: dict[str, object]
@@ -108,7 +110,7 @@ def _https_url(table: dict[str, object], key: str, where: str) -> str:
 
 def _load_source(table: dict[str, object], where: str) -> Source:
     required: set[str] = {"name", "repo", "ref", "commit", "url", "sha256"}
-    _check_keys(table, required, {"license_files", "license_exception"}, where)
+    _check_keys(table, required, {"license_files", "license_exception", "cargo_lock"}, where)
     name: str = _text(table, "name", where, NAME)
     where = f"{where} {name}"
     repo: str = _https_url(table, "repo", where)
@@ -124,6 +126,9 @@ def _load_source(table: dict[str, object], where: str) -> Source:
     if "license_exception" in table:
         exception = _text(table, "license_exception", where)
         _check(not hashes, f"{where}: license_exception does not go with license_files")
+    cargo_lock: str | None = None
+    if "cargo_lock" in table:
+        cargo_lock = _text(table, "cargo_lock", where)
     return Source(
         name=name,
         repo=repo,
@@ -133,6 +138,7 @@ def _load_source(table: dict[str, object], where: str) -> Source:
         sha256=_text(table, "sha256", where, SHA256),
         license_files=hashes,
         license_exception=exception,
+        cargo_lock=cargo_lock,
     )
 
 
@@ -154,7 +160,8 @@ def load_component(dir: Path) -> Component:
     path: Path = dir / "component.toml"
     where: str = str(path)
     raw: dict[str, object] = _read(path)
-    _check_keys(raw, {"name", "version", "licenses", "source"}, {"needs", "solver"}, where)
+    optional: set[str] = {"needs", "solver", "unlinked_crates"}
+    _check_keys(raw, {"name", "version", "licenses", "source"}, optional, where)
     name: str = _text(raw, "name", where, NAME)
     _check(name == dir.name, f"{where}: name {name!r} must equal the directory name {dir.name!r}")
     licenses: tuple[str, ...] = _texts(raw, "licenses", where)
@@ -170,6 +177,11 @@ def load_component(dir: Path) -> Component:
     source_name: str
     for source_name in names:
         _check(names.count(source_name) == 1, f"{where}: source {source_name} is there twice")
+    unlinked: tuple[str, ...] = _texts(raw, "unlinked_crates", where)
+    _check(
+        not unlinked or any(source.cargo_lock for source in sources),
+        f"{where}: unlinked_crates needs a source with cargo_lock",
+    )
 
     return Component(
         name=name,
@@ -177,6 +189,7 @@ def load_component(dir: Path) -> Component:
         licenses=licenses,
         needs=_texts(raw, "needs", where),
         sources=sources,
+        unlinked_crates=unlinked,
         solver=_load_solver(raw["solver"], f"{where}: solver") if "solver" in raw else None,
         dir=dir,
         raw=raw,

@@ -26,6 +26,14 @@ def test_loads_component_without_solver(tmp_path: Path) -> None:
     assert load_component(write(tmp_path, solver=False)).solver is None
 
 
+def test_lock_file_and_unlinked_crates_are_optional(tmp_path: Path) -> None:
+    c: Component = load_component(write(tmp_path))
+    assert (c.sources[0].cargo_lock, c.unlinked_crates) == (None, ())
+    path: Path = write(tmp_path, "rust", cargo_lock="Cargo.lock", unlinked_crates=["r-efi"])
+    c = load_component(path)
+    assert (c.sources[0].cargo_lock, c.unlinked_crates) == ("Cargo.lock", ("r-efi",))
+
+
 @pytest.mark.parametrize(
     "change, message",
     [
@@ -41,6 +49,11 @@ def test_loads_component_without_solver(tmp_path: Path) -> None:
         ({"extra_key": 1}, "extra_key"),  # typos must not pass silently
         ({"name": "other"}, "directory"),  # name must equal the directory name
         ({"version": "1.2 beta"}, "version"),  # becomes part of an image tag
+        ({"cargo_lock": ""}, "cargo_lock is not valid"),
+        ({"cargo_lock": 1}, "cargo_lock is not valid"),
+        # A string would be read as letters here too.
+        ({"unlinked_crates": "r-efi"}, "unlinked_crates must be a list"),
+        ({"unlinked_crates": ["r-efi"]}, "unlinked_crates.*cargo_lock"),
     ],
 )
 def test_rejects_bad_component(tmp_path: Path, change: Changes, message: str) -> None:

@@ -10,7 +10,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import NamedTuple, cast
 
-from ocs.engine import Engine
+from ocs.containerengine import ContainerEngine
 
 # Seconds until a run that ignores every limit is killed.
 DEADLINE: float = 90
@@ -158,8 +158,8 @@ def _run(command: list[str], env: Mapping[str, str] | None = None) -> Result:
 class ContainerTarget:
     """MiniZinc in an image, run with the restrictions of Engine.run_command."""
 
-    def __init__(self, engine: Engine, image: str, models: Path, user: str | None = None) -> None:
-        self.engine: Engine = engine
+    def __init__(self, engine: ContainerEngine, image: str, models: Path, user: str | None = None) -> None:
+        self.engine: ContainerEngine = engine
         self.image: str = image
         self.models: Path = models
         self.user: str | None = user

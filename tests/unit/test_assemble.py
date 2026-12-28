@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import TypedDict
 
 import pytest
-from support import FakeEngine, files_in
+from support import FakeContainerEngine, files_in
 
 from ocs.assemble import CollisionError, assemble, merge_trees, write_archive, write_manifest
 from ocs.base import copy_of
@@ -156,7 +156,7 @@ def test_manifest_lists_components_and_sources(root: Path) -> None:
     }
 
 
-class TreeEngine(FakeEngine):
+class TreeEngine(FakeContainerEngine):
     """Component images hold one file each, or a copy of `program` for minizinc."""
 
     program: bytes = b"#!/bin/sh\n"
@@ -241,7 +241,7 @@ def test_no_build_option_uses_the_images_that_are_there(
     (root / "dist").mkdir()
     (root / "dist/Containerfile").write_text("FROM scratch\n")
     engine: TreeEngine = TreeEngine()
-    monkeypatch.setattr("ocs.cli.Engine", lambda name: engine)
+    monkeypatch.setattr("ocs.cli.ContainerEngine", lambda name: engine)
     assert main(["assemble", "--no-build"]) == 1
     assert "no local image" in capsys.readouterr().err
     engine.local = {"bad", "cbc", "minizinc"}
@@ -252,6 +252,6 @@ def test_no_build_option_uses_the_images_that_are_there(
 def test_assemble_command_checks_the_version(
     root: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    monkeypatch.setattr("ocs.cli.Engine", lambda name: TreeEngine())
+    monkeypatch.setattr("ocs.cli.ContainerEngine", lambda name: TreeEngine())
     assert main(["assemble", "--version", "1.0 beta"]) == 1
     assert "1.0 beta" in capsys.readouterr().err

@@ -8,7 +8,7 @@ from pathlib import Path
 from urllib.request import urlopen
 
 from ocs.build import pull_if_possible
-from ocs.engine import Engine
+from ocs.containerengine import ContainerEngine
 from ocs.keys import IMAGE
 from ocs.manifest import load_toolchain
 
@@ -37,7 +37,7 @@ def copy_of(image: str) -> str:
     return f"{IMAGE}/base-image@{image.partition('@')[2]}"
 
 
-def find(image: str, engine: Engine) -> str:
+def find(image: str, engine: ContainerEngine) -> str:
     """Return the name to build from: a local image, else our copy, else the image itself.
 
     The upstream registry limits anonymous pulls, which has stopped a run on GitHub. Our copy has

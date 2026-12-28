@@ -3,7 +3,7 @@ from io import BytesIO
 from pathlib import Path
 
 import pytest
-from support import FakeEngine, write_toolchain
+from support import FakeContainerEngine, write_toolchain
 
 from ocs.base import BaseImageError, copy_of, find, update
 from ocs.cli import main
@@ -25,20 +25,20 @@ def test_the_copy_has_the_same_digest() -> None:
 
 @pytest.mark.parametrize("local", [f"{UPSTREAM}@{OLD}", f"{COPY}@{OLD}"])
 def test_a_local_base_image_needs_no_registry(local: str) -> None:
-    engine: FakeEngine = FakeEngine(local=[local])
+    engine: FakeContainerEngine = FakeContainerEngine(local=[local])
     engine.registry_answers = False
     assert find(f"{UPSTREAM}@{OLD}", engine) == local
 
 
 def test_our_copy_is_used_before_the_upstream_image() -> None:
-    engine: FakeEngine = FakeEngine(registry=[COPY + "@sha256", UPSTREAM + "@sha256"])
+    engine: FakeContainerEngine = FakeContainerEngine(registry=[COPY + "@sha256", UPSTREAM + "@sha256"])
     assert find(f"{UPSTREAM}@{OLD}", engine) == f"{COPY}@{OLD}"
 
 
 @pytest.mark.parametrize("answers", [True, False])
 def test_without_our_copy_the_upstream_image_is_used(answers: bool) -> None:
     # The copy needs a login, which most developers do not have.
-    engine: FakeEngine = FakeEngine()
+    engine: FakeContainerEngine = FakeContainerEngine()
     engine.registry_answers = answers
     assert find(f"{UPSTREAM}@{OLD}", engine) == f"{UPSTREAM}@{OLD}"
 

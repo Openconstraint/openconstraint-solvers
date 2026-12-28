@@ -7,7 +7,7 @@ import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 
-from ocs.engine import Engine, EngineError
+from ocs.containerengine import ContainerEngine, EngineError
 from ocs.keys import component_files, component_keys, component_tag
 from ocs.manifest import (
     Component,
@@ -67,7 +67,7 @@ def prepare_context(project: Project, name: str, dest: Path) -> None:
         shutil.copyfile(fetch(source, cache), dest / "sources" / f"{source.name}.tar.gz")
 
 
-def _build(project: Project, name: str, engine: Engine, tag: str, push: bool) -> None:
+def _build(project: Project, name: str, engine: ContainerEngine, tag: str, push: bool) -> None:
     work: Path = project.work / "work"
     work.mkdir(parents=True, exist_ok=True)
     directory: str
@@ -94,7 +94,7 @@ def _refuse_unlicensed(project: Project, name: str) -> None:
         raise BuildError(f"{name} must not be published:\n" + "\n".join(problems))
 
 
-def pull_if_possible(engine: Engine, tag: str) -> bool:
+def pull_if_possible(engine: ContainerEngine, tag: str) -> bool:
     try:
         return engine.pull(tag)
     except EngineError as error:
@@ -103,7 +103,7 @@ def pull_if_possible(engine: Engine, tag: str) -> bool:
         return False
 
 
-def build_component(project: Project, name: str, engine: Engine, *, push: bool = False) -> str:
+def build_component(project: Project, name: str, engine: ContainerEngine, *, push: bool = False) -> str:
     """Make sure the component's image exists locally, and in the registry too if push is set."""
     tag: str = project.tag(name)
     if push:

@@ -10,7 +10,7 @@ import pytest
 
 from ocs.assemble import NAME, archive_path
 from ocs.build import Project, load_project
-from ocs.engine import Engine, default_engine
+from ocs.containerengine import ContainerEngine, default_engine
 from ocs.manifest import Component, Solver
 from ocs.runner import ContainerTarget, Result, TreeTarget
 
@@ -96,12 +96,12 @@ def version(pytestconfig: pytest.Config) -> str:
 
 
 @pytest.fixture(scope="session")
-def engine(pytestconfig: pytest.Config) -> Engine | None:
+def engine(pytestconfig: pytest.Config) -> ContainerEngine | None:
     """The verified engine of a container target, or None for the archive."""
     name: str = pytestconfig.getoption("--target")
     if name == "archive":
         return None
-    engine: Engine = Engine(name)
+    engine: ContainerEngine = ContainerEngine(name)
     engine.verify()
     return engine
 
@@ -128,7 +128,7 @@ def unpacked(
 
 @pytest.fixture(scope="session")
 def tree(
-    engine: Engine | None, unpacked: Path, version: str, tmp_path_factory: pytest.TempPathFactory
+    engine: ContainerEngine | None, unpacked: Path, version: str, tmp_path_factory: pytest.TempPathFactory
 ) -> Path:
     """The files that the target runs: those in the runtime image, or the unpacked archive."""
     if engine is None:
@@ -140,7 +140,7 @@ def tree(
 
 @pytest.fixture(scope="session")
 def create_test_target(
-    engine: Engine | None, version: str, request: pytest.FixtureRequest
+    engine: ContainerEngine | None, version: str, request: pytest.FixtureRequest
 ) -> CreateTestTarget:
     def make(user: str | None = None) -> ContainerTarget | TreeTarget:
         if engine is None:

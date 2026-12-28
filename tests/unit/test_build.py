@@ -52,6 +52,18 @@ def test_needs_are_built_first(root: Path) -> None:
     assert int(engine.build_args["minizinc"]["JOBS"]) >= 1
 
 
+@pytest.mark.parametrize("path", ["deps/cbc/lib/libcbc.a", "deps/cbc/extra", "deps/other", "deps"])
+def test_component_files_cannot_be_under_deps(root: Path, path: str) -> None:
+    # What a component needs is exported there, and its own files would be mixed into that.
+    file: Path = root / "components/minizinc" / path
+    file.parent.mkdir(parents=True, exist_ok=True)
+    file.write_text("mine")
+    engine: FakeEngine = FakeEngine()
+    with pytest.raises(BuildError, match=f"minizinc: {path} .*reserved"):
+        build_component(load_project(root), "minizinc", engine)
+    assert engine.built == ["cbc"]
+
+
 def test_only_missing_needs_are_built(root: Path) -> None:
     engine: FakeEngine = FakeEngine(registry=["cbc"])
     build_component(load_project(root), "minizinc", engine)

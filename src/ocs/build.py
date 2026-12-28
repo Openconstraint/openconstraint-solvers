@@ -50,6 +50,9 @@ def prepare_context(project: Project, name: str, dest: Path) -> None:
     cache: Path = project.work / "sources"
     path: Path
     for path in component_files(component):
+        # What the component needs is in dest/deps already, and copying would overwrite it.
+        if path.parts[0] == "deps":
+            raise BuildError(f"{name}: {path.as_posix()} is not allowed, deps/ is reserved")
         target: Path = dest / path
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(component.dir / path, target)

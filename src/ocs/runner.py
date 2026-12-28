@@ -8,7 +8,7 @@ import uuid
 from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
-from typing import cast
+from typing import NamedTuple, cast
 
 from ocs.engine import Engine
 
@@ -49,6 +49,15 @@ printf '\nocs-probe %s %s %s %s\n' "$code" "$n" "$start" "$end" >&2
 """
 
 
+class ParsedOutput(NamedTuple):
+    """What MiniZinc wrote to its standard output."""
+
+    solutions: list[dict[str, object]]
+    status: str | None
+    errors: list[str]
+    bad_lines: list[str]
+
+
 @dataclass(frozen=True)
 class Result:
     exit_code: int
@@ -81,9 +90,7 @@ def decode_minizinc_value(value: object) -> object:
     return members
 
 
-def parse_minizinc_output(
-    stdout: str,
-) -> tuple[list[dict[str, object]], str | None, list[str], list[str]]:
+def parse_minizinc_output(stdout: str) -> ParsedOutput:
     """Return the solutions, the status, the errors, and the lines that should not be there."""
     solutions: list[dict[str, object]] = []
     status: str | None = None
@@ -106,7 +113,7 @@ def parse_minizinc_output(
                 errors.append(f"{message['what']}: {message.get('message', '')}")
         except (ValueError, KeyError, TypeError):
             bad_lines.append(line)
-    return solutions, status, errors, bad_lines
+    return ParsedOutput(solutions, status, errors, bad_lines)
 
 
 def _probe_environment(term_after: float | None) -> dict[str, str]:
@@ -136,9 +143,16 @@ def _run(command: list[str], env: Mapping[str, str] | None = None) -> Result:
     start: str
     end: str
     code, leftover, start, end = reports[-1].split()[1:]  # the first word is "ocs-probe"
-    seconds: float = float(end) - float(start)
-    # parse_minizinc_output returns the next four fields of Result, in their order.
-    return Result(int(code), *parse_minizinc_output(done.stdout), seconds, int(leftover))
+    output: ParsedOutput = parse_minizinc_output(done.stdout)
+    return Result(
+        exit_code=int(code),
+        solutions=output.solutions,
+        status=output.status,
+        errors=output.errors,
+        bad_lines=output.bad_lines,
+        seconds=float(end) - float(start),
+        leftover=int(leftover),
+    )
 
 
 class ContainerTarget:

@@ -174,7 +174,7 @@ Standard public runners have [4 CPUs, 16 GB RAM and 14 GB disk](https://docs.git
 |---|---|---|---|---|
 | 19–21 min | 18–22 min | 6–35 min | 6–27 min | 6–7 min |
 
-On a 20-core desktop Pumpkin and Huub each built in under a minute, and Picat in 5 seconds **[T]**. On the same machine Podman built Chuffed in 24 s, and then Gecode in 147 s while CBC and MiniZinc took 200 s together. Docker needed 118 s and 142 s for the last two **[T]**. SCIP, with SoPlex and PaPILO, took 141 s with Podman **[T]**. OR-Tools took 194 s with Podman and 159 s with Docker **[T]**.
+On a 20-core desktop Pumpkin and Huub each built in under a minute, and Picat in 5 seconds **[T]**. Our `pumpkin` component, with its sources already downloaded, took 79 s with Podman and under 43 s with Docker (2026-12-28) **[T]**. On the same machine Podman built Chuffed in 24 s, and then Gecode in 147 s while CBC and MiniZinc took 200 s together. Docker needed 118 s and 142 s for the last two **[T]**. SCIP, with SoPlex and PaPILO, took 141 s with Podman **[T]**. OR-Tools took 194 s with Podman and 159 s with Docker **[T]**.
 
 On GitHub's 4-core runners our own components took this long in the [first run](https://github.com/Openconstraint/openconstraint-solvers/actions/runs/51285057512) on 2026-12-23, one after the other **[T]**:
 

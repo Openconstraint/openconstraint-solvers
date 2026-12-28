@@ -10,7 +10,7 @@ from ocs import sources
 from ocs.assemble import NAME, CollisionError, archive_path, assemble
 from ocs.base import BaseImageError, update
 from ocs.build import BuildError, Project, build_component, load_project
-from ocs.engine import NAMES, Engine, EngineError, default_engine
+from ocs.containerengine import NAMES, ContainerEngine, EngineError, default_engine
 from ocs.manifest import (
     Component,
     ManifestError,
@@ -54,7 +54,7 @@ def _build(args: argparse.Namespace) -> int:
     project: Project = load_project(_find_root())
     wanted: list[str] | dict[str, Component] = args.names or project.components
     order: list[str] = build_order(project.components, wanted)
-    engine: Engine = Engine(args.engine)
+    engine: ContainerEngine = ContainerEngine(args.engine)
     engine.verify()
     name: str
     for name in order:
@@ -65,7 +65,7 @@ def _build(args: argparse.Namespace) -> int:
 
 def _assemble(args: argparse.Namespace) -> int:
     project: Project = load_project(_find_root())
-    engine: Engine = Engine(args.engine)
+    engine: ContainerEngine = ContainerEngine(args.engine)
     engine.verify()
     assemble(project, engine, args.version, build_missing=not args.no_build)
     return 0
@@ -77,7 +77,7 @@ def _test(args: argparse.Namespace) -> int:
     built_by: str = args.engine if target == "archive" else target
     found: bool = archive_path(project, built_by, args.version).is_file()
     if target != "archive":
-        engine: Engine = Engine(target)
+        engine: ContainerEngine = ContainerEngine(target)
         engine.verify()
         found = found and engine.exists(f"{NAME}:{args.version}")
     if not found:

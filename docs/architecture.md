@@ -118,6 +118,8 @@ A source without a licence file needs `license_exception = "reason"` instead of 
 
 A component often needs several sources. CBC needs five. MiniZinc's own build downloads mimalloc, tree-sitter and tree-feller unless told otherwise **[T]**, so those are pinned here too.
 
+`deps/` is reserved in a component's directory. The build puts what each needed component provides into `deps/<name>/`, and refuses a component that has files of its own under `deps/`.
+
 `capabilities` is a claim that the tests check. It is also published for consumers (see [Capability file](#capability-file)).
 
 ## Building

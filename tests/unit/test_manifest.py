@@ -37,6 +37,7 @@ def test_loads_component_without_solver(tmp_path: Path) -> None:
         ({"licenses": "MIT"}, "licenses"),  # a string would be read as the letters M, I, T
         ({"capabilities": ["flies"]}, "flies"),
         ({"time_limit_grace": -1}, "time_limit_grace"),
+        ({"time_limit_grace": True}, "time_limit_grace"),  # a bool is an int in Python
         ({"extra_key": 1}, "extra_key"),  # typos must not pass silently
         ({"name": "other"}, "directory"),  # name must equal the directory name
         ({"version": "1.2 beta"}, "version"),  # becomes part of an image tag
@@ -45,6 +46,22 @@ def test_loads_component_without_solver(tmp_path: Path) -> None:
 def test_rejects_bad_component(tmp_path: Path, change: Changes, message: str) -> None:
     with pytest.raises(ManifestError, match=message):
         load_component(write(tmp_path, **change))
+
+
+def test_grace_must_not_be_nan(tmp_path: Path) -> None:
+    # TOML has nan, which is neither above zero nor at most zero.
+    path: Path = write(tmp_path, time_limit_grace=1) / "component.toml"
+    path.write_text(path.read_text().replace("time_limit_grace = 1", "time_limit_grace = nan"))
+    with pytest.raises(ManifestError, match="time_limit_grace must be"):
+        load_component(path.parent)
+
+
+@pytest.mark.parametrize("value", ["false", '"org.example.demo"', "[]"])
+def test_solver_must_be_a_table(tmp_path: Path, value: str) -> None:
+    path: Path = write(tmp_path, solver=False) / "component.toml"
+    path.write_text(f"solver = {value}\n" + path.read_text())  # above the first table
+    with pytest.raises(ManifestError, match="solver must be a table"):
+        load_component(path.parent)
 
 
 @pytest.mark.parametrize("key", ["name", "version", "licenses", "commit", "sha256", "url", "id"])

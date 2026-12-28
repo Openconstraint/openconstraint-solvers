@@ -8,14 +8,14 @@ import uuid
 from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
-from typing import cast
+from typing import NamedTuple, cast
 
-from ocs.engine import Engine
+from ocs.containerengine import ContainerEngine
 
 # Seconds until a run that ignores every limit is killed.
 DEADLINE: float = 90
 
-# Limit for each process of a run outside a container, where Engine.run_command sets no limit.
+# Per-process limit for runs outside a container.
 # This counts reserved addresses too, so it is larger than the limit for containers.
 ADDRESS_SPACE_KB: int = 4_000_000
 
@@ -49,6 +49,15 @@ printf '\nocs-probe %s %s %s %s\n' "$code" "$n" "$start" "$end" >&2
 """
 
 
+class ParsedOutput(NamedTuple):
+    """What MiniZinc wrote to its standard output."""
+
+    solutions: list[dict[str, object]]
+    status: str | None
+    errors: list[str]
+    bad_lines: list[str]
+
+
 @dataclass(frozen=True)
 class Result:
     exit_code: int
@@ -70,20 +79,23 @@ def decode_minizinc_value(value: object) -> object:
         return {key: decode_minizinc_value(item) for key, item in value.items()}
     members: set[int] = set()
     item: int | list[int]
+    low: int
+    high: int
     for item in value["set"]:
-        members.update(range(item[0], item[1] + 1) if isinstance(item, list) else [item])
+        if isinstance(item, list):
+            low, high = item  # a range: anything but a pair raises ValueError
+            members.update(range(low, high + 1))
+        else:
+            members.add(item)
     return members
 
 
-def parse_minizinc_output(
-    stdout: str,
-) -> tuple[list[dict[str, object]], str | None, list[str], list[str]]:
+def parse_minizinc_output(stdout: str) -> ParsedOutput:
     """Return the solutions, the status, the errors, and the lines that should not be there."""
-    solutions: list[dict[str, object]]
-    status: str | None
-    errors: list[str]
-    bad_lines: list[str]
-    solutions, status, errors, bad_lines = [], None, [], []
+    solutions: list[dict[str, object]] = []
+    status: str | None = None
+    errors: list[str] = []
+    bad_lines: list[str] = []
     line: str
     for line in stdout.splitlines():
         if not line.strip():
@@ -101,7 +113,7 @@ def parse_minizinc_output(
                 errors.append(f"{message['what']}: {message.get('message', '')}")
         except (ValueError, KeyError, TypeError):
             bad_lines.append(line)
-    return solutions, status, errors, bad_lines
+    return ParsedOutput(solutions, status, errors, bad_lines)
 
 
 def _probe_environment(term_after: float | None) -> dict[str, str]:
@@ -126,26 +138,30 @@ def _run(command: list[str], env: Mapping[str, str] | None = None) -> Result:
     ]
     if not reports:
         raise RuntimeError(f"the probe did not report, exit code {done.returncode}: {done.stderr}")
-    _: str
     code: str
     leftover: str
     start: str
     end: str
-    _, code, leftover, start, end = reports[-1].split()
-    solutions: list[dict[str, object]]
-    status: str | None
-    errors: list[str]
-    bad_lines: list[str]
-    solutions, status, errors, bad_lines = parse_minizinc_output(done.stdout)
-    seconds: float = float(end) - float(start)
-    return Result(int(code), solutions, status, errors, bad_lines, seconds, int(leftover))
+    code, leftover, start, end = reports[-1].split()[1:]  # the first word is "ocs-probe"
+    output: ParsedOutput = parse_minizinc_output(done.stdout)
+    return Result(
+        exit_code=int(code),
+        solutions=output.solutions,
+        status=output.status,
+        errors=output.errors,
+        bad_lines=output.bad_lines,
+        seconds=float(end) - float(start),
+        leftover=int(leftover),
+    )
 
 
 class ContainerTarget:
-    """MiniZinc in an image, run with the restrictions of Engine.run_command."""
+    """MiniZinc in an image, run with the restrictions of ContainerEngine.run_command."""
 
-    def __init__(self, engine: Engine, image: str, models: Path, user: str | None = None) -> None:
-        self.engine: Engine = engine
+    def __init__(
+        self, engine: ContainerEngine, image: str, models: Path, user: str | None = None
+    ) -> None:
+        self.engine: ContainerEngine = engine
         self.image: str = image
         self.models: Path = models
         self.user: str | None = user

@@ -2,10 +2,10 @@ import subprocess
 from pathlib import Path
 
 import pytest
-from support import FakeEngine
+from support import FakeContainerEngine
 
 from ocs.cli import main
-from ocs.engine import EngineError
+from ocs.containerengine import EngineError
 
 
 @pytest.fixture
@@ -35,7 +35,9 @@ def add_archive(root: Path, engine: str) -> None:
 def test_test_runs_the_conformance_tests_and_returns_their_result(
     root: Path, pytest_runs: list[list[str]], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr("ocs.cli.Engine", lambda name: FakeEngine(local=["minizinc-solvers"]))
+    monkeypatch.setattr(
+        "ocs.cli.ContainerEngine", lambda name: FakeContainerEngine(local=["minizinc-solvers"])
+    )
     add_archive(root, "docker")
     assert main(["test", "--target", "docker", "--solver", "gecode"]) == 5
     command: list[str]
@@ -64,7 +66,7 @@ def test_test_needs_something_to_test(
     capsys: pytest.CaptureFixture[str],
     target: str,
 ) -> None:
-    monkeypatch.setattr("ocs.cli.Engine", lambda name: FakeEngine())
+    monkeypatch.setattr("ocs.cli.ContainerEngine", lambda name: FakeContainerEngine())
     assert main(["test", "--target", target, "--engine", "podman"]) == 1
     assert "ocs assemble --engine podman" in capsys.readouterr().err
     assert pytest_runs == []
@@ -76,11 +78,11 @@ def test_test_stops_when_docker_is_podman(
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    class Disguised(FakeEngine):
+    class Disguised(FakeContainerEngine):
         def verify(self) -> None:
             raise EngineError("the docker command is connected to Podman")
 
-    monkeypatch.setattr("ocs.cli.Engine", lambda name: Disguised())
+    monkeypatch.setattr("ocs.cli.ContainerEngine", lambda name: Disguised())
     assert main(["test", "--target", "docker"]) == 1
     assert "connected to Podman" in capsys.readouterr().err
     assert pytest_runs == []

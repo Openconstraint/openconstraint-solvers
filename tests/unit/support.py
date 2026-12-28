@@ -7,7 +7,7 @@ from collections.abc import Iterable, Mapping
 from pathlib import Path
 from typing import NoReturn, TypedDict, Unpack
 
-from ocs.engine import Engine, EngineError
+from ocs.containerengine import ContainerEngine, EngineError
 
 SOLVER_KEYS: set[str] = {"id", "capabilities", "time_limit_grace"}
 SOURCE_KEYS: set[str] = {
@@ -133,7 +133,7 @@ def _refuse(*arguments: object, **options: object) -> NoReturn:
     raise AssertionError("a test double must not run a command")
 
 
-class FakeEngine(Engine):
+class FakeContainerEngine(ContainerEngine):
     """An engine whose images are entries in `local` and `registry`."""
 
     def __init__(self, local: Iterable[str] = (), registry: Iterable[str] = ()) -> None:

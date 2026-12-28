@@ -33,7 +33,7 @@ def default_engine() -> str:
     return os.environ.get("OCS_ENGINE") or ("podman" if shutil.which("podman") else "docker")
 
 
-class Engine:
+class ContainerEngine:
     def __init__(
         self, name: str, run: Callable[..., subprocess.CompletedProcess[str]] = subprocess.run
     ) -> None:

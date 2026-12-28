@@ -16,7 +16,7 @@ from conftest import MODELS, CreateTestTarget
 
 from ocs.assemble import NAME
 from ocs.build import Project
-from ocs.engine import Engine
+from ocs.containerengine import ContainerEngine
 from ocs.manifest import Component, Source
 from ocs.runner import ContainerTarget, Result, TreeTarget
 
@@ -67,7 +67,7 @@ def assert_solves_knapsack(target: ContainerTarget | TreeTarget) -> None:
 
 
 def test_version_matches_pin(
-    component: Component, engine: Engine | None, tree: Path, version: str
+    component: Component, engine: ContainerEngine | None, tree: Path, version: str
 ) -> None:
     minizinc: Sequence[str | Path]
     if engine is None:
@@ -129,7 +129,7 @@ def test_no_python_in_tree(tree: Path) -> None:
     assert not [name for name in names if name.endswith(".py") or name.startswith("python")]
 
 
-def test_no_python_in_image(engine: Engine | None, version: str) -> None:
+def test_no_python_in_image(engine: ContainerEngine | None, version: str) -> None:
     if engine is None:
         pytest.skip("only images have more than the tree")
     command: list[str] = engine.run_command(f"{NAME}:{version}", entrypoint="sh")
@@ -137,7 +137,7 @@ def test_no_python_in_image(engine: Engine | None, version: str) -> None:
     assert subprocess.run([*command, "-c", search], capture_output=True).returncode == 0
 
 
-def test_restrictions_are_in_force(engine: Engine | None, version: str) -> None:
+def test_restrictions_are_in_force(engine: ContainerEngine | None, version: str) -> None:
     """Looks from inside the container, since a flag can be accepted and still do nothing."""
     if engine is None:
         pytest.skip("only containers are restricted")
@@ -161,14 +161,18 @@ def test_restrictions_are_in_force(engine: Engine | None, version: str) -> None:
     ]
 
 
-def test_arbitrary_user_id(engine: Engine | None, create_test_target: CreateTestTarget) -> None:
+def test_arbitrary_user_id(
+    engine: ContainerEngine | None, create_test_target: CreateTestTarget
+) -> None:
     if engine is None:
         pytest.skip("only containers run as another user")
     # Rootless Podman cannot map user IDs above 65535.
     assert_solves_knapsack(create_test_target(user="12345:0"))
 
 
-def test_runs_through_symlink(engine: Engine | None, unpacked: Path, tmp_path: Path) -> None:
+def test_runs_through_symlink(
+    engine: ContainerEngine | None, unpacked: Path, tmp_path: Path
+) -> None:
     if engine is not None:
         pytest.skip("only the archive is installed by hand")
     link: Path = tmp_path / "bin" / "minizinc"
@@ -191,7 +195,7 @@ def copy_without_times(tree: Path, copy: Path) -> TreeTarget:
 
 
 def test_solvers_work_from_a_read_only_tree(
-    engine: Engine | None, unpacked: Path, project: Project, tmp_path: Path
+    engine: ContainerEngine | None, unpacked: Path, project: Project, tmp_path: Path
 ) -> None:
     if engine is not None:
         pytest.skip("the containers are always read-only")
@@ -216,7 +220,7 @@ def test_solvers_work_from_a_read_only_tree(
 
 
 def test_first_starts_at_the_same_time(
-    engine: Engine | None, unpacked: Path, component: Component, tmp_path: Path
+    engine: ContainerEngine | None, unpacked: Path, component: Component, tmp_path: Path
 ) -> None:
     """A solver that writes files on its first run must not disturb the others."""
     if engine is not None:
@@ -237,7 +241,7 @@ def test_first_starts_at_the_same_time(
 
 @pytest.mark.parametrize("name", PRIVATE_LIBRARIES)
 def test_private_library_comes_from_the_tree(
-    engine: Engine | None, unpacked: Path, name: str
+    engine: ContainerEngine | None, unpacked: Path, name: str
 ) -> None:
     if engine is not None:
         pytest.skip("the containers run the same files")
@@ -255,7 +259,7 @@ def test_private_library_comes_from_the_tree(
 
 
 def test_scip_program_starts(
-    engine: Engine | None, unpacked: Path, project: Project, version: str
+    engine: ContainerEngine | None, unpacked: Path, project: Project, version: str
 ) -> None:
     """MiniZinc loads the library. The program is for Picat, which finds it on the PATH."""
     scip: Sequence[str | Path]
@@ -271,7 +275,7 @@ def test_scip_program_starts(
 
 @pytest.mark.parametrize("module", PICAT_PROGRAMS)
 def test_picat_command(
-    engine: Engine | None, unpacked: Path, version: str, tmp_path: Path, module: str
+    engine: ContainerEngine | None, unpacked: Path, version: str, tmp_path: Path, module: str
 ) -> None:
     """The module mip starts our scip, and writes files to the current directory."""
     program: str
@@ -294,7 +298,7 @@ def test_picat_command(
 
 
 def test_same_tree_everywhere(
-    engine: Engine | None, tree: Path, unpacked: Path, version: str, tmp_path: Path
+    engine: ContainerEngine | None, tree: Path, unpacked: Path, version: str, tmp_path: Path
 ) -> None:
     if engine is None:
         pytest.skip("the container targets compare their images with the archive")

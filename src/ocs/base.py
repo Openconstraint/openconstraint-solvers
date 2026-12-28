@@ -8,7 +8,7 @@ from pathlib import Path
 from urllib.request import urlopen
 
 from ocs.build import pull_if_possible
-from ocs.engine import Engine
+from ocs.containerengine import ContainerEngine
 from ocs.keys import IMAGE
 from ocs.manifest import load_toolchain
 
@@ -37,7 +37,7 @@ def copy_of(image: str) -> str:
     return f"{IMAGE}/base-image@{image.partition('@')[2]}"
 
 
-def find(image: str, engine: Engine) -> str:
+def find(image: str, engine: ContainerEngine) -> str:
     """Return the name to build from: a local image, else our copy, else the image itself.
 
     The upstream registry limits anonymous pulls, which has stopped a run on GitHub. Our copy has
@@ -83,31 +83,32 @@ def _official_digest() -> str:
 
 
 def _resolve(run: Run, source: str) -> tuple[str, str]:
-    options: tuple[str, ...] = ("--retry-times", "3", "--no-tags", "--format", "{{.Digest}}")
-    tag: str = f"docker://{source}:{TAG}"
-    answer: subprocess.CompletedProcess[str] = _skopeo(run, "inspect", *options, tag)
-    if answer.returncode != 0 and source == AWS_DEBIAN:
-        print(f"could not look up {tag}: {answer.stderr.strip()}", flush=True)
-        source = GOOGLE_DEBIAN
-        tag = f"docker://{source}:{TAG}"
-        print(f"falling back to {tag} for the digest lookup", flush=True)
-        answer = _skopeo(run, "inspect", *options, tag)
-        if answer.returncode != 0:
-            print(f"could not look up {tag}: {answer.stderr.strip()}", flush=True)
-            print(
-                f"falling back to Docker Official Images metadata: {OFFICIAL_METADATA}", flush=True
-            )
-            official: str = _official_digest()
-            print(
-                f"resolved Debian {TAG} to {official} for download from {VULTR_DEBIAN}", flush=True
-            )
-            return VULTR_DEBIAN, official
+    """Return the newest digest of TAG, and the registry to copy it from.
 
-    digest: str = _checked(answer, f"look up {tag}")
-    if not DIGEST.fullmatch(digest):
-        raise BaseImageError(f"{tag}: {digest!r} is not a digest")
-    print(f"resolved {tag} to {digest}", flush=True)
-    return source, digest
+    Only AWS has fallbacks: Google, then the Docker Official Images metadata with Vultr.
+    """
+    options: tuple[str, ...] = ("--retry-times", "3", "--no-tags", "--format", "{{.Digest}}")
+    lookups: tuple[str, ...] = (AWS_DEBIAN, GOOGLE_DEBIAN) if source == AWS_DEBIAN else (source,)
+    registry: str
+    for registry in lookups:
+        tag: str = f"docker://{registry}:{TAG}"
+        if registry != source:
+            print(f"falling back to {tag} for the digest lookup", flush=True)
+        answer: subprocess.CompletedProcess[str] = _skopeo(run, "inspect", *options, tag)
+        if answer.returncode != 0 and source == AWS_DEBIAN:
+            print(f"could not look up {tag}: {answer.stderr.strip()}", flush=True)
+            continue
+        digest: str = _checked(answer, f"look up {tag}")
+        if not DIGEST.fullmatch(digest):
+            raise BaseImageError(f"{tag}: {digest!r} is not a digest")
+        print(f"resolved {tag} to {digest}", flush=True)
+        return registry, digest
+
+    # Only AWS gets here: any other source has returned or raised.
+    print(f"falling back to Docker Official Images metadata: {OFFICIAL_METADATA}", flush=True)
+    official: str = _official_digest()
+    print(f"resolved Debian {TAG} to {official} for download from {VULTR_DEBIAN}", flush=True)
+    return VULTR_DEBIAN, official
 
 
 def _copy(run: Run, source: str, digest: str, destination: str) -> None:

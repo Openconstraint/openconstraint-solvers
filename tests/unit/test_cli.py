@@ -269,12 +269,12 @@ def test_invalid_version_fails_before_engine_or_assembly(
     assert pytest_runs == []
 
 
-def _parse_justfile(path: Path) -> dict[str, tuple[list[str], list[str]]]:
+def _parse_justfile(justfile: str) -> dict[str, tuple[list[str], list[str]]]:
     """Return recipe name -> (prerequisites, command lines) from the repository justfile."""
     recipes: dict[str, tuple[list[str], list[str]]] = {}
     current: str | None = None
     line: str
-    for line in path.read_text(encoding="utf-8").splitlines():
+    for line in justfile.splitlines():
         if not line or line.startswith("#") or line.startswith("[") or ":=" in line:
             if not line:
                 current = None
@@ -291,22 +291,26 @@ def _parse_justfile(path: Path) -> dict[str, tuple[list[str], list[str]]]:
 
 
 def test_justfile_test_recipes_delegate_directly_and_share_assembly() -> None:
-    recipes: dict[str, tuple[list[str], list[str]]] = _parse_justfile(JUSTFILE)
+    justfile: str = JUSTFILE.read_text(encoding="utf-8")
+    recipes: dict[str, tuple[list[str], list[str]]] = _parse_justfile(justfile)
 
     # Interactive test recipes have no assembly prerequisite so OCS validates solver names first.
-    assert recipes["test"] == ([], ["uv run ocs test --engine podman {{ args }}"])
+    recipe: str
+    for recipe in ("test", "test-docker", "test-archive"):
+        assert f"[positional-arguments]\n{recipe} *args:" in justfile
+    assert recipes["test"] == ([], ['uv run ocs test --engine podman "$@"'])
     assert recipes["test-docker"] == (
         [],
-        ["{{ docker }} uv run ocs test --engine docker {{ args }}"],
+        ['{{ docker }} uv run ocs test --engine docker "$@"'],
     )
     assert recipes["test-archive"] == (
         [],
-        ["uv run ocs test --engine podman --target archive {{ args }}"],
+        ['uv run ocs test --engine podman --target archive "$@"'],
     )
 
     # test-all shares one Podman assembly across the image and archive tests and assembles
     # once separately for real Docker.
-    assert "[parallel]\ntest-all:" in JUSTFILE.read_text(encoding="utf-8")
+    assert "[parallel]\ntest-all:" in justfile
     assert recipes["test-all"] == (
         ["_test-podman-prepared", "test-docker", "_test-archive-prepared"],
         [],
@@ -330,7 +334,8 @@ def test_just_dry_run_wiring() -> None:
         check=True,
     )
     single_lines: list[str] = [line.strip() for line in single.stderr.splitlines() if line.strip()]
-    assert single_lines == ["uv run ocs test --engine podman invalid"]
+    # A dry run prints the command before the shell expands positional arguments.
+    assert single_lines == ['uv run ocs test --engine podman "$@"']
 
     all_targets: subprocess.CompletedProcess[str] = subprocess.run(
         ["just", "--justfile", str(JUSTFILE), "--dry-run", "test-all"],
@@ -344,7 +349,9 @@ def test_just_dry_run_wiring() -> None:
     assert all_lines.count("uv run ocs assemble --engine podman") == 1
     assert all_lines.count("uv run ocs test --engine podman --no-assemble") == 1
     assert all_lines.count("uv run ocs test --engine podman --target archive --no-assemble") == 1
-    docker_test: str = "DOCKER_HOST=unix:///var/run/docker.sock uv run ocs test --engine docker"
+    docker_test: str = (
+        'DOCKER_HOST=unix:///var/run/docker.sock uv run ocs test --engine docker "$@"'
+    )
     assert all_lines.count(docker_test) == 1
     assert len(all_lines) == 4
 
@@ -354,6 +361,7 @@ def test_just_dry_run_wiring() -> None:
     ("recipe", "solver"),
     [
         ("test", "invalid"),
+        ("test", "invalid solver"),
         ("test", "minizinc"),
         ("test-docker", "invalid"),
         ("test-archive", "invalid"),

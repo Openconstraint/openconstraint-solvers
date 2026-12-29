@@ -43,7 +43,8 @@ def _key(component: Component, toolchain: Toolchain, needs: dict[str, str]) -> s
         "version": component.version,
         "build_system": component.build_system,
         "licenses": component.licenses,
-        "sources": [asdict(source) for source in component.sources],
+        # Format 3 hashed this field as null for every source with licence files.
+        "sources": [asdict(source) | {"license_exception": None} for source in component.sources],
         "cargo_locks": component.cargo_locks,
         "unlinked_crates": component.unlinked_crates,
         "files": files,

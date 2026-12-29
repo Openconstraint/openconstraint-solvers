@@ -32,7 +32,6 @@ class Source:
     url: str
     sha256: str
     license_files: dict[str, str]
-    license_exception: str | None  # why we ship it without a licence, see AGENTS.md
 
 
 @dataclass(frozen=True)
@@ -113,23 +112,19 @@ def _https_url(table: dict[str, object], key: str, where: str) -> str:
 
 
 def _load_source(table: dict[str, object], where: str) -> Source:
-    required: set[str] = {"name", "repo", "ref", "commit", "url", "sha256"}
-    _check_keys(table, required, {"license_files", "license_exception"}, where)
+    required: set[str] = {"name", "repo", "ref", "commit", "url", "sha256", "license_files"}
+    _check_keys(table, required, set(), where)
     name: str = _text(table, "name", where, NAME)
     where = f"{where} {name}"
     repo: str = _https_url(table, "repo", where)
     url: str = _https_url(table, "url", where)
-    license_files: object = table.get("license_files", {})
-    if not isinstance(license_files, dict):
-        raise ManifestError(f"{where}: license_files must be a table")
+    license_files: object = table["license_files"]
+    if not isinstance(license_files, dict) or not license_files:
+        raise ManifestError(f"{where}: license_files must be a non-empty table")
     hashes: dict[str, str] = {}
     path: str
     for path in license_files:
         hashes[path] = _text(license_files, path, f"{where}: license_files", SHA256)
-    exception: str | None = None
-    if "license_exception" in table:
-        exception = _text(table, "license_exception", where)
-        _check(not hashes, f"{where}: license_exception does not go with license_files")
     return Source(
         name=name,
         repo=repo,
@@ -138,7 +133,6 @@ def _load_source(table: dict[str, object], where: str) -> Source:
         url=url,
         sha256=_text(table, "sha256", where, SHA256),
         license_files=hashes,
-        license_exception=exception,
     )
 
 

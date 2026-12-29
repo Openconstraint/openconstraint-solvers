@@ -1,6 +1,7 @@
 """The crates of a Cargo.lock: what is downloaded, vendored, checked and written as notices."""
 
 import json
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -19,7 +20,7 @@ from support import (
 from ocs.cli import main
 from ocs.internal.sources import SourceError
 from ocs.internal.strategies.rust import Crate, Rust, allows, check_dependencies, locked_crates
-from ocs.manifest import Component, Toolchain, load_component, load_toolchain
+from ocs.manifest import Component, Source, Toolchain, load_component, load_toolchain
 
 ALLOWED: set[str] = {"MIT", "Apache-2.0", "MPL-2.0", "Zlib", "Unicode-3.0"}
 
@@ -132,18 +133,32 @@ def test_a_crate_cannot_write_into_another_directory(tmp_path: Path, cache: Path
         check_crates(tmp_path, cache, loaded)
 
 
-@pytest.mark.parametrize(("commit", "pinned"), [("a" * 40, True), ("f" * 40, False)])
+@pytest.mark.parametrize(
+    ("origin", "pinned"),
+    [
+        ("fnv?branch=main#" + "b" * 40, True),
+        ("fnv#" + "b" * 40, True),
+        ("other?branch=main#" + "b" * 40, False),
+        ("fnv#" + "f" * 40, False),
+        ("fnv#" + "a" * 40, False),  # The commit belongs to demo.
+        ("fnv#" + "b" * 7, False),
+        ("fnv?branch=main", False),
+    ],
+)
 def test_git_dependency_needs_a_pinned_source(
-    tmp_path: Path, cache: Path, commit: str, pinned: bool
+    tmp_path: Path, cache: Path, origin: str, pinned: bool
 ) -> None:
-    # The one source of the component has the commit of 40 times "a".
     extra: str = '\n[[package]]\nname = "fnv"\nversion = "1.0.7"\n'
-    extra += f'source = "git+https://example.org/fnv?branch=main#{commit}"\n'
+    extra += f'source = "git+https://example.org/{origin}"\n'
     loaded: Component = component(tmp_path, cache, {}, extra_lock=extra)
+    fnv: Source = replace(
+        loaded.sources[0], name="fnv", repo="https://example.org/fnv", commit="b" * 40
+    )
+    loaded = replace(loaded, sources=(*loaded.sources, fnv))
     if pinned:
         assert read_crates(loaded, cache) == []
     else:
-        with pytest.raises(SourceError, match="fnv.*no \\[\\[source\\]\\]"):
+        with pytest.raises(SourceError, match=r"fnv.*no \[\[source\]\]"):
             read_crates(loaded, cache)
 
 

@@ -19,7 +19,6 @@ SOURCE_KEYS: set[str] = {
     "url",
     "sha256",
     "license_files",
-    "license_exception",
 }
 
 
@@ -37,7 +36,6 @@ class Changes(TypedDict, total=False):
     url: object
     sha256: object
     license_files: object
-    license_exception: object
     id: object
     capabilities: object
     time_limit_grace: object

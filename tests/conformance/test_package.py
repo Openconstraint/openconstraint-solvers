@@ -96,7 +96,7 @@ def test_every_component_has_licence_files(project: Project, tree: Path) -> None
     for component in project.components.values():
         directory: Path = tree / "licenses" / component.name
         for source in component.sources:
-            assert source.license_files or source.license_exception
+            assert source.license_files
             for path, expected in source.license_files.items():
                 text: bytes = (directory / source.name / path.replace("/", "__")).read_bytes()
                 assert hashlib.sha256(text).hexdigest() == expected

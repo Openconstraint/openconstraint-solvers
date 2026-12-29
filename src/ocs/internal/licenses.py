@@ -57,7 +57,7 @@ def license_problems(component: Component, toolchain: Toolchain) -> list[str]:
     problems += [
         f"{component.name}: source {source.name} has no licence file"
         for source in component.sources
-        if not source.license_files and not source.license_exception
+        if not source.license_files
     ]
     return problems
 
@@ -94,8 +94,6 @@ def source_statement(component: Component, dependency_note: str = "") -> str:
     text += f"under the same licences: {', '.join(component.licenses)}."
     text += " Their texts are next to this file.\n"
     text += dependency_note
-    if any(source.license_exception for source in component.sources):
-        text += 'This does not apply to sources marked "licence: none".\n'
     source: Source
     for source in component.sources:
         text += f"\n{source.name} {source.ref}\n"
@@ -103,6 +101,4 @@ def source_statement(component: Component, dependency_note: str = "") -> str:
         text += f"  commit:  {source.commit}\n"
         text += f"  archive: {source.url}\n"
         text += f"  sha256:  {source.sha256}\n"
-        if source.license_exception:
-            text += f"  licence: none ({source.license_exception})\n"
     return text

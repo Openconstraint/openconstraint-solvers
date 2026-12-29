@@ -115,7 +115,9 @@ sha256 = "31cd6561f2f763b95245467edd081fec602dfcc2319cf7a0086d32b229da3c39"
 "gecode/third-party/boost/LICENSE_1_0.txt" = "c9bff75738922193e67fa726fa225535870d2aa1059f91452c411736284ad566"
 ```
 
-A source without a licence file needs `license_exception = "reason"` instead of `[source.license_files]`. It counts for that source only, and `SOURCE` repeats the reason. Only the maintainer decides on an exception. There is none now. [`fzn_picat`](solver-matrix.md#picat-sat) was one until it got a licence on 2026-12-24.
+**[V]** Every `[[source]]` needs a [non-empty `[source.license_files]` table](../src/ocs/manifest.py).
+Check the licence at the pinned commit and record each file's path and SHA-256.
+Without a licence file, we do not ship the source ([rule 2](../AGENTS.md)).
 
 A component often needs several sources. CBC needs five. MiniZinc's own build downloads mimalloc, tree-sitter and tree-feller unless told otherwise **[T]**, so those are pinned here too.
 
@@ -131,7 +133,7 @@ unlinked_crates = ["defmt-parser", "difflib", "r-efi"]
 pumpkin = "Cargo.lock"
 ```
 
-`ocs` checks each crates.io download against the checksum in the Cargo lock file. A git dependency needs a `[[source]]` block of its own with the same commit. The build gets the unpacked crates in `vendor/`, which is reserved like `deps/`.
+`ocs` checks each crates.io download against the checksum in the Cargo lock file. For a Git dependency, the repository URL (without `git+` or the query string) and the full commit after `#` must match the same `[[source]]` entry. The build gets the unpacked crates in `vendor/`, which is reserved like `deps/`.
 
 Every crate needs an allowed licence expression. Only crates listed in `unlinked_crates` may lack licence text. A package test checks that none of them is linked.
 
@@ -144,7 +146,7 @@ components whose images are already available. Each dependency contributes its
 own notices under `licenses/<component>/contains/<dependency>/`.
 
 **[V]** The [Rust strategy](../src/ocs/internal/strategies/rust.py) reads pinned
-Cargo locks, checks git commits and verifies crate checksums and licences.
+Cargo locks and verifies Git pins, crate checksums and licences.
 It stages the checked crates in `vendor/` for offline builds and adds the crate
 texts, `CRATES` and a line in `SOURCE`. The [native strategy](../src/ocs/internal/strategies/__init__.py)
 needs no extra files. The [Pumpkin recipe](../components/pumpkin/Containerfile)
@@ -495,7 +497,7 @@ uv run ocs licenses             list licences and check their hashes
 
 | Risk | Response |
 |---|---|
-| A component's licence is unclear | CI refuses to publish it, unless the maintainer has recorded an exception. The rest of the release goes ahead |
+| A component's licence is unclear | Do not ship it until the licence has been verified at the pinned commit ([rule 2](../AGENTS.md)) |
 | A solver returns wrong answers | Independent solution checks, regression models, and the option to drop a solver from a release |
 | An upstream project goes quiet | The matrix records activity, and sources are mirrored |
 | A new MiniZinc breaks a solver's library, as happened to JaCoP | Conformance tests run every solver on each MiniZinc update |

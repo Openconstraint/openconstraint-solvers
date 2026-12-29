@@ -124,8 +124,8 @@ def _read_toml(data: bytes, label: str) -> dict[str, object]:
 
 
 def locked_crates(component: Component, archives: dict[str, Path]) -> list[Crate]:
-    """Collect registry crates and check that each git commit has a pinned source."""
-    commits: set[str] = {source.commit for source in component.sources}
+    """Collect registry crates and match each Git repository and commit to one source."""
+    git_pins: set[tuple[str, str]] = {(source.repo, source.commit) for source in component.sources}
     crates: dict[str, Crate] = {}
     source: str
     path: str
@@ -139,7 +139,7 @@ def locked_crates(component: Component, archives: dict[str, Path]) -> list[Crate
             raise SourceError(f"{label} has no packages")
         package: object
         for package in packages:
-            crate: Crate | None = _registry_crate(package, commits, label)
+            crate: Crate | None = _registry_crate(package, git_pins, label)
             if crate is None:
                 continue
             if crate.directory in crates and crates[crate.directory] != crate:
@@ -148,7 +148,7 @@ def locked_crates(component: Component, archives: dict[str, Path]) -> list[Crate
     return sorted(crates.values(), key=lambda crate: (crate.name, crate.version))
 
 
-def _registry_crate(package: object, commits: set[str], label: str) -> Crate | None:
+def _registry_crate(package: object, git_pins: set[tuple[str, str]], label: str) -> Crate | None:
     invalid: str = f"{label}: the lock file has a bad entry: {package}"
     if not isinstance(package, dict):
         raise SourceError(invalid)
@@ -165,9 +165,14 @@ def _registry_crate(package: object, commits: set[str], label: str) -> Crate | N
         raise SourceError(invalid)
     crate_label: str = f"{label}: crate {name}-{version}"
     if origin.startswith("git+"):
-        if origin.rpartition("#")[2] not in commits:
+        location: str
+        _: str
+        commit: str
+        location, _, commit = origin.removeprefix("git+").partition("#")
+        repo: str = location.partition("?")[0]  # Cargo adds selectors such as ?branch=main.
+        if (repo, commit) not in git_pins:
             raise SourceError(
-                f"{crate_label} comes from {origin}, and no [[source]] has that commit"
+                f"{crate_label} comes from {origin}, but no [[source]] matches the URL and commit"
             )
         return None
     if origin != CRATES_IO:

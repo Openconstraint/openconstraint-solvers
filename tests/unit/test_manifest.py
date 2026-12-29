@@ -56,7 +56,9 @@ def test_requires_source_lock(tmp_path: Path) -> None:
         load_component(directory)
 
 
-@pytest.mark.parametrize("field", ['cargo_lock = "Cargo.lock"', "[unexpected]"])
+@pytest.mark.parametrize(
+    "field", ['cargo_lock = "Cargo.lock"', 'license_exception = "no licence"', "[unexpected]"]
+)
 def test_rejects_unknown_lock_fields(tmp_path: Path, field: str) -> None:
     path: Path = write(tmp_path) / "sources.lock.toml"
     path.write_text(path.read_text() + field + "\n")
@@ -134,7 +136,9 @@ def test_solver_must_be_a_table(tmp_path: Path, value: str) -> None:
         load_component(path.parent)
 
 
-@pytest.mark.parametrize("key", ["name", "version", "licenses", "commit", "sha256", "url", "id"])
+@pytest.mark.parametrize(
+    "key", ["name", "version", "licenses", "commit", "sha256", "url", "id", "license_files"]
+)
 def test_missing_key_is_named(tmp_path: Path, key: str) -> None:
     filename: str = (
         "component.toml" if key in {"version", "licenses", "id"} else "sources.lock.toml"
@@ -148,16 +152,16 @@ def test_missing_key_is_named(tmp_path: Path, key: str) -> None:
         load_component(path.parent)
 
 
-def test_exception_next_to_licence_files_is_refused(tmp_path: Path) -> None:
-    # Once there is a licence, the exception must go.
-    with pytest.raises(ManifestError, match="demo: license_exception.*license_files"):
-        load_component(write(tmp_path, license_exception="nobody answered"))
+def test_rejects_empty_licence_table(tmp_path: Path) -> None:
+    with pytest.raises(ManifestError, match="demo: license_files must be a non-empty table"):
+        load_component(write(tmp_path, license_files={}))
 
 
-@pytest.mark.parametrize("reason", ["", True])
-def test_empty_exception_is_refused(tmp_path: Path, reason: str | bool) -> None:
-    with pytest.raises(ManifestError, match="demo: license_exception is not valid"):
-        load_component(write(tmp_path, license_files={}, license_exception=reason))
+def test_exception_cannot_replace_licence_files(tmp_path: Path) -> None:
+    path: Path = write(tmp_path, license_files={}) / "sources.lock.toml"
+    path.write_text(path.read_text().replace("license_files = {}", 'license_exception = "none"'))
+    with pytest.raises(ManifestError, match="missing license_files"):
+        load_component(path.parent)
 
 
 def test_component_needs_a_source(tmp_path: Path) -> None:

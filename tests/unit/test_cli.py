@@ -5,7 +5,7 @@ import pytest
 from support import FakeContainerEngine
 
 from ocs.cli import main
-from ocs.containerengine import EngineError
+from ocs.internal.engine import EngineError
 
 
 @pytest.fixture

@@ -7,7 +7,7 @@ from typing import Protocol
 import pytest
 from support import Changes, write, write_toolchain
 
-from ocs.keys import component_files, component_keys, component_tag
+from ocs.internal.keys import component_files, component_keys, component_tag
 from ocs.manifest import Component, Toolchain, load_components, load_toolchain
 
 

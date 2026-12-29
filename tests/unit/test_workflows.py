@@ -44,6 +44,7 @@ Job = TypedDict(
         "needs": str,
         "with": With,
         "permissions": dict[str, str],
+        "concurrency": dict[str, str | bool],
         "strategy": dict[str, Matrix],
         "steps": list[Step],
     },
@@ -216,6 +217,11 @@ def test_only_the_publish_job_on_master_can_write() -> None:
     assert permissions == {"publish": {"contents": "read", "packages": "write"}}
 
 
+def test_queue_master_publications_without_cancelling_other_runs() -> None:
+    publish: Job = WORKFLOWS["master.yml"]["jobs"]["publish"]
+    assert publish["concurrency"] == {"group": "publish-components", "queue": "max"}
+
+
 def test_nothing_is_published_before_every_check_has_passed() -> None:
     # A published image is never replaced, so a bad one would stay.
     workflow: Workflow = WORKFLOWS["master.yml"]
@@ -225,7 +231,7 @@ def test_nothing_is_published_before_every_check_has_passed() -> None:
         str(s.get("run")) for j in WORKFLOWS["build-test.yml"]["jobs"].values() for s in j["steps"]
     ]
     assert "uv run ocs build ${{ matrix.group.components }}" in commands
-    assert not [command for command in commands if "--push" in command]
+    assert not [command for command in commands if "ocs publish" in command or "--push" in command]
 
 
 def test_what_is_published_is_what_was_tested() -> None:
@@ -244,6 +250,11 @@ def test_what_is_published_is_what_was_tested() -> None:
     # All artifacts are unpacked into one directory, where equal names would replace each other.
     assert tested["merge-multiple"] is published["merge-multiple"] is True
     assert "${{ matrix.group.name }}" in built["path"]
+    commands: list[str] = [step["run"] for step in publish["steps"] if "run" in step]
+    assert commands == [
+        'for file in component-images/*.tar; do docker load --input "$file"; done',
+        "uv run ocs publish --engine docker",
+    ]
 
 
 def test_every_component_is_built_by_exactly_one_group() -> None:

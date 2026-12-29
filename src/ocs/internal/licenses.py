@@ -102,3 +102,13 @@ def source_statement(component: Component, dependency_note: str = "") -> str:
         text += f"  archive: {source.url}\n"
         text += f"  sha256:  {source.sha256}\n"
     return text
+
+
+def write_notices(name: str, inputs: dict[str, VerifiedComponent], dest: Path) -> None:
+    """Include the notices of every direct and transitive dependency."""
+    inputs[name].write_notices(dest)
+    part: str
+    dependency: VerifiedComponent
+    for part, dependency in inputs.items():
+        if part != name:
+            dependency.write_notices(dest / "contains" / part)

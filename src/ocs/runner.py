@@ -10,7 +10,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import NamedTuple, cast
 
-from ocs.containerengine import ContainerEngine
+from ocs.internal.engine import ContainerEngine
 
 # Seconds until a run that ignores every limit is killed. Longer than the longest limit of a test.
 DEADLINE: float = 200

@@ -138,7 +138,7 @@ pumpkin = "Cargo.lock"
 Every crate needs an allowed licence expression. Only crates listed in `unlinked_crates` may lack licence text. A package test checks that none of them is linked.
 
 **[V]** In OCS 0.1.0 (2026-12-29), [licence inspection](../src/ocs/cli.py),
-[compilation and publication](../src/ocs/build.py) use the same
+[compilation](../src/ocs/build.py) and [publication](../src/ocs/publish.py) use the same
 [input checks](../src/ocs/internal/licenses.py). They check the licence allowlist,
 [archive hashes](../src/ocs/internal/sources.py) and licence file hashes.
 Before compiling a component, OCS checks its entire dependency tree, including
@@ -166,7 +166,7 @@ still generates `LINKED` for the [package test](../tests/conformance/test_packag
 
 ### Component caching
 
-**[V]** [Key format 3](../src/ocs/keys.py) (OCS 0.1.0, 2026-12-29) hashes the following inputs with SHA-256.
+**[V]** [Key format 3](../src/ocs/internal/keys.py) (OCS 0.1.0, 2026-12-29) hashes the following inputs with SHA-256.
 
 - the component name, version, build system and licences
 - the validated source entries and Rust settings from `sources.lock.toml`
@@ -180,19 +180,59 @@ OCS reads both TOML files on the host and leaves them out of the build context. 
 **[V]** An ordinary [build](../src/ocs/build.py) first checks for a local
 image, then tries GHCR. A hit skips source preparation and compilation.
 `--rebuild` skips both lookups for the selected components and passes
-`--no-cache` to [Docker or Podman](../src/ocs/containerengine.py).
+`--no-cache` to [Docker or Podman](../src/ocs/internal/engine.py).
 OCS still verifies and reuses downloaded sources. It builds each selected
 component once in dependency order. Name affected dependants explicitly,
 or omit all names to rebuild the whole project.
 
 We use GHCR instead of the GitHub Actions cache because the latter is [limited to 10 GB per repository and evicts entries](https://docs.github.com/en/actions/reference/workflows-and-actions/dependency-caching) **[V]**. [Container storage for public packages is free](https://docs.github.com/en/billing/concepts/product-billing/github-packages) today; GitHub promises a month's notice of changes **[V]**.
 
-Only one job, on `master`, pushes component images. It runs after every check has passed on both engines, and pushes the images that were tested. An image that is already published is never replaced. Pull requests build and push no images, so forks never need write access.
+### Component publication
+
+**[V]** In OCS 0.1.0 (2026-12-29), the [master workflow](../.github/workflows/master.yml)
+loads the tested Docker images after the checks on both engines pass. It runs
+[`ocs publish --engine docker`](../src/ocs/publish.py). Before the first push,
+OCS requires every local tag derived from the checkout, verifies all component
+inputs and licences, then checks every remote tag. Publication never builds
+or pulls a replacement.
+
+**[V]** The [publish job](../.github/workflows/master.yml) uses one
+[concurrency group](https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/control-workflow-concurrency)
+with `queue: max` so master runs publish one at a time. OCS checks each missing
+tag again immediately before pushing and skips tags that have appeared.
+An uncertain result during the initial checks prevents all pushes. During a
+recheck it stops the remaining pushes. The check and push are separate
+operations, so a writer outside this group could still publish between them.
+
+**[V]** The [registry lookup](../src/ocs/internal/engine.py) uses
+`skopeo inspect --raw` to leave the tested local images in place. OCS skips
+existing tags and pushes only those with a clear `manifest unknown` response.
+Access errors, generic `not found` messages, timeouts and other uncertain
+responses stop publication. An ordinary build handles Docker and Podman
+pull errors separately. It builds locally without a warning for a missing
+manifest and warns when the registry cannot answer.
+
+**[T]** On 2026-12-29, Skopeo 1.25.2 received `403 Forbidden` when querying
+`components/huub` anonymously. **[O]** How does GHCR respond with the publish
+job's credentials before a package's first push? A 403 does not establish
+that a tag is absent. Check the full package path in the error, the GHCR
+login used by Skopeo and the workflow's package read and write access.
+Retry only after resolving the access problem or confirming that the same
+lookup with CI credentials returns a definite result.
 
 ### Files inside a component image
 
 - `/tree/` is merged into the install tree.
 - `/dev-files/` holds headers and static libraries that only other components need. `ocs` copies them into the build context of those components.
+
+**[V]** In OCS 0.1.0 (2026-12-29), [assembly](../src/ocs/assemble.py) resolves
+images in dependency order. With `--no-build`, all component tags must be
+local before export. The [distribution code](../src/ocs/internal/distribution.py)
+merges directories, rejects file collisions, keeps libraries under each
+component's `lib/minizinc/<component>/`, and normalises permissions. After
+writing `manifest.json` and checking the [ELF files](../src/ocs/internal/elf.py),
+OCS uses one tree for the runtime image, dist image and deterministic archive.
+Each engine has its own tree and archive.
 
 A `Containerfile` never names another local image in `FROM`. That fails when the user's default Docker builder uses the `docker-container` driver, which cannot see local images **[T]**.
 

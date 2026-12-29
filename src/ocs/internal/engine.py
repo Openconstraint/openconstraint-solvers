@@ -1,23 +1,14 @@
-"""Runs docker or podman. No other module calls them."""
+"""Run Docker or Podman and inspect remote manifests without pulling them."""
 
 import os
+import re
 import shutil
 import subprocess
+import sys
 from collections.abc import Callable, Mapping
 from pathlib import Path
 
 NAMES: tuple[str, ...] = ("docker", "podman")
-
-# How the engines and GHCR say that an image is not there. GHCR refuses access to a package that
-# does not exist, so as not to reveal whether it is private.
-ABSENT: tuple[str, ...] = (
-    "manifest unknown",
-    "name unknown",
-    "not found",
-    "denied",
-    "unauthorized",
-    "forbidden",
-)
 
 TAIL_LINES: int = 40
 
@@ -43,11 +34,12 @@ class ContainerEngine:
         self._subprocess_run: Callable[..., subprocess.CompletedProcess[str]] = run
 
     def _try(
-        self, *arguments: str, stderr: int = subprocess.PIPE
+        self, *arguments: str, stderr: int = subprocess.PIPE, executable: str | None = None
     ) -> subprocess.CompletedProcess[str]:
+        program: str = executable or self.name
         try:
             return self._subprocess_run(
-                [self.name, *arguments],
+                [program, *arguments],
                 stdin=subprocess.DEVNULL,
                 stdout=subprocess.PIPE,
                 stderr=stderr,
@@ -55,7 +47,7 @@ class ContainerEngine:
                 errors="replace",
             )
         except FileNotFoundError as error:
-            raise EngineError(f"{self.name} is not installed") from error
+            raise EngineError(f"{program} is not installed") from error
 
     def _run(self, *arguments: str, stderr: int = subprocess.PIPE) -> str:
         completed_process: subprocess.CompletedProcess[str] = self._try(*arguments, stderr=stderr)
@@ -121,9 +113,33 @@ class ContainerEngine:
         completed_process: subprocess.CompletedProcess[str] = self._try("pull", tag)
         if completed_process.returncode == 0:
             return True
-        if any(word in completed_process.stderr.lower() for word in ABSENT):
+        message: str = (completed_process.stdout + completed_process.stderr).strip()
+        if _pull_manifest_unknown(tag, message):
             return False
-        raise EngineError(f"could not pull {tag}: {completed_process.stderr.strip()}")
+        raise EngineError(f"could not pull {tag}: {message}")
+
+    def pull_if_possible(self, tag: str) -> bool:
+        try:
+            return self.pull(tag)
+        except EngineError as error:
+            # Local builds can continue without registry access.
+            print(f"warning: {error}", file=sys.stderr)
+            return False
+
+    def remote_exists(self, tag: str) -> bool:
+        """Inspect the registry directly, even when the tested tag is already local."""
+        result: subprocess.CompletedProcess[str] = self._try(
+            "inspect", "--raw", f"docker://{tag}", executable="skopeo"
+        )
+        if result.returncode == 0:
+            return True
+        message: str = (result.stdout + result.stderr).strip()
+        if _skopeo_manifest_unknown(tag, message):
+            return False
+        raise EngineError(
+            f"cannot confirm registry status for {tag}: {message}\n"
+            "Check the registry login and package read/write permissions before publishing."
+        )
 
     def push(self, tag: str) -> None:
         self._run("push", tag)
@@ -169,3 +185,36 @@ class ContainerEngine:
         if user:
             command += ["--user", user]
         return [*command, tag]
+
+
+def _pull_manifest_unknown(tag: str, message: str) -> bool:
+    """Ignore Docker and Podman progress and error prefixes only on a build."""
+    message = message.removeprefix("Error response from daemon: ")
+    message = message.removeprefix(f"manifest for {tag} not found: ")
+    message = message.removeprefix(f"Trying to pull {tag}...\n")
+    message = message.removeprefix("Error: ")
+    message = message.removeprefix(f"unable to copy from source docker://{tag}: ")
+    message = message.removeprefix(f"initializing source docker://{tag}: ")
+    return _manifest_unknown(tag, message)
+
+
+def _skopeo_manifest_unknown(tag: str, message: str) -> bool:
+    """Only accept an unambiguous answer about the requested manifest."""
+    # Strip known wrappers only. Other errors, even alongside "manifest unknown",
+    # must stop publication. Tags are case-sensitive.
+    log: re.Match[str] | None = re.fullmatch(r'time="[^"]+" level=fatal msg="(.*)"', message)
+    if log:
+        message = log[1].replace(r"\"", '"')
+    # Skopeo 1.25.2 prints "Error:" where older versions printed "Error".
+    prefix: str = "Error:" if message.startswith("Error:") else "Error"
+    message = message.removeprefix(f'{prefix} parsing image name "docker://{tag}": ')
+    return _manifest_unknown(tag, message)
+
+
+def _manifest_unknown(tag: str, message: str) -> bool:
+    repository: str
+    version: str
+    _: str
+    repository, _, version = tag.rpartition("@" if "@" in tag else ":")
+    message = message.removeprefix(f"reading manifest {version} in {repository}: ")
+    return message.lower() in {"manifest unknown", "manifest unknown: manifest unknown"}

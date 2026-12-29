@@ -9,10 +9,11 @@ from typing import TypedDict
 import pytest
 from support import FakeContainerEngine, files_in
 
-from ocs.assemble import CollisionError, assemble, merge_trees, write_archive, write_manifest
-from ocs.base import copy_of
-from ocs.build import BuildError, Project, load_project
+from ocs.assemble import assemble
 from ocs.cli import main
+from ocs.internal.base import copy_of
+from ocs.internal.distribution import CollisionError, merge_trees, write_archive, write_manifest
+from ocs.internal.project import BuildError, Project, load_project
 from ocs.manifest import Source
 
 
@@ -34,9 +35,9 @@ def test_merge_joins_directories(tmp_path: Path) -> None:
 
 
 def test_collision_names_file_and_both_components(tmp_path: Path) -> None:
-    highs: Path = tree(tmp_path, "highs", "lib/libhighs.so.1")
-    scip: Path = tree(tmp_path, "scip", "lib/libhighs.so.1")
-    with pytest.raises(CollisionError, match=r"lib/libhighs\.so\.1.*highs.*scip"):
+    highs: Path = tree(tmp_path, "highs", "bin/solver")
+    scip: Path = tree(tmp_path, "scip", "bin/solver")
+    with pytest.raises(CollisionError, match=r"bin/solver.*highs.*scip"):
         merge_trees({"highs": highs, "scip": scip}, tmp_path / "out")
 
 
@@ -45,10 +46,10 @@ def test_file_and_directory_of_the_same_name_collide(
     tmp_path: Path, order: tuple[str, str]
 ) -> None:
     trees: dict[str, Path] = {
-        "file": tree(tmp_path, "file", "lib/x"),
-        "dir": tree(tmp_path, "dir", "lib/x/y"),
+        "file": tree(tmp_path, "file", "share/x"),
+        "dir": tree(tmp_path, "dir", "share/x/y"),
     }
-    with pytest.raises(CollisionError, match="lib/x "):
+    with pytest.raises(CollisionError, match="share/x "):
         merge_trees({name: trees[name] for name in order}, tmp_path / "out")
 
 
@@ -60,10 +61,39 @@ def test_merge_starts_from_an_empty_directory(tmp_path: Path) -> None:
 
 
 def test_merge_keeps_symlinks(tmp_path: Path) -> None:
-    a: Path = tree(tmp_path, "a", "lib/libx.so.1.2")
-    (a / "lib/libx.so.1").symlink_to("libx.so.1.2")
+    a: Path = tree(tmp_path, "a", "lib/minizinc/a/libx.so.1.2")
+    (a / "lib/minizinc/a/libx.so.1").symlink_to("libx.so.1.2")
     merge_trees({"a": a}, tmp_path / "out")
-    assert os.readlink(tmp_path / "out/lib/libx.so.1") == "libx.so.1.2"
+    assert os.readlink(tmp_path / "out/lib/minizinc/a/libx.so.1") == "libx.so.1.2"
+
+
+def test_solvers_keep_different_copies_of_the_same_library(tmp_path: Path) -> None:
+    highs: Path = tree(tmp_path, "highs", "lib/minizinc/highs/libhighs.so.1")
+    scip: Path = tree(tmp_path, "scip", "lib/minizinc/scip/libhighs.so.1")
+    dest: Path = tmp_path / "out"
+    merge_trees({"highs": highs, "scip": scip}, dest)
+    assert (dest / "lib/minizinc/highs/libhighs.so.1").read_text().startswith("highs:")
+    assert (dest / "lib/minizinc/scip/libhighs.so.1").read_text().startswith("scip:")
+
+
+@pytest.mark.parametrize("library", ["lib/libx.so", "lib/minizinc/other/libx.so"])
+def test_library_cannot_be_shared_or_installed_in_another_solver(
+    tmp_path: Path, library: str
+) -> None:
+    with pytest.raises(BuildError, match="must stay under lib/minizinc/a"):
+        merge_trees({"a": tree(tmp_path, "a", library)}, tmp_path / "out")
+
+
+def test_library_link_cannot_point_into_another_solver(tmp_path: Path) -> None:
+    a: Path = tree(tmp_path, "a", "lib/minizinc/a/libx.so.1")
+    (a / "lib/minizinc/a/libx.so").symlink_to("../b/libx.so.1")
+    with pytest.raises(BuildError, match="must stay under lib/minizinc/a"):
+        merge_trees({"a": a}, tmp_path / "out")
+
+
+def test_component_cannot_replace_the_distribution_manifest(tmp_path: Path) -> None:
+    with pytest.raises(CollisionError, match="manifest.json"):
+        merge_trees({"a": tree(tmp_path, "a", "manifest.json")}, tmp_path / "out")
 
 
 def test_every_user_can_read_the_merged_tree(tmp_path: Path) -> None:
@@ -181,6 +211,7 @@ class TreeEngine(FakeContainerEngine):
     def export(self, tag: str, path: str, dest: Path) -> None:
         if path == "/dev-files":
             return super().export(tag, path, dest)
+        assert path == "/tree" and self.exists(tag)
         name: str = self._name(tag)
         (dest / "bin").mkdir(parents=True)
         (dest / "bin" / name).write_bytes(self.program if name == "minizinc" else b"text")

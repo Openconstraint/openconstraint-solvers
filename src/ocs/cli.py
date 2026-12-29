@@ -5,11 +5,13 @@ import subprocess
 import sys
 from pathlib import Path
 
-from ocs.assemble import NAME, CollisionError, archive_path, assemble
-from ocs.base import BaseImageError, update
-from ocs.build import Build, BuildError, Project, load_project
-from ocs.containerengine import NAMES, ContainerEngine, EngineError, default_engine
+from ocs.assemble import assemble
+from ocs.build import Build
+from ocs.internal.base import BaseImageError, update
+from ocs.internal.distribution import NAME, CollisionError, archive_path
+from ocs.internal.engine import NAMES, ContainerEngine, EngineError, default_engine
 from ocs.internal.licenses import verify_component
+from ocs.internal.project import BuildError, Project, load_project
 from ocs.internal.sources import SourceError
 from ocs.manifest import (
     Component,
@@ -19,6 +21,7 @@ from ocs.manifest import (
     load_components,
     load_toolchain,
 )
+from ocs.publish import publish
 
 
 def _find_root() -> Path:
@@ -54,11 +57,19 @@ def _build(args: argparse.Namespace) -> int:
     order: list[str] = build_order(project.components, wanted)
     engine: ContainerEngine = ContainerEngine(args.engine)
     engine.verify()
-    build: Build = Build(project, engine, push=args.push)
+    build: Build = Build(project, engine)
     name: str
     for name in order:
         if name in wanted:
             build.build_component(name, rebuild=args.rebuild)
+    return 0
+
+
+def _publish(args: argparse.Namespace) -> int:
+    project: Project = load_project(_find_root())
+    engine: ContainerEngine = ContainerEngine(args.engine)
+    engine.verify()
+    publish(project, engine)
     return 0
 
 
@@ -125,15 +136,19 @@ def _parser() -> argparse.ArgumentParser:
         "build", help="build components, or reuse existing images"
     )
     build.add_argument("names", nargs="*", metavar="name", help="default: all components")
-    mode: argparse._MutuallyExclusiveGroup = build.add_mutually_exclusive_group()
-    mode.add_argument("--push", action="store_true", help="publish the images")
-    mode.add_argument(
+    build.add_argument(
         "--rebuild",
         action="store_true",
         help="rebuild selected components without image or layer caches",
     )
     _add_engine(build)
     build.set_defaults(run=_build)
+
+    publish_: argparse.ArgumentParser = commands.add_parser(
+        "publish", help="publish the complete set of tested local components (needs skopeo)"
+    )
+    _add_engine(publish_)
+    publish_.set_defaults(run=_publish)
 
     assemble_: argparse.ArgumentParser = commands.add_parser(
         "assemble", help="make the images and the archive"

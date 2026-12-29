@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 from elftools.elf.elffile import ELFFile
 
-from ocs.elf import ElfInfo, check_tree, elf_problems, read_elf
+from ocs.internal.elf import ElfInfo, check_tree, elf_problems, read_elf
 
 GLIBC: tuple[str, ...] = ("libc.so.6", "libm.so.6", "ld-linux-x86-64.so.2")
 

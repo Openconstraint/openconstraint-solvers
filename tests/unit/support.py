@@ -9,7 +9,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import NoReturn, TypedDict, Unpack
 
-from ocs.containerengine import ContainerEngine, EngineError
+from ocs.internal.engine import ContainerEngine, EngineError
 
 SOLVER_KEYS: set[str] = {"id", "capabilities", "time_limit_grace"}
 SOURCE_KEYS: set[str] = {
@@ -229,7 +229,7 @@ class FakeContainerEngine(ContainerEngine):
         self.uncached: list[str] = []
         self.pulls: list[str] = []
         self.pushed: list[str] = []
-        self.contexts: dict[str, list[str]] = {}
+        self.contexts: dict[str, dict[str, bytes]] = {}
         self.build_args: dict[str, Mapping[str, str] | None] = {}
 
     @staticmethod
@@ -264,14 +264,26 @@ class FakeContainerEngine(ContainerEngine):
         self.built.append(name)
         if no_cache:
             self.uncached.append(name)
-        self.contexts[name] = files_in(context)
+        self.contexts[name] = {file: (context / file).read_bytes() for file in files_in(context)}
         self.build_args[name] = build_args
         self.local.add(name)
 
     def push(self, tag: str) -> None:
-        self.pushed.append(self._name(tag))
+        self.pushed.append(tag)
 
     def export(self, tag: str, path: str, dest: Path) -> None:
         assert self.exists(tag) and path == "/dev-files"
         (dest / "lib").mkdir(parents=True)
         (dest / "lib" / f"lib{self._name(tag)}.a").write_text("x")
+
+
+def add_rust(root: Path, license: str = "MIT") -> None:
+    """A component "rusty" with one crate, "alpha"."""
+    cache: Path = root / ".ocs" / "sources"
+    path: Path = write_rust(
+        root / "components",
+        cache,
+        {"alpha": make_crate("alpha", license=license)},
+        directory="rusty",
+    )
+    (path / "Containerfile").write_text("FROM scratch\n")

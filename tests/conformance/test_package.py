@@ -14,9 +14,9 @@ import checkers
 import pytest
 from conftest import MODELS, CreateTestTarget
 
-from ocs.assemble import NAME
-from ocs.build import Project
-from ocs.containerengine import ContainerEngine
+from ocs.internal.distribution import NAME
+from ocs.internal.engine import ContainerEngine
+from ocs.internal.project import Project
 from ocs.manifest import Component, Source
 from ocs.runner import ContainerTarget, Result, TreeTarget
 

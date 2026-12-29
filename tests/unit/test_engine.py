@@ -4,7 +4,7 @@ from typing import NoReturn, TypedDict, Unpack
 
 import pytest
 
-from ocs.containerengine import ContainerEngine, EngineError, default_engine
+from ocs.internal.engine import ContainerEngine, EngineError, default_engine
 
 REAL_DOCKER: str = "Engine;containerd;runc;docker-init;"
 PODMAN_AS_DOCKER: str = "Podman Engine;Conmon;OCI Runtime (crun);Engine;"
@@ -156,23 +156,109 @@ def test_exists() -> None:
     assert not ContainerEngine("podman", run=FakeRun(image="exit 1")).exists("demo:1")
 
 
+def test_registry_inspection_never_pulls_a_local_tag() -> None:
+    tag: str = "ghcr.io/example/demo:1"
+    run: FakeRun = FakeRun()
+    assert ContainerEngine("docker", run=run).remote_exists(tag)
+    assert run.commands == [["skopeo", "inspect", "--raw", f"docker://{tag}"]]
+
+
+def test_only_a_confirmed_missing_manifest_allows_publication() -> None:
+    tag: str = "ghcr.io/example/demo:1"
+    message: str = (
+        r'time="2026-12-29T12:00:00Z" level=fatal msg="Error parsing image name '
+        rf'\"docker://{tag}\": reading manifest 1 in ghcr.io/example/demo: manifest unknown"'
+    )
+    run: FakeRun = FakeRun(inspect=f"printf '%s' '{message}' >&2; exit 1")
+    assert not ContainerEngine("podman", run=run).remote_exists(tag)
+    with pytest.raises(EngineError, match="demo:2"):
+        ContainerEngine("docker", run=run).remote_exists("ghcr.io/example/demo:2")
+
+
+def test_skopeo_1_25_2_confirms_only_the_requested_ghcr_manifest() -> None:
+    tag: str = "ghcr.io/astral-sh/uv:ocs-missing-20261229"
+    message: str = (
+        f'Error: parsing image name "docker://{tag}": '
+        "reading manifest ocs-missing-20261229 in ghcr.io/astral-sh/uv: manifest unknown"
+    )
+    run: FakeRun = FakeRun(inspect=f"printf '%s' '{message}' >&2; exit 2")
+    engine: ContainerEngine = ContainerEngine("docker", run=run)
+    assert not engine.remote_exists(tag)
+    with pytest.raises(EngineError):
+        engine.remote_exists(tag.replace("ocs-missing", "OCS-MISSING"))
+
+
+@pytest.mark.parametrize(
+    "answer",
+    [
+        "401",
+        "403 Forbidden",
+        "unauthorized",
+        "error from registry: denied",
+        "not found",
+        "name unknown",
+        "i/o timeout",
+        "503 Service Unavailable",
+        "403 Forbidden: manifest unknown",
+        "manifest unknown\nunauthorized",
+        "reading manifest 2 in ghcr.io/example/demo: manifest unknown",
+        'Error: parsing image name "docker://ghcr.io/example/demo:1": '
+        "reading manifest 1 in ghcr.io/example/other: manifest unknown",
+        'Error: parsing image name "docker://ghcr.io/example/demo:1": '
+        "fetching manifest 1 in ghcr.io/example/demo: Requesting bearer token: "
+        "received unexpected HTTP status: 403 Forbidden",
+    ],
+)
+def test_uncertain_registry_response_cannot_authorise_a_push(answer: str) -> None:
+    script: str = f"printf '%s' '{answer}' >&2; exit 1"
+    run: FakeRun = FakeRun(inspect=script, pull=script)
+    engine: ContainerEngine = ContainerEngine("docker", run=run)
+    with pytest.raises(EngineError, match="package read/write permissions"):
+        engine.remote_exists("ghcr.io/example/demo:1")
+    with pytest.raises(EngineError, match="could not pull"):
+        engine.pull("ghcr.io/example/demo:1")
+
+
 def test_pull_says_whether_the_registry_has_the_image() -> None:
     assert ContainerEngine("docker", run=FakeRun()).pull("demo:1")
-    answer: str
-    for answer in (
-        "manifest unknown",
-        "error from registry: denied",
-        "Requesting bearer token: received unexpected HTTP status: 403 Forbidden",  # Podman, GHCR
-    ):
-        assert not ContainerEngine("docker", run=FakeRun(pull=f"echo '{answer}' >&2; exit 1")).pull(
-            "demo:1"
-        )
+    run: FakeRun = FakeRun(pull="echo 'manifest unknown' >&2; exit 1")
+    assert not ContainerEngine("docker", run=run).pull("demo:1")
 
 
-def test_unexpected_pull_failure_is_not_mistaken_for_an_absent_image() -> None:
-    run: FakeRun = FakeRun(pull="echo '503 Service Unavailable' >&2; exit 1")
-    with pytest.raises(EngineError, match="503"):
-        ContainerEngine("docker", run=run).pull("demo:1")
+@pytest.mark.parametrize(
+    ("name", "tag", "message"),
+    [
+        (
+            "docker",
+            "ghcr.io/astral-sh/uv:ocs-missing-20261229",
+            "Error response from daemon: manifest unknown",
+        ),
+        (
+            "docker",
+            "quay.io/pypa/manylinux_2_28_x86_64:ocs-missing-20261229",
+            "Error response from daemon: manifest for {tag} not found: "
+            "manifest unknown: manifest unknown",
+        ),
+        (
+            "podman",
+            "ghcr.io/astral-sh/uv:ocs-missing-20261229",
+            "Trying to pull {tag}...\n"
+            "Error: unable to copy from source docker://{tag}: "
+            "initializing source docker://{tag}: "
+            "reading manifest ocs-missing-20261229 in ghcr.io/astral-sh/uv: manifest unknown",
+        ),
+    ],
+)
+def test_missing_pull_is_quiet_but_cannot_authorise_publication(
+    name: str, tag: str, message: str, capsys: pytest.CaptureFixture[str]
+) -> None:
+    # Docker 29.10.2 and Podman 6.2.1 report missing tags differently from Skopeo.
+    script: str = f"printf '%s' '{message.format(tag=tag)}' >&2; exit 1"
+    engine: ContainerEngine = ContainerEngine(name, run=FakeRun(pull=script, inspect=script))
+    assert not engine.pull_if_possible(tag)
+    assert capsys.readouterr().err == ""
+    with pytest.raises(EngineError):
+        engine.remote_exists(tag)
 
 
 def test_failed_push_is_an_error() -> None:
@@ -203,7 +289,7 @@ def test_export_removes_container_when_copy_fails(tmp_path: Path) -> None:
 def test_default_engine(monkeypatch: pytest.MonkeyPatch) -> None:
     installed: set[str] = {"docker", "podman"}
     monkeypatch.setattr(
-        "ocs.containerengine.shutil.which", lambda name: name if name in installed else None
+        "ocs.internal.engine.shutil.which", lambda name: name if name in installed else None
     )
     monkeypatch.setenv("OCS_ENGINE", "docker")
     assert default_engine() == "docker"

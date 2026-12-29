@@ -8,9 +8,9 @@ from typing import Protocol, TypedDict, Unpack
 import brute_force
 import pytest
 
-from ocs.assemble import NAME, archive_path
-from ocs.build import Project, load_project
-from ocs.containerengine import ContainerEngine, default_engine
+from ocs.internal.distribution import NAME, archive_path
+from ocs.internal.engine import ContainerEngine, default_engine
+from ocs.internal.project import Project, load_project
 from ocs.manifest import Component, Solver
 from ocs.runner import ContainerTarget, Result, TreeTarget
 

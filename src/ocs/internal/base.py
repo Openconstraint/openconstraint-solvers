@@ -7,9 +7,8 @@ from http.client import HTTPException, HTTPResponse
 from pathlib import Path
 from urllib.request import urlopen
 
-from ocs.build import pull_if_possible
-from ocs.containerengine import ContainerEngine
-from ocs.keys import IMAGE
+from ocs.internal.engine import ContainerEngine
+from ocs.internal.keys import IMAGE
 from ocs.manifest import load_toolchain
 
 # The upstream tag that `update` follows. A new Debian release is our decision, not an update.
@@ -48,7 +47,7 @@ def find(image: str, engine: ContainerEngine) -> str:
     for name in (copy, image):
         if engine.exists(name):
             return name
-    return copy if pull_if_possible(engine, copy) else image
+    return copy if engine.pull_if_possible(copy) else image
 
 
 def _skopeo(run: Run, *arguments: str) -> subprocess.CompletedProcess[str]:

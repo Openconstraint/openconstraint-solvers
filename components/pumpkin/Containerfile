@@ -1,44 +1,71 @@
 # check=skip=InvalidDefaultArgInFrom
 ARG BUILD_IMAGE
 FROM ${BUILD_IMAGE} AS build
-ARG JOBS=4
-COPY sources/ /sources/
-COPY vendor/ /vendor/
-COPY files/ /files/
-# Rust comes from its own pinned archive. Its COPYRIGHT-library.html covers the standard library,
-# which is linked into the solver.
-# Cargo builds from /vendor alone: the crates of Pumpkin's lock file are there, and fnv, which
-# Pumpkin takes from git, is put there too.
-# Rust links libgcc_s, which is not a part of glibc. The linker script of that name in /static
-# makes it link the static libgcc instead.
-RUN mkdir -p /rust-dist /src /cargo /static /vendor/fnv \
+
+# Install the pinned Rust toolchain. COPYRIGHT-library.html covers the linked standard library.
+COPY sources/rust.tar.gz /sources/
+RUN mkdir -p /rust-dist \
  && tar -xzf /sources/rust.tar.gz -C /rust-dist --strip-components=1 \
  && /rust-dist/install.sh --prefix=/rust --disable-ldconfig \
       --components=rustc,cargo,rust-std-x86_64-unknown-linux-gnu \
- && rm -rf /rust-dist \
- && for lib in gcc gcc_eh; do ln -s "$(gcc -print-file-name=lib${lib}.a)" /static/ || exit 1; done \
- && echo 'INPUT(-lgcc_eh -lgcc)' > /static/libgcc_s.so \
- && tar -xzf /sources/pumpkin.tar.gz -C /src --strip-components=1 \
+ && rm -rf /rust-dist
+ENV PATH=/rust/bin:$PATH
+
+# Redirect Rust's libgcc_s request to the static GCC libraries.
+RUN set -eux; \
+    mkdir -p /static; \
+    for lib in libgcc.a libgcc_eh.a; do \
+        archive=$(gcc -print-file-name="$lib"); \
+        test -f "$archive"; \
+        ln -s "$archive" /static/; \
+    done; \
+    echo 'INPUT(-lgcc_eh -lgcc)' > /static/libgcc_s.so
+ENV RUSTFLAGS="-L native=/static -C link-arg=-Wl,--as-needed"
+
+# OCS stages the crates.io packages in /vendor. Add the pinned Git dependency there too.
+COPY sources/pumpkin.tar.gz sources/rust-fnv.tar.gz /sources/
+COPY vendor/ /vendor/
+WORKDIR /src
+ENV CARGO_HOME=/cargo CARGO_NET_OFFLINE=true
+RUN mkdir -p /cargo /vendor/fnv \
+ && tar -xzf /sources/pumpkin.tar.gz --strip-components=1 \
  && tar -xzf /sources/rust-fnv.tar.gz -C /vendor/fnv --strip-components=1 \
  && echo '{"files":{}}' > /vendor/fnv/.cargo-checksum.json \
  && printf '%s\n' \
-      '[source.crates-io]' 'replace-with = "vendored"' \
+      '[source.crates-io]' \
+      'replace-with = "vendored"' \
       '[source."git+https://github.com/servo/rust-fnv?branch=main"]' \
-      'git = "https://github.com/servo/rust-fnv"' 'branch = "main"' 'replace-with = "vendored"' \
-      '[source.vendored]' 'directory = "/vendor"' > /cargo/config.toml
-ENV PATH=/rust/bin:$PATH CARGO_HOME=/cargo CARGO_NET_OFFLINE=true \
-    RUSTFLAGS="-L native=/static -C link-arg=-Wl,--as-needed"
-# NO_CHECKERS leaves out C programs that only Pumpkin's own tests use. LINKED lists the solver's
-# dependency tree, with what runs only during the build. The tests check that each has its notice.
-RUN cd /src \
- && NO_CHECKERS=true cargo build --release --locked -j "${JOBS}" -p pumpkin-solver \
- && install -D -t /tree/bin target/release/pumpkin-solver && strip /tree/bin/pumpkin-solver \
- && /tree/bin/pumpkin-solver --version | grep -q '0\.5\.0' \
- && mkdir -p /tree/share/minizinc/pumpkin /tree/licenses/pumpkin \
- && cp -r minizinc/lib/. /tree/share/minizinc/pumpkin/ \
- && install -D -m 644 -t /tree/share/minizinc/solvers /files/pumpkin.msc \
- && cargo tree --locked -p pumpkin-solver -e normal --prefix none -f '{p}' > /tmp/linked \
- && sed 's/ (\*)$//' /tmp/linked | sort -u > /tree/licenses/pumpkin/LINKED
+      'git = "https://github.com/servo/rust-fnv"' \
+      'branch = "main"' \
+      'replace-with = "vendored"' \
+      '[source.vendored]' \
+      'directory = "/vendor"' > /cargo/config.toml
+
+# Compile and install in one layer so Cargo's target directory stays out of the cache.
+# NO_CHECKERS skips C programs used only by Pumpkin's tests.
+# The package tests use LINKED to check that each dependency has a notice.
+COPY files/pumpkin.msc /files/
+ARG JOBS=4
+RUN set -eux; \
+    install_solver() { \
+        install -D -t /tree/bin target/release/pumpkin-solver; \
+        strip /tree/bin/pumpkin-solver; \
+        /tree/bin/pumpkin-solver --version > target/version; \
+        grep -q '0\.5\.0' target/version; \
+        mkdir -p /tree/share/minizinc/pumpkin; \
+        cp -r minizinc/lib/. /tree/share/minizinc/pumpkin/; \
+        install -D -m 644 -t /tree/share/minizinc/solvers /files/pumpkin.msc; \
+    }; \
+    write_linked_report() { \
+        mkdir -p /tree/licenses/pumpkin; \
+        cargo tree --locked -p pumpkin-solver -e normal --prefix none -f '{p}' > target/linked; \
+        sed -i 's/ (\*)$//' target/linked; \
+        sort -u target/linked > /tree/licenses/pumpkin/LINKED; \
+    }; \
+    NO_CHECKERS=true cargo build --release --locked -j "$JOBS" -p pumpkin-solver; \
+    install_solver; \
+    write_linked_report; \
+    rm -rf target
 
 FROM scratch
 COPY --from=build /tree/ /tree/

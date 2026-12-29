@@ -12,15 +12,14 @@ from support import (
     make_crate,
     make_tar,
     sha256,
-    write,
     write_rust,
     write_toolchain,
 )
 
 from ocs.cli import main
-from ocs.crates import allows, crate_problems, locked_crates, vendor, write_crate_licenses
+from ocs.internal.sources import SourceError
+from ocs.internal.strategies.rust import Crate, Rust, allows, check_dependencies, locked_crates
 from ocs.manifest import Component, Toolchain, load_component, load_toolchain
-from ocs.sources import SourceError
 
 ALLOWED: set[str] = {"MIT", "Apache-2.0", "MPL-2.0", "Zlib", "Unicode-3.0"}
 
@@ -43,10 +42,15 @@ def component(
     return load_component(path)
 
 
-def problems_of(tmp_path: Path, cache: Path, loaded: Component) -> list[str]:
+def read_crates(loaded: Component, cache: Path) -> list[Crate]:
+    return locked_crates(loaded, {"demo": cache / loaded.sources[0].sha256})
+
+
+def check_crates(tmp_path: Path, cache: Path, loaded: Component) -> Rust:
     path: Path = write_toolchain(tmp_path, allowed_licenses=sorted(ALLOWED))
     toolchain: Toolchain = load_toolchain(path)
-    return crate_problems(loaded, toolchain, cache)
+    archives: dict[str, Path] = {"demo": cache / loaded.sources[0].sha256}
+    return check_dependencies(loaded, archives, toolchain, cache)
 
 
 @pytest.mark.parametrize(
@@ -56,6 +60,15 @@ def problems_of(tmp_path: Path, cache: Path, loaded: Component) -> list[str]:
         ("MIT/Apache-2.0", True),  # the old spelling of OR
         ("Unlicense OR MIT", True),
         ("Apache-2.0 WITH LLVM-exception", True),  # an exception only adds permissions
+        ("MIT WITH", False),
+        ("MIT WITH (", False),
+        ("MIT WITH )", False),
+        ("MIT WITH AND", False),
+        ("MIT WITH OR", False),
+        ("MIT WITH WITH", False),
+        ("MIT OR (MIT WITH OR)", False),
+        ("MIT OR (GPL-3.0-only AND MIT)", True),
+        ("GPL-3.0-only AND MIT OR Apache-2.0", True),
         ("(MIT OR Apache-2.0) AND Unicode-3.0", True),
         ("MIT OR Apache-2.0 AND GPL-3.0-only", True),  # AND binds more than OR
         ("(MIT OR Apache-2.0) AND GPL-3.0-only", False),
@@ -74,19 +87,13 @@ def test_allows(expression: str, expected: bool) -> None:
 def test_locked_crates_are_those_from_the_registry(tmp_path: Path, cache: Path) -> None:
     crates: dict[str, bytes] = {"beta": make_crate("beta"), "alpha": make_crate("alpha")}
     loaded: Component = component(tmp_path, cache, crates)
-    assert [c.directory for c in locked_crates(loaded, cache)] == ["alpha-1.0.0", "beta-1.0.0"]
-
-
-def test_native_component_has_no_crates(tmp_path: Path, cache: Path) -> None:
-    loaded: Component = load_component(write(tmp_path))
-    assert locked_crates(loaded, cache) == []
-    write_crate_licenses(loaded, cache, tmp_path / "licenses")
-    assert not (tmp_path / "licenses").exists()
+    assert [c.directory for c in read_crates(loaded, cache)] == ["alpha-1.0.0", "beta-1.0.0"]
 
 
 def test_vendor_writes_what_cargo_expects(tmp_path: Path, cache: Path) -> None:
     data: bytes = make_crate("alpha")
-    vendor(component(tmp_path, cache, {"alpha": data}), cache, tmp_path / "vendor")
+    loaded: Component = component(tmp_path, cache, {"alpha": data})
+    check_crates(tmp_path, cache, loaded).prepare_dependencies(tmp_path / "vendor")
     directory: Path = tmp_path / "vendor" / "alpha-1.0.0"
     assert (directory / "src/lib.rs").is_file()
     written: str = (directory / ".cargo-checksum.json").read_text()
@@ -100,9 +107,9 @@ def test_crates_are_downloaded(
     loaded: Component = component(tmp_path, cache, {"alpha": data})
     (cache / sha256(data)).unlink()
     url: str = server.url + "/{name}/{name}-{version}.crate"
-    monkeypatch.setattr("ocs.crates.URL", url)
+    monkeypatch.setattr("ocs.internal.strategies.rust.URL", url)
     server.files["/alpha/alpha-1.0.0.crate"] = data
-    vendor(loaded, cache, tmp_path / "vendor")
+    check_crates(tmp_path, cache, loaded)
     assert server.requests == ["/alpha/alpha-1.0.0.crate"]
 
 
@@ -112,17 +119,17 @@ def test_wrong_checksum_is_refused(
     data: bytes = make_crate("alpha")
     loaded: Component = component(tmp_path, cache, {"alpha": data})
     (cache / sha256(data)).unlink()
-    monkeypatch.setattr("ocs.crates.URL", server.url + "/{name}-{version}.crate")
+    monkeypatch.setattr("ocs.internal.strategies.rust.URL", server.url + "/{name}-{version}.crate")
     server.files["/alpha-1.0.0.crate"] = make_crate("alpha", license="Apache-2.0")
     with pytest.raises(SourceError, match=f"expected {sha256(data)}"):
-        vendor(loaded, cache, tmp_path / "vendor")
+        check_crates(tmp_path, cache, loaded)
 
 
 def test_a_crate_cannot_write_into_another_directory(tmp_path: Path, cache: Path) -> None:
     data: bytes = make_tar("beta-1.0.0", {"src/lib.rs": b""})  # listed as alpha
     loaded: Component = component(tmp_path, cache, {"alpha": data})
     with pytest.raises(SourceError, match="alpha-1.0.0"):
-        vendor(loaded, cache, tmp_path / "vendor")
+        check_crates(tmp_path, cache, loaded)
 
 
 @pytest.mark.parametrize(("commit", "pinned"), [("a" * 40, True), ("f" * 40, False)])
@@ -134,10 +141,10 @@ def test_git_dependency_needs_a_pinned_source(
     extra += f'source = "git+https://example.org/fnv?branch=main#{commit}"\n'
     loaded: Component = component(tmp_path, cache, {}, extra_lock=extra)
     if pinned:
-        assert locked_crates(loaded, cache) == []
+        assert read_crates(loaded, cache) == []
     else:
         with pytest.raises(SourceError, match="fnv.*no \\[\\[source\\]\\]"):
-            locked_crates(loaded, cache)
+            read_crates(loaded, cache)
 
 
 def test_unknown_registry_is_refused(tmp_path: Path, cache: Path) -> None:
@@ -145,14 +152,38 @@ def test_unknown_registry_is_refused(tmp_path: Path, cache: Path) -> None:
     extra += 'source = "registry+https://example.org/index"\n'
     loaded: Component = component(tmp_path, cache, {}, extra_lock=extra)
     with pytest.raises(SourceError, match="odd.*example.org"):
-        locked_crates(loaded, cache)
+        read_crates(loaded, cache)
+
+
+@pytest.mark.parametrize("checksum", ['"abc"', "42"])
+def test_invalid_checksum_in_lock_file(tmp_path: Path, cache: Path, checksum: str) -> None:
+    extra: str = '\n[[package]]\nname = "alpha"\nversion = "1.0.0"\n'
+    extra += f'source = "{REGISTRY}"\nchecksum = {checksum}\n'
+    loaded: Component = component(tmp_path, cache, {}, extra_lock=extra)
+    with pytest.raises(SourceError, match="Cargo.lock.*bad entry"):
+        read_crates(loaded, cache)
+
+
+def test_conflicting_crate_pins_are_rejected(tmp_path: Path, cache: Path) -> None:
+    extra: str = '\n[[package]]\nname = "alpha"\nversion = "1.0.0"\n'
+    extra += f'source = "{REGISTRY}"\nchecksum = "{"0" * 64}"\n'
+    loaded: Component = component(tmp_path, cache, {"alpha": make_crate("alpha")}, extra_lock=extra)
+    with pytest.raises(SourceError, match="conflicting checksums for alpha-1.0.0"):
+        read_crates(loaded, cache)
+
+
+def test_invalid_crate_manifest_names_the_file(tmp_path: Path, cache: Path) -> None:
+    data: bytes = make_crate("alpha", files={"Cargo.toml": b"[broken"})
+    loaded: Component = component(tmp_path, cache, {"alpha": data})
+    with pytest.raises(SourceError, match="alpha-1.0.0/Cargo.toml"):
+        check_crates(tmp_path, cache, loaded)
 
 
 def test_lock_file_must_be_in_the_archive(tmp_path: Path, cache: Path) -> None:
     path: Path = write_rust(tmp_path / "components", cache, {}) / "sources.lock.toml"
     path.write_text(path.read_text().replace('"Cargo.lock"', '"rust/Cargo.lock"'))
     with pytest.raises(SourceError, match="rust/Cargo.lock is not in the archive"):
-        locked_crates(load_component(path.parent), cache)
+        read_crates(load_component(path.parent), cache)
 
 
 @pytest.mark.parametrize(
@@ -164,9 +195,8 @@ def test_forbidden_licence_is_a_problem(
 ) -> None:
     crates: dict[str, bytes] = {"alpha": make_crate("alpha", license=license)}
     loaded: Component = component(tmp_path, cache, crates)
-    problem: str
-    (problem,) = problems_of(tmp_path, cache, loaded)
-    assert "demo: crate alpha-1.0.0" in problem and message in problem
+    with pytest.raises(SourceError, match=f"demo: crate alpha-1.0.0.*{message}"):
+        check_crates(tmp_path, cache, loaded)
 
 
 @pytest.mark.parametrize(
@@ -187,7 +217,8 @@ def test_missing_licence_text_is_a_problem(
     tmp_path: Path, cache: Path, files: dict[str, bytes]
 ) -> None:
     loaded: Component = component(tmp_path, cache, {"alpha": make_crate("alpha", files=files)})
-    assert problems_of(tmp_path, cache, loaded) == ["demo: crate alpha-1.0.0 has no licence text"]
+    with pytest.raises(SourceError, match="demo: crate alpha-1.0.0 has no licence text"):
+        check_crates(tmp_path, cache, loaded)
 
 
 @pytest.mark.parametrize(
@@ -196,20 +227,19 @@ def test_missing_licence_text_is_a_problem(
 def test_licence_text_is_found(tmp_path: Path, cache: Path, name: str) -> None:
     crates: dict[str, bytes] = {"alpha": make_crate("alpha", files={name: LICENSE})}
     loaded: Component = component(tmp_path, cache, crates)
-    assert problems_of(tmp_path, cache, loaded) == []
+    check_crates(tmp_path, cache, loaded)
 
 
 def test_unlinked_crate_needs_no_licence_text(tmp_path: Path, cache: Path) -> None:
     crates: dict[str, bytes] = {"alpha": make_crate("alpha", files={})}
     loaded: Component = component(tmp_path, cache, crates, unlinked_crates=("alpha",))
-    assert problems_of(tmp_path, cache, loaded) == []
+    check_crates(tmp_path, cache, loaded)
 
 
 def test_unlinked_crate_must_be_in_the_lock_file(tmp_path: Path, cache: Path) -> None:
     loaded: Component = component(tmp_path, cache, {}, unlinked_crates=("gone",))
-    assert problems_of(tmp_path, cache, loaded) == [
-        "demo: unlinked_crates names gone, which is not in the lock file"
-    ]
+    with pytest.raises(SourceError, match="unlinked_crates names gone"):
+        check_crates(tmp_path, cache, loaded)
 
 
 def test_crate_licences_are_written(tmp_path: Path, cache: Path) -> None:
@@ -220,7 +250,8 @@ def test_crate_licences_are_written(tmp_path: Path, cache: Path) -> None:
     }
     loaded: Component = component(tmp_path, cache, crates, unlinked_crates=("unused",))
     dest: Path = tmp_path / "licenses"
-    write_crate_licenses(loaded, cache, dest)
+    dest.mkdir()
+    check_crates(tmp_path, cache, loaded).write_notices(dest)
     assert files_in(dest) == [
         "CRATES",
         "crates/alpha-1.0.0/LICENSE-MIT",
@@ -237,7 +268,7 @@ def test_malformed_lock_entry_is_refused(tmp_path: Path, cache: Path, name: str)
     extra += f'source = "{REGISTRY}"\nchecksum = "{"0" * 64}"\n'
     loaded: Component = component(tmp_path, cache, {}, extra_lock=extra)
     with pytest.raises(SourceError, match="lock file has a bad entry"):
-        locked_crates(loaded, cache)
+        read_crates(loaded, cache)
 
 
 def test_licenses_command_reports_every_crate_problem(
@@ -254,4 +285,4 @@ def test_licenses_command_reports_every_crate_problem(
     assert main(["licenses"]) == 1
     errors: str = capsys.readouterr().err
     assert "alpha: crate alpha-1.0.0" in errors
-    assert "beta: crate fnv-1.0.7" in errors
+    assert "beta: Cargo.lock: crate fnv-1.0.7" in errors

@@ -3,14 +3,14 @@
 import argparse
 import subprocess
 import sys
-import tempfile
 from pathlib import Path
 
-from ocs import crates, sources
 from ocs.assemble import NAME, CollisionError, archive_path, assemble
 from ocs.base import BaseImageError, update
-from ocs.build import BuildError, Project, build_component, load_project
+from ocs.build import Build, BuildError, Project, load_project
 from ocs.containerengine import NAMES, ContainerEngine, EngineError, default_engine
+from ocs.internal.licenses import verify_component
+from ocs.internal.sources import SourceError
 from ocs.manifest import (
     Component,
     ManifestError,
@@ -38,14 +38,10 @@ def _licenses(args: argparse.Namespace) -> int:
     component: Component
     for component in load_components(root / "components").values():
         print(f"{component.name} {component.version}: {', '.join(component.licenses)}")
-        problems += sources.license_problems(component, toolchain)
-        directory: str
-        with tempfile.TemporaryDirectory() as directory:
-            try:
-                sources.extract_licenses(component, cache, Path(directory))
-                problems += crates.crate_problems(component, toolchain, cache)
-            except sources.SourceError as error:
-                problems.append(str(error))
+        try:
+            verify_component(component, toolchain, cache)
+        except SourceError as error:
+            problems.append(str(error))
     problem: str
     for problem in problems:
         print(f"error: {problem}", file=sys.stderr)
@@ -54,14 +50,15 @@ def _licenses(args: argparse.Namespace) -> int:
 
 def _build(args: argparse.Namespace) -> int:
     project: Project = load_project(_find_root())
-    wanted: list[str] | dict[str, Component] = args.names or project.components
+    wanted: set[str] = set(args.names or project.components)
     order: list[str] = build_order(project.components, wanted)
     engine: ContainerEngine = ContainerEngine(args.engine)
     engine.verify()
+    build: Build = Build(project, engine, push=args.push)
     name: str
     for name in order:
         if name in wanted:
-            build_component(project, name, engine, push=args.push)
+            build.build_component(name, rebuild=args.rebuild)
     return 0
 
 
@@ -128,7 +125,13 @@ def _parser() -> argparse.ArgumentParser:
         "build", help="build components, or reuse existing images"
     )
     build.add_argument("names", nargs="*", metavar="name", help="default: all components")
-    build.add_argument("--push", action="store_true", help="publish the images")
+    mode: argparse._MutuallyExclusiveGroup = build.add_mutually_exclusive_group()
+    mode.add_argument("--push", action="store_true", help="publish the images")
+    mode.add_argument(
+        "--rebuild",
+        action="store_true",
+        help="rebuild selected components without image or layer caches",
+    )
     _add_engine(build)
     build.set_defaults(run=_build)
 
@@ -159,7 +162,7 @@ def _parser() -> argparse.ArgumentParser:
 
 ERRORS: tuple[type[Exception], ...] = (
     ManifestError,
-    sources.SourceError,
+    SourceError,
     EngineError,
     BuildError,
     CollisionError,

@@ -86,11 +86,19 @@ def test_build_is_offline_on_both_engines(name: str) -> None:
     (command,) = run.called("build")
     assert command[0] == name
     assert has(command, "--network", "none")
+    assert "--no-cache" not in command
     assert has(command, "-f", "/work/context/Containerfile")
     assert has(command, "-t", "demo:1")
     assert has(command, "--target", "dist")
     assert has(command, "--build-arg", "JOBS=4")
     assert command[-1] == "/work/context"
+
+
+@pytest.mark.parametrize("name", ["docker", "podman"])
+def test_rebuild_disables_layer_cache(name: str) -> None:
+    run: FakeRun = FakeRun()
+    ContainerEngine(name, run=run).build(Path("/c"), "demo:1", no_cache=True)
+    assert "--no-cache" in run.called("build")[0]
 
 
 def test_only_docker_gets_load() -> None:

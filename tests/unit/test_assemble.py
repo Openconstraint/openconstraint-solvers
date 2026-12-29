@@ -137,7 +137,7 @@ def test_manifest_lists_components_and_sources(root: Path) -> None:
     manifest: Manifest = json.loads((root / "manifest.json").read_text())
     assert (manifest["schema"], manifest["version"]) == (1, "2026.12.0")
     assert manifest["platform"] == "linux-amd64"
-    assert [c["name"] for c in manifest["components"]] == ["bad", "cbc", "minizinc"]
+    assert [c["name"] for c in manifest["components"]] == ["alpha", "cbc", "minizinc"]
     cbc: dict[str, object] = manifest["components"][1]
     source: Source = project.components["cbc"].sources[0]
     assert cbc == {
@@ -172,8 +172,9 @@ class TreeEngine(FakeContainerEngine):
         *,
         target: str | None = None,
         build_args: Mapping[str, str] | None = None,
+        no_cache: bool = False,
     ) -> None:
-        super().build(context, tag, target=target, build_args=build_args)
+        super().build(context, tag, target=target, build_args=build_args, no_cache=no_cache)
         if target:
             self.targets[tag] = (target, files_in(context))
 
@@ -190,7 +191,7 @@ def test_assemble_makes_images_and_archive_from_one_tree(root: Path) -> None:
     (root / "dist/Containerfile").write_text("FROM scratch\n")
     engine: TreeEngine = TreeEngine()
     archive: Path = assemble(load_project(root), engine, "1.0")
-    files: list[str] = ["bin/bad", "bin/cbc", "bin/minizinc", "manifest.json"]
+    files: list[str] = ["bin/alpha", "bin/cbc", "bin/minizinc", "manifest.json"]
     context: list[str] = sorted(["Containerfile", *(f"tree/{file}" for file in files)])
     assert engine.targets == {
         "minizinc-solvers:1.0": ("runtime", context),
@@ -227,12 +228,12 @@ def test_assemble_refuses_a_binary_that_needs_a_newer_system(root: Path) -> None
 
 def test_no_build_refuses_a_missing_image(root: Path) -> None:
     engine: TreeEngine = TreeEngine()
-    engine.local = {"bad", "cbc"}
+    engine.local = {"alpha", "cbc"}
     engine.registry = {"minizinc"}
     with pytest.raises(BuildError, match="minizinc.*no local image"):
         assemble(load_project(root), engine, "1.0", build_missing=False)
     assert engine.built == []
-    assert engine.local == {"bad", "cbc"}  # nothing was pulled either
+    assert engine.local == {"alpha", "cbc"}  # nothing was pulled either
 
 
 def test_no_build_option_uses_the_images_that_are_there(
@@ -244,7 +245,7 @@ def test_no_build_option_uses_the_images_that_are_there(
     monkeypatch.setattr("ocs.cli.ContainerEngine", lambda name: engine)
     assert main(["assemble", "--no-build"]) == 1
     assert "no local image" in capsys.readouterr().err
-    engine.local = {"bad", "cbc", "minizinc"}
+    engine.local = {"alpha", "cbc", "minizinc"}
     assert main(["assemble", "--no-build"]) == 0
     assert set(engine.built) == {"minizinc-solvers"}
 

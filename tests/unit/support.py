@@ -228,6 +228,8 @@ class FakeContainerEngine(ContainerEngine):
         self.registry: set[str] = {self._name(tag) for tag in registry}
         self.registry_answers: bool = True
         self.built: list[str] = []
+        self.uncached: list[str] = []
+        self.pulls: list[str] = []
         self.pushed: list[str] = []
         self.contexts: dict[str, list[str]] = {}
         self.build_args: dict[str, Mapping[str, str] | None] = {}
@@ -243,6 +245,7 @@ class FakeContainerEngine(ContainerEngine):
         return self._name(tag) in self.local
 
     def pull(self, tag: str) -> bool:
+        self.pulls.append(self._name(tag))
         if not self.registry_answers:
             raise EngineError("503 Service Unavailable")
         if self._name(tag) not in self.registry:
@@ -257,9 +260,12 @@ class FakeContainerEngine(ContainerEngine):
         *,
         target: str | None = None,
         build_args: Mapping[str, str] | None = None,
+        no_cache: bool = False,
     ) -> None:
         name: str = self._name(tag)
         self.built.append(name)
+        if no_cache:
+            self.uncached.append(name)
         self.contexts[name] = files_in(context)
         self.build_args[name] = build_args
         self.local.add(name)

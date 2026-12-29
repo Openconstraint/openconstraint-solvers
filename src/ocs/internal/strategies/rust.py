@@ -1,0 +1,280 @@
+"""Downloads the crates of a Cargo.lock, vendors them and collects their licences.
+
+The lock file lies in a source archive that we pin by SHA-256, and holds a SHA-256 for every crate.
+So the crates are pinned too.
+"""
+
+import json
+import re
+import tarfile
+import tomllib
+from collections.abc import Collection
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass
+from pathlib import Path, PurePosixPath
+from typing import IO
+
+from ocs.internal.sources import SourceError, fetch_url, open_archive, read_files
+from ocs.manifest import SHA256, Component, Toolchain
+
+URL: str = "https://static.crates.io/crates/{name}/{name}-{version}.crate"
+CRATES_IO: str = "registry+https://github.com/rust-lang/crates.io-index"
+DOWNLOADS: int = 8
+
+# Names and versions become parts of paths and URLs.
+NAME: re.Pattern[str] = re.compile(r"[A-Za-z0-9_-]+")
+VERSION: re.Pattern[str] = re.compile(r"[0-9A-Za-z.+-]+")
+
+# LICENSE, license-mit.txt, COPYING and such.
+TEXT_NAME: re.Pattern[str] = re.compile(
+    r"(?i)(licen[cs]e|copying|notice|unlicense|copyright)([-_.].*)?"
+)
+# A notice or a line of copyright goes with the texts that we ship, but it is no licence.
+LICENCE_NAME: re.Pattern[str] = re.compile(r"(?i)(licen[cs]e|copying|unlicense)([-_.].*)?")
+# The REUSE specification puts the texts into such a directory, with names such as MIT.txt.
+TEXT_DIRECTORIES: frozenset[str] = frozenset({"licenses", "licences"})
+
+
+@dataclass(frozen=True)
+class Crate:
+    name: str
+    version: str
+    checksum: str
+
+    @property
+    def directory(self) -> str:
+        return f"{self.name}-{self.version}"
+
+
+@dataclass(frozen=True)
+class Rust:
+    archives: dict[Crate, Path]
+    crate_list: str
+    texts: dict[Path, bytes]
+
+    def prepare_dependencies(self, dest: Path) -> None:
+        """Unpack the checked crates as cargo vendor would."""
+        crate: Crate
+        archive: Path
+        for crate, archive in self.archives.items():
+            tar: tarfile.TarFile
+            with open_archive(archive) as tar:
+                tar.extractall(dest, filter="data")
+            checksum: dict[str, object] = {"files": {}, "package": crate.checksum}
+            (dest / crate.directory / ".cargo-checksum.json").write_text(json.dumps(checksum))
+
+    def write_notices(self, dest: Path) -> str:
+        """Write the linked crates' notices and return their line for SOURCE."""
+        (dest / "CRATES").write_text(self.crate_list, encoding="utf-8")
+        path: Path
+        text: bytes
+        for path, text in self.texts.items():
+            target: Path = dest / "crates" / path
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(text)
+        return "It also contains Rust crates from https://crates.io, listed in CRATES.\n"
+
+
+def check_dependencies(
+    component: Component, archives: dict[str, Path], toolchain: Toolchain, cache: Path
+) -> Rust:
+    crates: list[Crate] = locked_crates(component, archives)
+    names: set[str] = {crate.name for crate in crates}
+    problems: list[str] = [
+        f"{component.name}: unlinked_crates names {name}, which is not in the lock file"
+        for name in component.unlinked_crates
+        if name not in names
+    ]
+    downloads: dict[Crate, Path] = _download(crates, cache)
+    lines: list[str] = []
+    notices: dict[Path, bytes] = {}
+    crate: Crate
+    archive: Path
+    for crate, archive in downloads.items():
+        expression: str
+        texts: dict[PurePosixPath, bytes]
+        expression, texts = _inspect(archive, crate)
+        label: str = f"{component.name}: crate {crate.directory}"
+        if not expression:
+            problems.append(f"{label} has no licence expression")
+        elif not allows(expression, toolchain.allowed_licenses):
+            problems.append(
+                f"{label} has licence {expression}, which the allowlist in toolchains.toml "
+                "does not permit"
+            )
+        if crate.name in component.unlinked_crates:
+            continue
+        if not any(map(_is_own_licence, texts)):
+            problems.append(f"{label} has no licence text")
+        lines.append(f"{crate.name} {crate.version} {expression}\n")
+        path: PurePosixPath
+        text: bytes
+        for path, text in texts.items():
+            notices[Path(crate.directory, "__".join(path.parts))] = text
+    if problems:
+        raise SourceError("\n".join(problems))
+    return Rust(downloads, "".join(lines), notices)
+
+
+def _read_toml(data: bytes, label: str) -> dict[str, object]:
+    try:
+        return tomllib.loads(data.decode())
+    except (UnicodeDecodeError, tomllib.TOMLDecodeError) as error:
+        raise SourceError(f"{label}: {error}") from error
+
+
+def locked_crates(component: Component, archives: dict[str, Path]) -> list[Crate]:
+    """Collect registry crates and check that each git commit has a pinned source."""
+    commits: set[str] = {source.commit for source in component.sources}
+    crates: dict[str, Crate] = {}
+    source: str
+    path: str
+    for source, path in component.cargo_locks.items():
+        files: dict[str, bytes] = read_files(archives[source], {path})
+        label: str = f"{component.name}: {path}"
+        if path not in files:
+            raise SourceError(f"{label} is not in the archive of source {source}")
+        packages: object = _read_toml(files[path], label).get("package")
+        if not isinstance(packages, list) or not packages:
+            raise SourceError(f"{label} has no packages")
+        package: object
+        for package in packages:
+            crate: Crate | None = _registry_crate(package, commits, label)
+            if crate is None:
+                continue
+            if crate.directory in crates and crates[crate.directory] != crate:
+                raise SourceError(f"{label}: conflicting checksums for {crate.directory}")
+            crates[crate.directory] = crate
+    return sorted(crates.values(), key=lambda crate: (crate.name, crate.version))
+
+
+def _registry_crate(package: object, commits: set[str], label: str) -> Crate | None:
+    invalid: str = f"{label}: the lock file has a bad entry: {package}"
+    if not isinstance(package, dict):
+        raise SourceError(invalid)
+    name: object = package.get("name")
+    version: object = package.get("version")
+    if not isinstance(name, str) or not NAME.fullmatch(name):
+        raise SourceError(invalid)
+    if not isinstance(version, str) or not VERSION.fullmatch(version):
+        raise SourceError(invalid)
+    origin: object = package.get("source")
+    if origin is None:  # Part of the source itself.
+        return None
+    if not isinstance(origin, str):
+        raise SourceError(invalid)
+    crate_label: str = f"{label}: crate {name}-{version}"
+    if origin.startswith("git+"):
+        if origin.rpartition("#")[2] not in commits:
+            raise SourceError(
+                f"{crate_label} comes from {origin}, and no [[source]] has that commit"
+            )
+        return None
+    if origin != CRATES_IO:
+        raise SourceError(f"{crate_label} comes from {origin}, which is not crates.io")
+    checksum: object = package.get("checksum")
+    if not isinstance(checksum, str) or not SHA256.fullmatch(checksum):
+        raise SourceError(invalid)
+    return Crate(name, version, checksum)
+
+
+def _download(crates: list[Crate], cache: Path) -> dict[Crate, Path]:
+    def get(crate: Crate) -> Path:
+        url: str = URL.format(name=crate.name, version=crate.version)
+        return fetch_url(url, crate.checksum, cache)
+
+    pool: ThreadPoolExecutor
+    with ThreadPoolExecutor(DOWNLOADS) as pool:
+        return dict(zip(crates, pool.map(get, crates), strict=True))
+
+
+def _is_licence_text(path: PurePosixPath) -> bool:
+    if path.suffix == ".rs":
+        return False
+    in_directory: bool = any(part.lower() in TEXT_DIRECTORIES for part in path.parts[:-1])
+    return in_directory or bool(TEXT_NAME.fullmatch(path.name))
+
+
+def _is_own_licence(path: PurePosixPath) -> bool:
+    """Whether the text licenses the crate, and not code of others inside it."""
+    if len(path.parts) > 1:
+        return path.parts[0].lower() in TEXT_DIRECTORIES
+    return bool(LICENCE_NAME.fullmatch(path.name))
+
+
+def _inspect(archive: Path, crate: Crate) -> tuple[str, dict[PurePosixPath, bytes]]:
+    """The crate's licence expression, empty if it has none, and its licence texts."""
+    expression: str = ""
+    texts: dict[PurePosixPath, bytes] = {}
+    tar: tarfile.TarFile
+    with open_archive(archive) as tar:
+        member: tarfile.TarInfo
+        for member in tar:
+            full: PurePosixPath = PurePosixPath(member.name)
+            inside: bool = full.parts[:1] == (crate.directory,) and ".." not in full.parts
+            if not inside or not (member.isfile() or member.isdir()):
+                raise SourceError(f"crate {crate.directory}: invalid archive entry {member.name}")
+            if member.isdir():
+                continue
+            path: PurePosixPath = full.relative_to(crate.directory)
+            if path != PurePosixPath("Cargo.toml") and not _is_licence_text(path):
+                continue
+            content: IO[bytes] | None = tar.extractfile(member)
+            assert content is not None  # a regular file has content
+            if path == PurePosixPath("Cargo.toml"):
+                manifest: dict[str, object] = _read_toml(content.read(), member.name)
+                package: object = manifest.get("package")
+                if not isinstance(package, dict):
+                    raise SourceError(f"{member.name} has no package table")
+                value: object = package.get("license", "")
+                expression = value if isinstance(value, str) else ""
+            else:
+                texts[path] = content.read()
+    return expression, texts
+
+
+def allows(expression: str, allowed: Collection[str]) -> bool:
+    """Whether the SPDX expression can be met with allowed licences only."""
+    # Cargo once wrote "/" for OR. Read from the end so pop() takes the next token.
+    tokens: list[str] = re.findall(r"[()]|[^\s()]+", expression.replace("/", " OR "))[::-1]
+
+    def accept(token: str) -> bool:
+        if tokens and tokens[-1] == token:
+            tokens.pop()
+            return True
+        return False
+
+    def identifier() -> str:
+        if not tokens or tokens[-1] in {"(", ")", "AND", "OR", "WITH"}:
+            raise ValueError
+        return tokens.pop()
+
+    def parse_term() -> bool:
+        if accept("("):
+            inner: bool = parse_or()
+            if not accept(")"):
+                raise ValueError
+            return inner
+        license_id: str = identifier()
+        if accept("WITH"):
+            identifier()  # An exception needs a name, even for an allowed licence.
+        return license_id in allowed
+
+    def parse_and() -> bool:
+        result: bool = parse_term()
+        while accept("AND"):
+            operand: bool = parse_term()
+            result = result and operand
+        return result
+
+    def parse_or() -> bool:
+        result: bool = parse_and()
+        while accept("OR"):
+            operand: bool = parse_and()
+            result = result or operand
+        return result
+
+    try:
+        return parse_or() and not tokens
+    except ValueError:
+        return False

@@ -10,7 +10,7 @@ from support import ARCHIVE, LICENSE, Pins, Server, write, write_toolchain
 @pytest.fixture
 def server(monkeypatch: pytest.MonkeyPatch) -> Iterator[Server]:
     """A local web server, which speaks no https."""
-    monkeypatch.setattr("ocs.sources._require_https", lambda url: None)
+    monkeypatch.setattr("ocs.internal.sources._require_https", lambda url: None)
     server: Server = Server()
     thread: threading.Thread = threading.Thread(target=server.http.serve_forever, args=(0.01,))
     thread.start()
@@ -29,7 +29,7 @@ def cache(tmp_path: Path) -> Path:
 
 @pytest.fixture
 def root(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
-    """cbc, minizinc (needs cbc) and an AGPL component. The source is already in the cache."""
+    """cbc, minizinc (needs cbc) and alpha. The source is already in the cache."""
     write_toolchain(tmp_path)
     digest: str = hashlib.sha256(ARCHIVE).hexdigest()
     pins: Pins = {
@@ -39,7 +39,7 @@ def root(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     components: Path = tmp_path / "components"
     write(components, "cbc", **pins)
     write(components, "minizinc", needs=["cbc"], solver=False, **pins)
-    write(components, "bad", licenses=["AGPL-3.0-only"], **pins)
+    write(components, "alpha", **pins)
     path: Path
     for path in components.iterdir():
         (path / "Containerfile").write_text("FROM scratch\n")

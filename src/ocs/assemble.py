@@ -6,12 +6,11 @@ import os
 import shutil
 import tarfile
 import tempfile
-from collections.abc import Callable
 from io import BufferedWriter
 from pathlib import Path
 
 from ocs.base import find
-from ocs.build import BuildError, Project, build_component
+from ocs.build import Build, BuildError, Project
 from ocs.containerengine import ContainerEngine
 from ocs.elf import check_tree
 from ocs.manifest import VERSION, build_order
@@ -139,15 +138,17 @@ def assemble(
     tree: Path = base / "tree"
     work: Path = project.work / "work"
     work.mkdir(parents=True, exist_ok=True)
-    make: Callable[[Project, str, ContainerEngine], str] = (
-        build_component if build_missing else _local_image
-    )
+    build: Build = Build(project, engine)
     directory: str
     with tempfile.TemporaryDirectory(dir=work, prefix="assemble-") as directory:
         trees: dict[str, Path] = {}
         name: str
         for name in build_order(project.components, project.components):
-            tag: str = make(project, name, engine)
+            tag: str = (
+                build.build_component(name)
+                if build_missing
+                else _local_image(project, name, engine)
+            )
             trees[name] = Path(directory, name)
             engine.export(tag, "/tree", trees[name])
         merge_trees(trees, tree)

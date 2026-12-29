@@ -58,14 +58,17 @@ class ContainerEngine:
             raise EngineError(f"{self.name} is not installed") from error
 
     def _run(self, *arguments: str, stderr: int = subprocess.PIPE) -> str:
-        done: subprocess.CompletedProcess[str] = self._try(*arguments, stderr=stderr)
-        if done.returncode != 0:
-            output: list[str] = ((done.stdout or "") + (done.stderr or "")).splitlines()
+        completed_process: subprocess.CompletedProcess[str] = self._try(*arguments, stderr=stderr)
+        if completed_process.returncode != 0:
+            output: list[str] = (
+                (completed_process.stdout or "") + (completed_process.stderr or "")
+            ).splitlines()
             tail: str = "\n".join(output[-TAIL_LINES:])
             raise EngineError(
-                f"{self.name} {arguments[0]} failed with exit code {done.returncode}:\n{tail}"
+                f"{self.name} {arguments[0]} failed with exit code "
+                f"{completed_process.returncode}:\n{tail}"
             )
-        return done.stdout
+        return completed_process.stdout
 
     def verify(self) -> None:
         """Check that the engine answers, and that `docker` is not Podman under another name."""
@@ -87,6 +90,7 @@ class ContainerEngine:
         *,
         target: str | None = None,
         build_args: Mapping[str, str] | None = None,
+        no_cache: bool = False,
     ) -> None:
         arguments: list[str] = [
             "build",
@@ -99,6 +103,8 @@ class ContainerEngine:
         ]
         if self.name == "docker":
             arguments.append("--load")  # the docker-container driver keeps the image otherwise
+        if no_cache:
+            arguments.append("--no-cache")
         if target:
             arguments += ["--target", target]
         key: str
@@ -112,12 +118,12 @@ class ContainerEngine:
 
     def pull(self, tag: str) -> bool:
         """Return False if the registry does not have the image, and raise if it cannot tell."""
-        done: subprocess.CompletedProcess[str] = self._try("pull", tag)
-        if done.returncode == 0:
+        completed_process: subprocess.CompletedProcess[str] = self._try("pull", tag)
+        if completed_process.returncode == 0:
             return True
-        if any(word in done.stderr.lower() for word in ABSENT):
+        if any(word in completed_process.stderr.lower() for word in ABSENT):
             return False
-        raise EngineError(f"could not pull {tag}: {done.stderr.strip()}")
+        raise EngineError(f"could not pull {tag}: {completed_process.stderr.strip()}")
 
     def push(self, tag: str) -> None:
         self._run("push", tag)

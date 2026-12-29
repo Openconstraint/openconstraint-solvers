@@ -135,6 +135,21 @@ pumpkin = "Cargo.lock"
 
 Every crate needs an allowed licence expression. Only crates listed in `unlinked_crates` may lack licence text. A package test checks that none of them is linked.
 
+**[V]** In OCS 0.1.0 (2026-12-29), [licence inspection](../src/ocs/cli.py),
+[compilation and publication](../src/ocs/build.py) use the same
+[input checks](../src/ocs/internal/licenses.py). They check the licence allowlist,
+[archive hashes](../src/ocs/internal/sources.py) and licence file hashes.
+Before compiling a component, OCS checks its entire dependency tree, including
+components whose images are already available. Each dependency contributes its
+own notices under `licenses/<component>/contains/<dependency>/`.
+
+**[V]** The [Rust strategy](../src/ocs/internal/strategies/rust.py) reads pinned
+Cargo locks, checks git commits and verifies crate checksums and licences.
+It stages the checked crates in `vendor/` for offline builds and adds the crate
+texts, `CRATES` and a line in `SOURCE`. The [native strategy](../src/ocs/internal/strategies/__init__.py)
+needs no extra files. The [Pumpkin recipe](../components/pumpkin/Containerfile)
+still generates `LINKED` for the [package test](../tests/conformance/test_package.py).
+
 `capabilities` is a claim that the tests check. It is also published for consumers (see [Capability file](#capability-file)).
 
 ## Building
@@ -160,7 +175,13 @@ Every crate needs an allowed licence expression. Only crates listed in `unlinked
 
 OCS reads both TOML files on the host and leaves them out of the build context. Changes to `[solver]`, TOML comments and TOML formatting do not change the key. Bump the format when a change to OCS can change a component's contents for the same inputs.
 
-If an image with that key exists in GHCR, the build is skipped. No other cache is needed for correctness.
+**[V]** An ordinary [build](../src/ocs/build.py) first checks for a local
+image, then tries GHCR. A hit skips source preparation and compilation.
+`--rebuild` skips both lookups for the selected components and passes
+`--no-cache` to [Docker or Podman](../src/ocs/containerengine.py).
+OCS still verifies and reuses downloaded sources. It builds each selected
+component once in dependency order. Name affected dependants explicitly,
+or omit all names to rebuild the whole project.
 
 We use GHCR instead of the GitHub Actions cache because the latter is [limited to 10 GB per repository and evicts entries](https://docs.github.com/en/actions/reference/workflows-and-actions/dependency-caching) **[V]**. [Container storage for public packages is free](https://docs.github.com/en/billing/concepts/product-billing/github-packages) today; GitHub promises a month's notice of changes **[V]**.
 
@@ -460,6 +481,7 @@ Python with uv drives builds. It is never included in the runtime image.
 
 ```
 uv run ocs build gecode         build one component, or reuse it if the key exists
+uv run ocs build cbc minizinc --rebuild  compile both again, CBC first
 uv run ocs assemble             build the images and archive
 uv run ocs test --solver gecode run conformance tests on the images
 uv run ocs test --target archive  run them on the unpacked archive

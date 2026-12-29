@@ -66,6 +66,11 @@ uv run ocs test       # optional: run the conformance tests
 - the image `minizinc-solvers:dev-dist`, which holds only the files, for `COPY --from`
 - an archive in `.ocs/dist/<engine>/`, which works from any directory
 
+Use `uv run ocs build pumpkin --rebuild` to compile Pumpkin again without
+reusing an image or cached layers. Verified source downloads are kept.
+Name dependants too, as in `uv run ocs build cbc minizinc --rebuild`.
+Omit the names to rebuild everything.
+
 ```sh
 podman run --rm --read-only --tmpfs /tmp -v "$PWD:/work:ro,Z" \
   minizinc-solvers:dev --solver gecode /work/model.mzn

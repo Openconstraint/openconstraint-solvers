@@ -4,21 +4,20 @@ import os
 import shutil
 import sys
 import tempfile
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 from ocs.containerengine import ContainerEngine, EngineError
-from ocs.crates import crate_problems, vendor, write_crate_licenses
+from ocs.internal.licenses import VerifiedComponent, verify_component
+from ocs.internal.sources import SourceError
 from ocs.keys import component_files, component_keys, component_tag
 from ocs.manifest import (
     Component,
-    Source,
     Toolchain,
     build_order,
     load_components,
     load_toolchain,
 )
-from ocs.sources import extract_licenses, fetch, license_problems
 
 
 class BuildError(RuntimeError):
@@ -45,14 +44,87 @@ def load_project(root: Path) -> Project:
     return Project(root, components, toolchain, keys, root / ".ocs")
 
 
-def prepare_context(project: Project, name: str, dest: Path) -> None:
-    """Add the component's files, licences and sources to dest. The build has no network."""
-    component: Component = project.components[name]
-    cache: Path = project.work / "sources"
+@dataclass
+class Build:
+    """Share checked inputs and completed images within one command."""
+
+    project: Project
+    engine: ContainerEngine
+    push: bool = False
+    checked: dict[str, VerifiedComponent] = field(default_factory=dict, init=False)
+    ready: set[str] = field(default_factory=set, init=False)
+
+    def build_component(self, name: str, *, rebuild: bool = False) -> str:
+        tag: str = self.project.tag(name)
+        if name in self.ready:
+            return tag
+
+        if self.push:
+            self._publish(name, tag)
+        elif not rebuild and self.engine.exists(tag):
+            print(f"{name}: using existing image {tag}", flush=True)
+        elif not rebuild and pull_if_possible(self.engine, tag):
+            print(f"{name}: pulled {tag}", flush=True)
+        else:
+            self._compile(name, tag, self.verify_inputs(name), rebuild)
+
+        self.ready.add(name)
+        return tag
+
+    def _publish(self, name: str, tag: str) -> None:
+        # Check even local images. Never replace a published tag.
+        inputs: dict[str, VerifiedComponent] = self.verify_inputs(name)
+        if self.engine.pull(tag):
+            print(f"{name}: already published as {tag}", flush=True)
+            return
+        if not self.engine.exists(tag):
+            self._compile(name, tag, inputs, rebuild=False)
+        self.engine.push(tag)
+        print(f"{name}: published {tag}", flush=True)
+
+    def verify_inputs(self, name: str) -> dict[str, VerifiedComponent]:
+        """Check the whole dependency tree before starting a dependency build."""
+        project: Project = self.project
+        order: list[str] = build_order(project.components, [name])
+        part: str
+        for part in order:
+            if part in self.checked:
+                continue
+            try:
+                self.checked[part] = verify_component(
+                    project.components[part], project.toolchain, project.work / "sources"
+                )
+            except SourceError as error:
+                raise BuildError(f"Cannot prepare {name}:\n{error}") from error
+        return {part: self.checked[part] for part in order}
+
+    def _compile(
+        self, name: str, tag: str, inputs: dict[str, VerifiedComponent], rebuild: bool
+    ) -> None:
+        work: Path = self.project.work / "work"
+        work.mkdir(parents=True, exist_ok=True)
+        directory: str
+        with tempfile.TemporaryDirectory(dir=work, prefix=f"{name}-") as directory:
+            context: Path = Path(directory)
+            need: str
+            for need in self.project.components[name].needs:
+                need_tag: str = self.build_component(need)
+                self.engine.export(need_tag, "/dev-files", context / "deps" / need)
+            prepare_context(name, inputs, context)
+            print(f"{name}: building {tag}", flush=True)
+            build_args: dict[str, str] = {
+                "BUILD_IMAGE": self.project.toolchain.build_image,
+                "JOBS": str(os.cpu_count() or 1),
+            }
+            self.engine.build(context, tag, build_args=build_args, no_cache=rebuild)
+
+
+def prepare_context(name: str, inputs: dict[str, VerifiedComponent], dest: Path) -> None:
+    """Stage only this component's sources, but include notices for everything it links."""
+    checked: VerifiedComponent = inputs[name]
+    component: Component = checked.component
     path: Path
     for path in component_files(component):
-        # What the component needs goes into dest/deps and its crates into dest/vendor. Its own
-        # files there would be overwritten or mixed in.
         if path.parts[0] in ("deps", "vendor"):
             raise BuildError(
                 f"{name}: {path.as_posix()} is not allowed, {path.parts[0]}/ is reserved"
@@ -60,60 +132,21 @@ def prepare_context(project: Project, name: str, dest: Path) -> None:
         target: Path = dest / path
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(component.dir / path, target)
-    extract_licenses(component, cache, dest / "licenses")
-    write_crate_licenses(component, cache, dest / "licenses" / name)
-    need: str
-    # What a component needs can be linked into it, and its image is also published on its own.
-    contains: Path = dest / "licenses" / name / "contains"
-    for need in build_order(project.components, [name])[:-1]:
-        extract_licenses(project.components[need], cache, contains)
-        write_crate_licenses(project.components[need], cache, contains / need)
-    vendor(component, cache, dest / "vendor")
-    (dest / "sources").mkdir()
-    source: Source
-    for source in component.sources:
-        shutil.copyfile(fetch(source, cache), dest / "sources" / f"{source.name}.tar.gz")
 
+    (dest / "sources").mkdir(parents=True)
+    source: str
+    archive: Path
+    for source, archive in checked.archives.items():
+        shutil.copyfile(archive, dest / "sources" / f"{source}.tar.gz")
+    checked.dependencies.prepare_dependencies(dest / "vendor")
 
-def _crate_problems(project: Project, name: str) -> list[str]:
-    cache: Path = project.work / "sources"
-    problems: list[str] = []
+    licenses: Path = dest / "licenses" / name
+    checked.write_notices(licenses)
     part: str
-    for part in build_order(project.components, [name]):
-        problems += crate_problems(project.components[part], project.toolchain, cache)
-    return problems
-
-
-def _build(project: Project, name: str, engine: ContainerEngine, tag: str, push: bool) -> None:
-    # Before any container starts, also those of what the component needs.
-    problems: list[str] = _crate_problems(project, name)
-    if problems:
-        raise BuildError(f"{name} cannot be built:\n" + "\n".join(problems))
-    work: Path = project.work / "work"
-    work.mkdir(parents=True, exist_ok=True)
-    directory: str
-    with tempfile.TemporaryDirectory(dir=work, prefix=f"{name}-") as directory:
-        context: Path = Path(directory)
-        need: str
-        for need in project.components[name].needs:
-            need_tag: str = build_component(project, need, engine, push=push)
-            engine.export(need_tag, "/dev-files", context / "deps" / need)
-        prepare_context(project, name, context)
-        print(f"{name}: building {tag}", flush=True)
-        jobs: str = str(os.cpu_count() or 1)
-        build_args: dict[str, str] = {"BUILD_IMAGE": project.toolchain.build_image, "JOBS": jobs}
-        engine.build(context, tag, build_args=build_args)
-
-
-def _refuse_unlicensed(project: Project, name: str) -> None:
-    # What a component needs can be linked into it, so those licences count too.
-    problems: list[str] = []
-    part: str
-    for part in build_order(project.components, [name]):
-        problems += license_problems(project.components[part], project.toolchain)
-    problems += _crate_problems(project, name)
-    if problems:
-        raise BuildError(f"{name} must not be published:\n" + "\n".join(problems))
+    dependency: VerifiedComponent
+    for part, dependency in inputs.items():
+        if part != name:
+            dependency.write_notices(licenses / "contains" / part)
 
 
 def pull_if_possible(engine: ContainerEngine, tag: str) -> bool:
@@ -123,29 +156,3 @@ def pull_if_possible(engine: ContainerEngine, tag: str) -> bool:
         # Building needs no registry, so a developer without a network can go on.
         print(f"warning: {error}", file=sys.stderr)
         return False
-
-
-def build_component(
-    project: Project, name: str, engine: ContainerEngine, *, push: bool = False
-) -> str:
-    """Make sure the component's image exists locally, and in the registry too if push is set."""
-    tag: str = project.tag(name)
-    if push:
-        _refuse_unlicensed(project, name)
-        # A published image is never replaced: others may already have used it. So this stops when
-        # the registry does not say whether it has the image.
-        if engine.pull(tag):
-            print(f"{name}: already published as {tag}", flush=True)
-            return tag
-
-    if engine.exists(tag):
-        print(f"{name}: using existing image {tag}", flush=True)
-    elif not push and pull_if_possible(engine, tag):
-        print(f"{name}: pulled {tag}", flush=True)
-    else:
-        _build(project, name, engine, tag, push)
-
-    if push:
-        engine.push(tag)
-        print(f"{name}: published {tag}", flush=True)
-    return tag

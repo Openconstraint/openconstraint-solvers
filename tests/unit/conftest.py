@@ -40,8 +40,9 @@ def root(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     write(components, "cbc", **pins)
     write(components, "minizinc", needs=["cbc"], solver=False, **pins)
     write(components, "alpha", **pins)
+    (tmp_path / "dist").mkdir()
     path: Path
-    for path in components.iterdir():
+    for path in (tmp_path / "dist", *components.iterdir()):
         (path / "Containerfile").write_text("FROM scratch\n")
     cache: Path = tmp_path / ".ocs" / "sources"
     cache.mkdir(parents=True)

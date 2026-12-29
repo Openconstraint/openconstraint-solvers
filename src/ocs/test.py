@@ -2,16 +2,11 @@
 
 import subprocess
 import sys
-from collections.abc import Callable
 
-from ocs.assemble import assemble
+from ocs.assemble import assemble, check_version
 from ocs.internal.distribution import NAME, archive_path
 from ocs.internal.engine import ContainerEngine
 from ocs.internal.project import BuildError, Project
-from ocs.manifest import VERSION
-
-type EngineFactory = Callable[[str], ContainerEngine]
-type Run = Callable[..., subprocess.CompletedProcess[bytes] | subprocess.CompletedProcess[str]]
 
 
 def validate_solver(project: Project, solver: str | None) -> None:
@@ -31,16 +26,10 @@ def validate_solver(project: Project, solver: str | None) -> None:
     raise BuildError(f"unknown solver {solver!r}: choose from {choices}")
 
 
-def _check_prepared(
-    project: Project,
-    target: str,
-    built_by: str,
-    version: str,
-    engine_factory: EngineFactory,
-) -> None:
+def _check_prepared(project: Project, target: str, built_by: str, version: str) -> None:
     found: bool = archive_path(project, built_by, version).is_file()
     if target != "archive":
-        engine: ContainerEngine = engine_factory(target)
+        engine: ContainerEngine = ContainerEngine(target)
         engine.verify()
         found = (
             found and engine.exists(f"{NAME}:{version}") and engine.exists(f"{NAME}:{version}-dist")
@@ -59,26 +48,23 @@ def run_tests(
     solver: str | None = None,
     version: str = "dev",
     assemble_first: bool = True,
-    engine_factory: EngineFactory = ContainerEngine,
-    run: Run = subprocess.run,
 ) -> int:
     validate_solver(project, solver)
-    if not VERSION.fullmatch(version):
-        raise BuildError(f"version {version!r} cannot be used in an image tag")
+    check_version(version)
 
     chosen_target: str = target or engine_name
     built_by: str = engine_name if chosen_target == "archive" else chosen_target
 
     if assemble_first:
-        engine: ContainerEngine = engine_factory(built_by)
+        engine: ContainerEngine = ContainerEngine(built_by)
         engine.verify()
         assemble(project, engine, version)
     else:
-        _check_prepared(project, chosen_target, built_by, version, engine_factory)
+        _check_prepared(project, chosen_target, built_by, version)
 
     command: list[str] = [sys.executable, "-m", "pytest", "tests/conformance", "-n", "4"]
     command += ["--dist", "loadgroup", "--target", chosen_target, "--archive-engine", built_by]
     command += ["--package-version", version]
     if solver is not None:
         command += ["--solver", solver]
-    return run(command, cwd=project.root).returncode
+    return subprocess.run(command, cwd=project.root).returncode

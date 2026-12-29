@@ -18,6 +18,8 @@ from ocs.manifest import (
 ARCHIVE: bytes = make_tar(
     "demo-1.2.3", {"LICENSE": LICENSE, "third party/x/COPYING": b"Fine.\n", "main.c": b"int x;"}
 )
+# What a component needs so that its source is this archive.
+PINS: Changes = {"sha256": sha256(ARCHIVE), "license_files": {"LICENSE": sha256(LICENSE)}}
 
 
 @pytest.fixture
@@ -30,8 +32,7 @@ def component(
     tmp_path: Path, server: Server, monkeypatch: pytest.MonkeyPatch, **changes: Unpack[Changes]
 ) -> Component:
     """A component whose one source is the test archive on the local server."""
-    changes = {"sha256": sha256(ARCHIVE), "license_files": {"LICENSE": sha256(LICENSE)}} | changes
-    loaded: Component = load_component(write(tmp_path / "components", **changes))
+    loaded: Component = load_component(write(tmp_path / "components", **(PINS | changes)))
     # The loader insists on https, which the local server does not speak.
     object.__setattr__(loaded.sources[0], "url", f"{server.url}/demo.tar.gz")
     return loaded
@@ -184,11 +185,7 @@ def project(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 
 
 def add(project: Path, directory: str, **changes: Unpack[Changes]) -> None:
-    good: Changes = {
-        "sha256": sha256(ARCHIVE),
-        "license_files": {"LICENSE": sha256(LICENSE)},
-    }
-    write(project, directory, **(good | changes))
+    write(project, directory, **(PINS | changes))
 
 
 def test_licenses_command_lists_licences(project: Path, capsys: pytest.CaptureFixture[str]) -> None:

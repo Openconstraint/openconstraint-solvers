@@ -91,8 +91,6 @@ def _test(args: argparse.Namespace) -> int:
         solver=args.solver,
         version=args.version,
         assemble_first=not args.no_assemble,
-        engine_factory=ContainerEngine,
-        run=subprocess.run,
     )
 
 

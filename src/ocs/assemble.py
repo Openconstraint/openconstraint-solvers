@@ -19,12 +19,15 @@ from ocs.internal.project import BuildError, Project
 from ocs.manifest import VERSION, build_order
 
 
-def assemble(
-    project: Project, engine: ContainerEngine, version: str, *, build_missing: bool = True
-) -> Path:
+def check_version(version: str) -> None:
     if not VERSION.fullmatch(version):
         raise BuildError(f"version {version!r} cannot be used in an image tag")
 
+
+def assemble(
+    project: Project, engine: ContainerEngine, version: str, *, build_missing: bool = True
+) -> Path:
+    check_version(version)
     order: list[str] = build_order(project.components, project.components)
     tags: dict[str, str]
     if build_missing:

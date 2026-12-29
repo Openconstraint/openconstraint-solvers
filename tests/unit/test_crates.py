@@ -10,6 +10,7 @@ from support import (
     REGISTRY,
     Server,
     files_in,
+    lock_entry,
     make_crate,
     make_tar,
     sha256,
@@ -148,8 +149,7 @@ def test_a_crate_cannot_write_into_another_directory(tmp_path: Path, cache: Path
 def test_git_dependency_needs_a_pinned_source(
     tmp_path: Path, cache: Path, origin: str, pinned: bool
 ) -> None:
-    extra: str = '\n[[package]]\nname = "fnv"\nversion = "1.0.7"\n'
-    extra += f'source = "git+https://example.org/{origin}"\n'
+    extra: str = lock_entry("fnv", f"git+https://example.org/{origin}", version="1.0.7")
     loaded: Component = component(tmp_path, cache, {}, extra_lock=extra)
     fnv: Source = replace(
         loaded.sources[0], name="fnv", repo="https://example.org/fnv", commit="b" * 40
@@ -163,25 +163,22 @@ def test_git_dependency_needs_a_pinned_source(
 
 
 def test_unknown_registry_is_refused(tmp_path: Path, cache: Path) -> None:
-    extra: str = '\n[[package]]\nname = "odd"\nversion = "1.0.0"\n'
-    extra += 'source = "registry+https://example.org/index"\n'
+    extra: str = lock_entry("odd", "registry+https://example.org/index")
     loaded: Component = component(tmp_path, cache, {}, extra_lock=extra)
     with pytest.raises(SourceError, match="odd.*example.org"):
         read_crates(loaded, cache)
 
 
-@pytest.mark.parametrize("checksum", ['"abc"', "42"])
-def test_invalid_checksum_in_lock_file(tmp_path: Path, cache: Path, checksum: str) -> None:
-    extra: str = '\n[[package]]\nname = "alpha"\nversion = "1.0.0"\n'
-    extra += f'source = "{REGISTRY}"\nchecksum = {checksum}\n'
+@pytest.mark.parametrize("checksum", ["abc", 42])
+def test_invalid_checksum_in_lock_file(tmp_path: Path, cache: Path, checksum: object) -> None:
+    extra: str = lock_entry("alpha", REGISTRY, checksum=checksum)
     loaded: Component = component(tmp_path, cache, {}, extra_lock=extra)
     with pytest.raises(SourceError, match="Cargo.lock.*bad entry"):
         read_crates(loaded, cache)
 
 
 def test_conflicting_crate_pins_are_rejected(tmp_path: Path, cache: Path) -> None:
-    extra: str = '\n[[package]]\nname = "alpha"\nversion = "1.0.0"\n'
-    extra += f'source = "{REGISTRY}"\nchecksum = "{"0" * 64}"\n'
+    extra: str = lock_entry("alpha", REGISTRY, checksum="0" * 64)
     loaded: Component = component(tmp_path, cache, {"alpha": make_crate("alpha")}, extra_lock=extra)
     with pytest.raises(SourceError, match="conflicting checksums for alpha-1.0.0"):
         read_crates(loaded, cache)
@@ -279,8 +276,7 @@ def test_crate_licences_are_written(tmp_path: Path, cache: Path) -> None:
 @pytest.mark.parametrize("name", ["../evil", "a b", ""])
 def test_malformed_lock_entry_is_refused(tmp_path: Path, cache: Path, name: str) -> None:
     # The name becomes part of paths and of a URL.
-    extra: str = f'\n[[package]]\nname = "{name}"\nversion = "1.0.0"\n'
-    extra += f'source = "{REGISTRY}"\nchecksum = "{"0" * 64}"\n'
+    extra: str = lock_entry(name, REGISTRY, checksum="0" * 64)
     loaded: Component = component(tmp_path, cache, {}, extra_lock=extra)
     with pytest.raises(SourceError, match="lock file has a bad entry"):
         read_crates(loaded, cache)
@@ -293,8 +289,7 @@ def test_licenses_command_reports_every_crate_problem(
     cache: Path = tmp_path / ".ocs" / "sources"
     bad: dict[str, bytes] = {"alpha": make_crate("alpha", license="GPL-3.0-only")}
     write_rust(tmp_path / "components", cache, bad, directory="alpha")
-    extra: str = '\n[[package]]\nname = "fnv"\nversion = "1.0.7"\n'
-    extra += f'source = "git+https://example.org/fnv#{"f" * 40}"\n'
+    extra: str = lock_entry("fnv", "git+https://example.org/fnv#" + "f" * 40, version="1.0.7")
     write_rust(tmp_path / "components", cache, {}, directory="beta", extra_lock=extra)
     monkeypatch.chdir(tmp_path)
     assert main(["licenses"]) == 1

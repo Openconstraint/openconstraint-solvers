@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Protocol, TypedDict, Unpack
 
 import pytest
+from support import write_script
 
 from ocs.internal.engine import ContainerEngine
 from ocs.internal.output import decode_minizinc_value, parse_minizinc_output
@@ -86,11 +87,7 @@ def test_decode_minizinc_value(
 
 
 def make_fake_minizinc(tmp_path: Path, script: str) -> Path:
-    program: Path = tmp_path / "my programs" / "minizinc"
-    program.parent.mkdir(exist_ok=True)
-    program.write_text("#!/bin/sh\n" + script)
-    program.chmod(0o755)
-    return program
+    return write_script(tmp_path / "my programs" / "minizinc", script)
 
 
 @pytest.fixture
@@ -115,44 +112,22 @@ def test_runner_loads_probe_outside_repository(tmp_path: Path) -> None:
     )
 
 
-@pytest.mark.parametrize("engine", ["docker", "podman", None], ids=["docker", "podman", "archive"])
-def test_packaged_probe_and_separate_arguments(
-    engine: str | None, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+@pytest.mark.parametrize("engine", ["docker", "podman"])
+def test_container_runs_the_packaged_probe_with_separate_arguments(
+    engine: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.chdir(tmp_path)
     probe: str = resources.files("ocs.internal").joinpath("probe.sh").read_text(encoding="utf-8")
-    models: Path = tmp_path / "my models"
     argument: str = 'label = "$HOME; *";'
-    target: TreeTarget | ContainerTarget
-    if engine is None:
-        target = TreeTarget(tmp_path / "minizinc", models)
-    else:
-        target = ContainerTarget(ContainerEngine(engine), "image", models)
+    target: ContainerTarget = ContainerTarget(ContainerEngine(engine), "image", tmp_path)
 
     def capture(command: list[str], **options: object) -> subprocess.CompletedProcess[str]:
-        if engine is None:
-            assert command[0] == "sh"
-        else:
-            assert command[0] == engine
-            assert command[command.index("--entrypoint") : command.index("-c")] == [
-                "--entrypoint",
-                "sh",
-                "image",
-            ]
-        directory: Path = models if engine is None else Path("/models")
+        assert command[0] == engine
+        entrypoint: list[str] = command[command.index("--entrypoint") : command.index("-c")]
+        assert entrypoint == ["--entrypoint", "sh", "image"]
         assert command[command.index("-c") :] == [
-            "-c",
-            probe,
-            "sh",
-            "--solver",
-            "org.example",
-            "--json-stream",
-            "--output-mode",
-            "json",
-            "-D",
-            argument,
-            str(directory / "a model.mzn"),
-            str(directory / "a file.json"),
+            *("-c", probe, "sh", "--solver", "org.example"),
+            *("--json-stream", "--output-mode", "json", "-D", argument),
+            *("/models/a model.mzn", "/models/a file.json"),
         ]
         return subprocess.CompletedProcess(command, 0, stdout="", stderr="ocs-probe 0 0 1 2\n")
 

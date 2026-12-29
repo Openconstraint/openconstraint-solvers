@@ -144,17 +144,12 @@ def test_build_works_without_the_registry(root: Path, capsys: pytest.CaptureFixt
     assert "503" in capsys.readouterr().err
 
 
-@pytest.fixture
-def unlicensed(root: Path) -> Path:
-    manifest_path: Path = root / "components/alpha/component.toml"
-    manifest_path.write_text(manifest_path.read_text().replace("MIT", "AGPL-3.0-only"))
-    return root
-
-
-def test_rebuild_refuses_unlicensed_component(unlicensed: Path) -> None:
+def test_rebuild_refuses_unlicensed_component(root: Path) -> None:
+    path: Path = root / "components/alpha/component.toml"
+    path.write_text(path.read_text().replace("MIT", "AGPL-3.0-only"))
     engine: FakeContainerEngine = FakeContainerEngine(local=["alpha"])
     with pytest.raises(BuildError, match="AGPL-3.0-only"):
-        Build(load_project(unlicensed), engine).build_component("alpha", rebuild=True)
+        Build(load_project(root), engine).build_component("alpha", rebuild=True)
     assert engine.built == []
 
 

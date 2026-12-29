@@ -218,8 +218,6 @@ class TreeEngine(FakeContainerEngine):
 
 
 def test_assemble_makes_images_and_archive_from_one_tree(root: Path) -> None:
-    (root / "dist").mkdir()
-    (root / "dist/Containerfile").write_text("FROM scratch\n")
     engine: TreeEngine = TreeEngine()
     archive: Path = assemble(load_project(root), engine, "1.0")
     files: list[str] = ["bin/alpha", "bin/cbc", "bin/minizinc", "manifest.json"]
@@ -239,8 +237,6 @@ def test_assemble_makes_images_and_archive_from_one_tree(root: Path) -> None:
 
 
 def test_assemble_uses_our_copy_of_the_base_image(root: Path) -> None:
-    (root / "dist").mkdir()
-    (root / "dist/Containerfile").write_text("FROM scratch\n")
     project: Project = load_project(root)
     copy: str = copy_of(project.toolchain.base_image)
     engine: TreeEngine = TreeEngine()
@@ -270,8 +266,6 @@ def test_no_build_refuses_a_missing_image(root: Path) -> None:
 def test_no_build_option_uses_the_images_that_are_there(
     root: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    (root / "dist").mkdir()
-    (root / "dist/Containerfile").write_text("FROM scratch\n")
     engine: TreeEngine = TreeEngine()
     monkeypatch.setattr("ocs.cli.ContainerEngine", lambda name: engine)
     assert main(["assemble", "--no-build"]) == 1

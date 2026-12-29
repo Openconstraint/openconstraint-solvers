@@ -13,19 +13,17 @@ def publish(project: Project, engine: ContainerEngine) -> None:
     for name in order:
         verify_component(project.components[name], project.toolchain, project.work / "sources")
 
-    # Check every tag before the first push. An uncertain answer here aborts the batch.
-    missing: list[str] = []
-    tag: str
-    for tag in tags:
-        if engine.remote_exists(tag):
+    def published(tag: str) -> bool:
+        found: bool = engine.remote_exists(tag)
+        if found:
             print(f"already published: {tag}", flush=True)
-        else:
-            missing.append(tag)
+        return found
 
+    # Check every tag before the first push. An uncertain answer here aborts the batch.
+    missing: list[str] = [tag for tag in tags if not published(tag)]
+    tag: str
     for tag in missing:
         # A publisher outside the workflow can have pushed this tag since the first check.
-        if engine.remote_exists(tag):
-            print(f"already published: {tag}", flush=True)
-            continue
-        engine.push(tag)
-        print(f"published: {tag}", flush=True)
+        if not published(tag):
+            engine.push(tag)
+            print(f"published: {tag}", flush=True)

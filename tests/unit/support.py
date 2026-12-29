@@ -152,6 +152,14 @@ def make_crate(
     return make_tar(f"{name}-1.0.0", content)
 
 
+def lock_entry(name: str, source: str, *, version: str = "1.0.0", checksum: object = None) -> str:
+    """A package of a Cargo.lock. The checksum is written as the TOML value that it is."""
+    entry: str = f'\n[[package]]\nname = "{name}"\nversion = "{version}"\nsource = "{source}"\n'
+    if checksum is not None:
+        entry += f"checksum = {_toml(checksum)}\n"
+    return entry
+
+
 def write_rust(
     root: Path,
     cache: Path,
@@ -166,8 +174,7 @@ def write_rust(
     name: str
     data: bytes
     for name, data in crates.items():
-        lock += f'\n[[package]]\nname = "{name}"\nversion = "1.0.0"\n'
-        lock += f'source = "{REGISTRY}"\nchecksum = "{sha256(data)}"\n'
+        lock += lock_entry(name, REGISTRY, checksum=sha256(data))
     archive: bytes = make_tar(
         "demo-1.2.3", {"LICENSE": LICENSE, "Cargo.lock": (lock + extra_lock).encode()}
     )
@@ -211,6 +218,14 @@ class Server:
 
 def files_in(directory: Path) -> list[str]:
     return sorted(p.relative_to(directory).as_posix() for p in directory.rglob("*") if p.is_file())
+
+
+def write_script(path: Path, body: str) -> Path:
+    """Write an executable shell script, for a test to run in place of a program."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("#!/bin/sh\n" + body)
+    path.chmod(0o755)
+    return path
 
 
 def _refuse(*arguments: object, **options: object) -> NoReturn:

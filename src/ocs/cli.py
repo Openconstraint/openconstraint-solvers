@@ -8,7 +8,7 @@ from pathlib import Path
 from ocs.assemble import assemble
 from ocs.build import Build
 from ocs.internal.base import BaseImageError, update
-from ocs.internal.distribution import NAME, CollisionError, archive_path
+from ocs.internal.distribution import CollisionError
 from ocs.internal.engine import NAMES, ContainerEngine, EngineError, default_engine
 from ocs.internal.licenses import verify_component
 from ocs.internal.project import BuildError, Project, load_project
@@ -22,6 +22,7 @@ from ocs.manifest import (
     load_toolchain,
 )
 from ocs.publish import publish
+from ocs.test import run_tests
 
 
 def _find_root() -> Path:
@@ -83,24 +84,16 @@ def _assemble(args: argparse.Namespace) -> int:
 
 def _test(args: argparse.Namespace) -> int:
     project: Project = load_project(_find_root())
-    target: str = args.target or args.engine
-    built_by: str = args.engine if target == "archive" else target
-    found: bool = archive_path(project, built_by, args.version).is_file()
-    if target != "archive":
-        engine: ContainerEngine = ContainerEngine(target)
-        engine.verify()
-        found = found and engine.exists(f"{NAME}:{args.version}")
-    if not found:
-        raise BuildError(
-            f"nothing to test, run this first: "
-            f"ocs assemble --engine {built_by} --version {args.version}"
-        )
-    command: list[str] = [sys.executable, "-m", "pytest", "tests/conformance", "-n", "4"]
-    command += ["--dist", "loadgroup", "--target", target, "--archive-engine", built_by]
-    command += ["--package-version", args.version]
-    if args.solver:
-        command += ["--solver", args.solver]
-    return subprocess.run(command, cwd=project.root).returncode
+    return run_tests(
+        project,
+        args.engine,
+        target=args.target,
+        solver=args.solver,
+        version=args.version,
+        assemble_first=not args.no_assemble,
+        engine_factory=ContainerEngine,
+        run=subprocess.run,
+    )
 
 
 def _update_base_image(args: argparse.Namespace) -> int:
@@ -160,10 +153,19 @@ def _parser() -> argparse.ArgumentParser:
     _add_engine(assemble_)
     assemble_.set_defaults(run=_assemble)
 
-    test: argparse.ArgumentParser = commands.add_parser("test", help="run the conformance tests")
+    test: argparse.ArgumentParser = commands.add_parser(
+        "test", help="assemble the package and run the conformance tests"
+    )
+    test.add_argument(
+        "solver", nargs="?", help="test this solver component only (default: all solvers)"
+    )
     test.add_argument("--target", choices=(*NAMES, "archive"), help="default: the engine")
-    test.add_argument("--solver", help="test this component only")
     test.add_argument("--version", default="dev", help="default: dev")
+    test.add_argument(
+        "--no-assemble",
+        action="store_true",
+        help="use the existing images and archive instead of assembling first",
+    )
     _add_engine(test)
     test.set_defaults(run=_test)
 

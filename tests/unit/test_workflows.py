@@ -278,7 +278,9 @@ def test_published_components_are_not_built_again() -> None:
 def test_every_target_is_tested() -> None:
     test: Job = WORKFLOWS["build-test.yml"]["jobs"]["test"]
     assert test["strategy"]["matrix"]["target"] == ["docker", "podman", "archive"]
-    assert "uv run ocs test --target ${{ matrix.target }}" in [s.get("run") for s in test["steps"]]
+    assert "uv run ocs test --no-assemble --target ${{ matrix.target }}" in [
+        s.get("run") for s in test["steps"]
+    ]
 
 
 def test_only_built_images_are_tested() -> None:
@@ -286,4 +288,5 @@ def test_only_built_images_are_tested() -> None:
         str(s.get("run")) for s in WORKFLOWS["build-test.yml"]["jobs"]["test"]["steps"]
     ]
     assert "uv run ocs assemble --no-build" in runs
+    assert "uv run ocs test --no-assemble --target ${{ matrix.target }}" in runs
     assert not [run for run in runs if "ocs build" in run]

@@ -17,8 +17,8 @@ from conftest import MODELS, CreateTestTarget
 from ocs.internal.distribution import NAME
 from ocs.internal.engine import ContainerEngine
 from ocs.internal.project import Project
+from ocs.internal.runner import ContainerTarget, Result, TreeTarget
 from ocs.manifest import Component, Source
-from ocs.runner import ContainerTarget, Result, TreeTarget
 
 GECODE: str = "org.gecode.gecode"
 
@@ -146,9 +146,10 @@ def test_every_global_library_has_an_instance(tree: Path) -> None:
     assert libraries - covered == set()
 
 
-def test_no_python_in_tree(tree: Path) -> None:
+def test_no_python_or_probe_in_tree(tree: Path) -> None:
     names: list[str] = [path.name for path in tree.rglob("*")]
     assert "minizinc" in names
+    assert "probe.sh" not in names
     assert not [name for name in names if name.endswith(".py") or name.startswith("python")]
 
 

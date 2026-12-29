@@ -57,7 +57,7 @@ You need Linux on x86-64, [uv](https://docs.astral.sh/uv/), and Docker 28+ or Po
 ```sh
 uv run ocs build      # build the components; takes minutes the first time, seconds after that
 uv run ocs assemble   # make the images and the archive
-uv run ocs test       # optional: run the conformance tests
+uv run ocs test --no-assemble  # optional: run the conformance tests on that package
 ```
 
 `ocs` uses Podman if it is installed, otherwise Docker. Choose with `--engine docker` or `--engine podman`. You get:

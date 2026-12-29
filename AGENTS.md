@@ -62,9 +62,10 @@ uv run ocs licenses                # list licences and check their files
 uv run ocs build [name...]         # build components, or reuse images with the same key
 uv run ocs assemble                # make the images and the archive from those components
 uv run ocs update-base-image       # pin the newest Debian image; a workflow does this every day
-uv run ocs test                    # conformance tests on the image
-uv run ocs test --target archive   # the same tests on the unpacked archive
-uv run ocs test --solver gecode    # one solver only
+uv run ocs test                    # assemble, then run conformance tests on the image
+uv run ocs test --target archive   # assemble, then run the same tests on the unpacked archive
+uv run ocs test gecode             # one solver only; validates the name before assembling
+uv run ocs test --no-assemble      # run conformance tests on an already assembled package
 ```
 
 With [just](https://just.systems) installed, the `justfile` has shortcuts for these, plus `format` and `clean`. CI does not use it.
@@ -73,7 +74,7 @@ With [just](https://just.systems) installed, the `justfile` has shortcuts for th
 just                          # list the recipes
 just check                    # the fast CI checks: lint, types, unit tests, licences
 just test                     # assemble, then test the Podman image
-just test --solver gecode     # one solver only
+just test gecode              # one solver only
 just test-docker              # the same on the real Docker daemon, whatever DOCKER_HOST says
 just test-archive             # the same on the unpacked archive
 just test-all                 # all three targets at once
@@ -82,7 +83,7 @@ just ocs build gecode         # any other ocs command
 
 - Put new logic in `ocs`, not in the `justfile`.
 - `build`, `assemble` and `test` take `--engine docker|podman`. The default is `$OCS_ENGINE`, else Podman if it is installed, else Docker.
-- Run `assemble` again before `test` after any change to a component. The `just test` recipes do this themselves.
+- `ocs test` validates any solver name before calling the container engine or assembling. Pass `--no-assemble` when the package is already assembled (as CI and `just test-all` do).
 - If `DOCKER_HOST` points at Podman, `ocs` refuses `--engine docker`. To use the real Docker daemon, prefix the command: `DOCKER_HOST=unix:///var/run/docker.sock uv run ocs test --engine docker`.
 - Do not claim a Docker result unless the real Docker daemon ran it.
 

@@ -11,7 +11,7 @@ import pytest
 from brute_force import normalize_solution
 from known_failures import BY_CASE, KNOWN_FAILURES
 
-from ocs.runner import Result
+from ocs.internal.runner import Result
 
 
 def test_queens() -> None:

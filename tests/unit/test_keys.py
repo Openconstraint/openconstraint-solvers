@@ -7,7 +7,7 @@ from typing import Protocol
 import pytest
 from support import Changes, write, write_toolchain
 
-from ocs.internal.keys import component_files, component_keys, component_tag
+from ocs.internal.keys import KEY_FORMAT, component_files, component_keys, component_tag
 from ocs.manifest import Component, Toolchain, load_components, load_toolchain
 
 
@@ -186,3 +186,10 @@ def test_tag_format(root: Path, keys: KeysOf) -> None:
     image: str = r"ghcr\.io/openconstraint/minizinc-solvers/components/gecode"
     assert re.fullmatch(image + r":6\.6\.3-linux-amd64-[0-9a-f]{16}", tag)
     assert keys()["gecode"].startswith(tag.rpartition("-")[2])
+
+
+def test_key_format_bump_rebuilds_everything(keys: KeysOf, monkeypatch: pytest.MonkeyPatch) -> None:
+    assert KEY_FORMAT == 4
+    before: dict[str, str] = keys()
+    monkeypatch.setattr("ocs.internal.keys.KEY_FORMAT", KEY_FORMAT + 1)
+    assert changed(before, keys()) == {"cbc", "minizinc", "gecode"}

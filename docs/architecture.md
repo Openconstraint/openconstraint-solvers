@@ -166,7 +166,7 @@ still generates `LINKED` for the [package test](../tests/conformance/test_packag
 
 ### Component caching
 
-**[V]** [Key format 3](../src/ocs/internal/keys.py) (OCS 0.1.0, 2026-12-29) hashes the following inputs with SHA-256.
+**[V]** [Key format 4](../src/ocs/internal/keys.py) (OCS 0.1.0, 2026-12-29) hashes the following inputs with SHA-256.
 
 - the component name, version, build system and licences
 - the validated source entries and Rust settings from `sources.lock.toml`
@@ -443,6 +443,14 @@ $ podman run --rm --read-only --tmpfs /tmp -v "$PWD:/work:ro,Z" \
 | Runtime | Conformance subset under Docker **and** Podman with restricted settings; archive unpacked to a random path | Merge queue, `master` and on demand |
 | Benchmark | Speed against upstream binaries and the previous release | On demand and before release |
 
+**[V]** In OCS 0.1.0 (2026-12-29), the [test runner](../src/ocs/internal/runner.py)
+reads [probe.sh](../src/ocs/internal/probe.sh) from the installed OCS package.
+Docker, Podman and the host run the same text with `sh -c` and pass solver
+arguments separately. The probe reports MiniZinc's exit code, leftover process
+count and timestamps on stderr, leaving stdout for the [JSON stream](../src/ocs/internal/output.py).
+The [package tests](../tests/conformance/test_package.py) check that the probe
+stays out of the solver installation.
+
 Conformance cases for each solver, filtered by its declared capabilities:
 
 1. Satisfaction, with the solution checked against the model
@@ -525,8 +533,9 @@ Python with uv drives builds. It is never included in the runtime image.
 uv run ocs build gecode         build one component, or reuse it if the key exists
 uv run ocs build cbc minizinc --rebuild  compile both again, CBC first
 uv run ocs assemble             build the images and archive
-uv run ocs test --solver gecode run conformance tests on the images
-uv run ocs test --target archive  run them on the unpacked archive
+uv run ocs test gecode          assemble and run conformance tests for one solver
+uv run ocs test --target archive  assemble and run them on the unpacked archive
+uv run ocs test --no-assemble   run them on an already assembled package
 uv run ocs update               check for new upstream versions (from Phase 3 on)
 uv run ocs licenses             list licences and check their hashes
 ```

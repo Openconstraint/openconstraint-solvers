@@ -11,7 +11,7 @@ from ocs.manifest import Component, Toolchain, build_order
 IMAGE: str = "ghcr.io/openconstraint/minizinc-solvers"
 
 # Raise this when a change in ocs itself makes the same recipe build something else.
-KEY_FORMAT: int = 3
+KEY_FORMAT: int = 4
 
 
 def component_files(component: Component) -> list[Path]:
@@ -43,8 +43,7 @@ def _key(component: Component, toolchain: Toolchain, needs: dict[str, str]) -> s
         "version": component.version,
         "build_system": component.build_system,
         "licenses": component.licenses,
-        # Format 3 hashed this field as null for every source with licence files.
-        "sources": [asdict(source) | {"license_exception": None} for source in component.sources],
+        "sources": [asdict(source) for source in component.sources],
         "cargo_locks": component.cargo_locks,
         "unlinked_crates": component.unlinked_crates,
         "files": files,

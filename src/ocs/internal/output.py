@@ -1,0 +1,60 @@
+"""Decode MiniZinc JSON streams and set values."""
+
+import json
+from typing import NamedTuple, cast
+
+
+class ParsedOutput(NamedTuple):
+    """What MiniZinc wrote to its standard output."""
+
+    solutions: list[dict[str, object]]
+    status: str | None
+    errors: list[str]
+    bad_lines: list[str]
+
+
+def decode_minizinc_value(value: object) -> object:
+    """Turn MiniZinc's {"set": [[4, 5], 7]} into {4, 5, 7}, at any depth."""
+    if isinstance(value, list):
+        return [decode_minizinc_value(item) for item in value]
+    if not isinstance(value, dict):
+        return value
+    if value.keys() != {"set"}:
+        return {key: decode_minizinc_value(item) for key, item in value.items()}
+    members: set[int] = set()
+    item: int | list[int]
+    low: int
+    high: int
+    for item in value["set"]:
+        if isinstance(item, list):
+            low, high = item  # a range: anything but a pair raises ValueError
+            members.update(range(low, high + 1))
+        else:
+            members.add(item)
+    return members
+
+
+def parse_minizinc_output(stdout: str) -> ParsedOutput:
+    """Return the solutions, the status, the errors, and the lines that should not be there."""
+    solutions: list[dict[str, object]] = []
+    status: str | None = None
+    errors: list[str] = []
+    bad_lines: list[str] = []
+    line: str
+    for line in stdout.splitlines():
+        if not line.strip():
+            continue
+        try:
+            message: dict[str, object] = json.loads(line)
+            kind: object = message["type"]
+            if kind == "solution":
+                output: dict[str, object] = cast(dict[str, object], message["output"])
+                solution: object = decode_minizinc_value(output["json"])
+                solutions.append(cast(dict[str, object], solution))
+            elif kind == "status":
+                status = cast(str, message["status"])
+            elif kind == "error":
+                errors.append(f"{message['what']}: {message.get('message', '')}")
+        except (ValueError, KeyError, TypeError):
+            bad_lines.append(line)
+    return ParsedOutput(solutions, status, errors, bad_lines)

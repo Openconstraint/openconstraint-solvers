@@ -123,7 +123,7 @@ jobs:
           TOKEN: ${{ github.token }}
         continue-on-error: true
       - run: uv run ocs assemble --no-build
-      - run: uv run ocs test --target ${{ matrix.target }}
+      - run: uv run ocs test --no-assemble --target ${{ matrix.target }}
 
   # The rules for `master` require these two checks by name. In the merge queue each passes only if
   # all tests did. A pull request can enter the queue only if they pass before, without the tests.

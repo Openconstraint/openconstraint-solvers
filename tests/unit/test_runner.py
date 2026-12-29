@@ -1,12 +1,17 @@
 import json
+import subprocess
+import sys
 import time
 from collections.abc import Mapping
+from importlib import resources
 from pathlib import Path
 from typing import Protocol, TypedDict, Unpack
 
 import pytest
 
-from ocs.runner import Result, TreeTarget, decode_minizinc_value, parse_minizinc_output
+from ocs.internal.engine import ContainerEngine
+from ocs.internal.output import decode_minizinc_value, parse_minizinc_output
+from ocs.internal.runner import ContainerTarget, Result, TreeTarget
 
 
 class SolveOptions(TypedDict, total=False):
@@ -80,6 +85,14 @@ def test_decode_minizinc_value(
     assert decode_minizinc_value(value) == expected
 
 
+def make_fake_minizinc(tmp_path: Path, script: str) -> Path:
+    program: Path = tmp_path / "my programs" / "minizinc"
+    program.parent.mkdir(exist_ok=True)
+    program.write_text("#!/bin/sh\n" + script)
+    program.chmod(0o755)
+    return program
+
+
 @pytest.fixture
 def fake(tmp_path: Path) -> FakeSolve:
     """Runs a shell script in place of minizinc, in a directory with a space in its name."""
@@ -87,13 +100,86 @@ def fake(tmp_path: Path) -> FakeSolve:
     models.mkdir()
 
     def solve(script: str, **options: Unpack[SolveOptions]) -> Result:
-        program: Path = tmp_path / "my programs" / "minizinc"
-        program.parent.mkdir(exist_ok=True)
-        program.write_text("#!/bin/sh\n" + script)
-        program.chmod(0o755)
+        program: Path = make_fake_minizinc(tmp_path, script)
         return TreeTarget(program, models).solve("org.example", "a.mzn", "-a", **options)
 
     return solve
+
+
+def test_runner_loads_probe_outside_repository(tmp_path: Path) -> None:
+    # A fresh interpreter loads the probe for the first time in tmp_path.
+    subprocess.run(
+        [sys.executable, "-c", "from ocs.internal.runner import PROBE"],
+        cwd=tmp_path,
+        check=True,
+    )
+
+
+@pytest.mark.parametrize("engine", ["docker", "podman", None], ids=["docker", "podman", "archive"])
+def test_packaged_probe_and_separate_arguments(
+    engine: str | None, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    probe: str = resources.files("ocs.internal").joinpath("probe.sh").read_text(encoding="utf-8")
+    models: Path = tmp_path / "my models"
+    argument: str = 'label = "$HOME; *";'
+    target: TreeTarget | ContainerTarget
+    if engine is None:
+        target = TreeTarget(tmp_path / "minizinc", models)
+    else:
+        target = ContainerTarget(ContainerEngine(engine), "image", models)
+
+    def capture(command: list[str], **options: object) -> subprocess.CompletedProcess[str]:
+        if engine is None:
+            assert command[0] == "sh"
+        else:
+            assert command[0] == engine
+            assert command[command.index("--entrypoint") : command.index("-c")] == [
+                "--entrypoint",
+                "sh",
+                "image",
+            ]
+        directory: Path = models if engine is None else Path("/models")
+        assert command[command.index("-c") :] == [
+            "-c",
+            probe,
+            "sh",
+            "--solver",
+            "org.example",
+            "--json-stream",
+            "--output-mode",
+            "json",
+            "-D",
+            argument,
+            str(directory / "a model.mzn"),
+            str(directory / "a file.json"),
+        ]
+        return subprocess.CompletedProcess(command, 0, stdout="", stderr="ocs-probe 0 0 1 2\n")
+
+    monkeypatch.setattr(subprocess, "run", capture)
+    target.solve("org.example", "a model.mzn", "-D", argument, data="a file.json")
+
+
+def test_probe_preserves_arguments(tmp_path: Path) -> None:
+    program: Path = make_fake_minizinc(tmp_path, """printf '%s\\n' "$@"\n""")
+    models: Path = tmp_path / "my models"
+    models.mkdir()
+    argument: str = 'label = "$HOME; *";'
+    result: Result = TreeTarget(program, models).solve(
+        "org.example", "a model.mzn", "-D", argument, data="a file.json"
+    )
+    assert result.exit_code == 0
+    assert result.bad_lines == [
+        "--solver",
+        "org.example",
+        "--json-stream",
+        "--output-mode",
+        "json",
+        "-D",
+        argument,
+        str(models / "a model.mzn"),
+        str(models / "a file.json"),
+    ]
 
 
 def test_command_line_and_environment(
@@ -155,7 +241,7 @@ def test_terminate(fake: FakeSolve) -> None:
 def test_program_that_never_ends_is_stopped(
     fake: FakeSolve, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr("ocs.runner.DEADLINE", 0.5)
+    monkeypatch.setattr("ocs.internal.runner.DEADLINE", 0.5)
     result: Result = fake("setsid sleep 30 & wait")
     assert (result.exit_code, result.leftover) == (137, 1)
 
@@ -163,7 +249,7 @@ def test_program_that_never_ends_is_stopped(
 def test_program_that_takes_too_much_memory_is_stopped(
     fake: FakeSolve, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr("ocs.runner.ADDRESS_SPACE_KB", 200_000)
+    monkeypatch.setattr("ocs.internal.runner.ADDRESS_SPACE_KB", 200_000)
     # tail keeps the whole line, because it has no end.
     result: Result = fake("head -c 400000000 /dev/zero | tail -n 1 > /dev/null")
     assert result.exit_code != 0

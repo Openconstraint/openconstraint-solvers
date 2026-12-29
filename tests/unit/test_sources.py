@@ -81,7 +81,7 @@ sha256 = "{"e" * 64}"
     if exception:
         text += f'license_exception = "{exception}"\n'
     manifest: TextIOWrapper
-    with (path / "component.toml").open("a") as manifest:
+    with (path / "sources.lock.toml").open("a") as manifest:
         manifest.write(text)
     return path
 
@@ -152,7 +152,9 @@ def test_missing_download_is_reported(
 
 @pytest.mark.parametrize("lock", [None, "Cargo.lock"])
 def test_source_statement_names_the_crates(tmp_path: Path, lock: str | None) -> None:
-    changes: Changes = {} if lock is None else {"cargo_lock": lock}
+    changes: Changes = {}
+    if lock is not None:
+        changes = {"build_system": "rust", "rust": {"cargo_locks": {"demo": lock}}}
     text: str = source_statement(load_component(write(tmp_path, **changes)))
     assert ("Rust crates" in text) == (lock is not None)
 

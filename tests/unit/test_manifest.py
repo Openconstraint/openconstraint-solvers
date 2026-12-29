@@ -26,12 +26,51 @@ def test_loads_component_without_solver(tmp_path: Path) -> None:
     assert load_component(write(tmp_path, solver=False)).solver is None
 
 
-def test_lock_file_and_unlinked_crates_are_optional(tmp_path: Path) -> None:
-    c: Component = load_component(write(tmp_path))
-    assert (c.sources[0].cargo_lock, c.unlinked_crates) == (None, ())
-    path: Path = write(tmp_path, "rust", cargo_lock="Cargo.lock", unlinked_crates=["r-efi"])
-    c = load_component(path)
-    assert (c.sources[0].cargo_lock, c.unlinked_crates) == ("Cargo.lock", ("r-efi",))
+def test_directory_names_the_component_but_not_its_source(tmp_path: Path) -> None:
+    component: Component = load_component(write(tmp_path, "solver-cp"))
+    assert component.name == "solver-cp"
+    assert component.sources[0].name == "demo"
+    assert component.needs == ()
+    assert component.build_system == "native"
+    assert component.cargo_locks == {}
+    assert component.unlinked_crates == ()
+
+
+def test_invalid_directory_name_is_refused(tmp_path: Path) -> None:
+    with pytest.raises(ManifestError, match="directory name"):
+        load_component(write(tmp_path, "Bad Name"))
+
+
+@pytest.mark.parametrize("field", ['name = "demo"', "[[source]]", 'unlinked_crates = ["x"]'])
+def test_rejects_old_component_fields(tmp_path: Path, field: str) -> None:
+    path: Path = write(tmp_path, solver=False) / "component.toml"
+    path.write_text(path.read_text() + field + "\n")
+    with pytest.raises(ManifestError, match="component.toml: unknown key"):
+        load_component(path.parent)
+
+
+def test_requires_source_lock(tmp_path: Path) -> None:
+    directory: Path = write(tmp_path)
+    (directory / "sources.lock.toml").unlink()
+    with pytest.raises(ManifestError, match="sources.lock.toml"):
+        load_component(directory)
+
+
+@pytest.mark.parametrize("field", ['cargo_lock = "Cargo.lock"', "[unexpected]"])
+def test_rejects_unknown_lock_fields(tmp_path: Path, field: str) -> None:
+    path: Path = write(tmp_path) / "sources.lock.toml"
+    path.write_text(path.read_text() + field + "\n")
+    with pytest.raises(ManifestError, match="sources.lock.toml.*unknown key"):
+        load_component(path.parent)
+
+
+def test_rust_locks_use_source_names(tmp_path: Path) -> None:
+    path: Path = write(
+        tmp_path, "solver", build_system="rust", rust={"cargo_locks": {"demo": "src/Cargo.lock"}}
+    )
+    component: Component = load_component(path)
+    assert component.cargo_locks == {"demo": "src/Cargo.lock"}
+    assert component.unlinked_crates == ()
 
 
 @pytest.mark.parametrize(
@@ -47,18 +86,36 @@ def test_lock_file_and_unlinked_crates_are_optional(tmp_path: Path) -> None:
         ({"time_limit_grace": -1}, "time_limit_grace"),
         ({"time_limit_grace": True}, "time_limit_grace"),  # a bool is an int in Python
         ({"extra_key": 1}, "extra_key"),  # typos must not pass silently
-        ({"name": "other"}, "directory"),  # name must equal the directory name
+        ({"build_system": "other"}, "build_system"),
         ({"version": "1.2 beta"}, "version"),  # becomes part of an image tag
-        ({"cargo_lock": ""}, "cargo_lock is not valid"),
-        ({"cargo_lock": 1}, "cargo_lock is not valid"),
-        # A string would be read as letters here too.
-        ({"unlinked_crates": "r-efi"}, "unlinked_crates must be a list"),
-        ({"unlinked_crates": ["r-efi"]}, "unlinked_crates.*cargo_lock"),
+        ({"rust": {"cargo_locks": {"demo": "Cargo.lock"}}}, "unknown key rust"),
+        ({"build_system": "rust"}, "missing rust"),
     ],
 )
 def test_rejects_bad_component(tmp_path: Path, change: Changes, message: str) -> None:
     with pytest.raises(ManifestError, match=message):
         load_component(write(tmp_path, **change))
+
+
+@pytest.mark.parametrize(
+    "rust, message",
+    [
+        (False, "rust must be a table"),
+        ({}, "missing cargo_locks"),
+        ({"cargo_locks": {}, "typo": 1}, "unknown key typo"),
+        ({"cargo_locks": {}}, "non-empty table"),
+        ({"cargo_locks": ["demo"]}, "non-empty table"),
+        ({"cargo_locks": {"missing": "Cargo.lock"}}, "unknown source 'missing'"),
+        ({"cargo_locks": {"demo": ""}}, "demo is not valid"),
+        ({"cargo_locks": {"demo": 1}}, "demo is not valid"),
+        ({"cargo_locks": {"demo": "../Cargo.lock"}}, "invalid Cargo lock path"),
+        ({"cargo_locks": {"demo": "/Cargo.lock"}}, "invalid Cargo lock path"),
+        ({"cargo_locks": {"demo": "Cargo.lock"}, "unlinked_crates": "a"}, "must be a list"),
+    ],
+)
+def test_rejects_invalid_rust_metadata(tmp_path: Path, rust: object, message: str) -> None:
+    with pytest.raises(ManifestError, match=message):
+        load_component(write(tmp_path, build_system="rust", rust=rust))
 
 
 def test_grace_must_not_be_nan(tmp_path: Path) -> None:
@@ -79,7 +136,10 @@ def test_solver_must_be_a_table(tmp_path: Path, value: str) -> None:
 
 @pytest.mark.parametrize("key", ["name", "version", "licenses", "commit", "sha256", "url", "id"])
 def test_missing_key_is_named(tmp_path: Path, key: str) -> None:
-    path: Path = write(tmp_path) / "component.toml"
+    filename: str = (
+        "component.toml" if key in {"version", "licenses", "id"} else "sources.lock.toml"
+    )
+    path: Path = write(tmp_path) / filename
     lines: list[str] = path.read_text().splitlines()
     position: int = next(i for i, line in enumerate(lines) if line.startswith(f"{key} = "))
     del lines[position]
@@ -101,15 +161,15 @@ def test_empty_exception_is_refused(tmp_path: Path, reason: str | bool) -> None:
 
 
 def test_component_needs_a_source(tmp_path: Path) -> None:
-    path: Path = write(tmp_path, solver=False) / "component.toml"
-    path.write_text(path.read_text().split("[[source]]")[0])
-    with pytest.raises(ManifestError, match="source"):
+    path: Path = write(tmp_path) / "sources.lock.toml"
+    path.write_text("source = []\n")
+    with pytest.raises(ManifestError, match="at least one"):
         load_component(path.parent)
 
 
 def test_source_names_must_differ(tmp_path: Path) -> None:
-    path: Path = write(tmp_path, solver=False) / "component.toml"
-    path.write_text(path.read_text() + "\n[[source]]" + path.read_text().split("[[source]]")[1])
+    path: Path = write(tmp_path) / "sources.lock.toml"
+    path.write_text(path.read_text() * 2)
     with pytest.raises(ManifestError, match="demo.*twice"):
         load_component(path.parent)
 
@@ -154,4 +214,9 @@ def test_cycle_is_rejected(tmp_path: Path) -> None:
 
 def test_repository_manifests_load() -> None:
     load_toolchain(ROOT / "toolchains.toml")
-    load_components(ROOT / "components")
+    components: dict[str, Component] = load_components(ROOT / "components")
+    pumpkin: Component = components["pumpkin"]
+    assert pumpkin.build_system == "rust"
+    assert pumpkin.cargo_locks == {"pumpkin": "Cargo.lock"}
+    assert pumpkin.unlinked_crates == ("defmt-parser", "difflib", "r-efi")
+    assert components["picat-cp"].sources[0].name == "picat37"

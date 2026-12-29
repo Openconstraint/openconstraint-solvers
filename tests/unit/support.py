@@ -20,15 +20,15 @@ SOURCE_KEYS: set[str] = {
     "sha256",
     "license_files",
     "license_exception",
-    "cargo_lock",
 }
 
 
 class Changes(TypedDict, total=False):
-    """Keys of component.toml to replace. Tests give wrong values too."""
+    """Fields to replace in the component or its source lock, including invalid values."""
 
-    name: object
     version: object
+    build_system: object
+    rust: object
     licenses: object
     needs: object
     repo: object
@@ -38,8 +38,6 @@ class Changes(TypedDict, total=False):
     sha256: object
     license_files: object
     license_exception: object
-    cargo_lock: object
-    unlinked_crates: object
     id: object
     capabilities: object
     time_limit_grace: object
@@ -67,12 +65,7 @@ def write(
     root: Path, directory: str = "demo", *, solver: bool = True, **changes: Unpack[Changes]
 ) -> Path:
     """Write a valid component with one source to root/directory, then apply the changes."""
-    top: dict[str, object] = {
-        "name": directory,
-        "version": "1.2.3",
-        "licenses": ["MIT"],
-        "needs": [],
-    }
+    top: dict[str, object] = {"version": "1.2.3", "licenses": ["MIT"]}
     source: dict[str, object] = {
         "name": "demo",
         "repo": "https://example.org/demo",
@@ -83,6 +76,7 @@ def write(
         "license_files": {"LICENSE": "c" * 64},
     }
     table: dict[str, object] = {"id": "org.example.demo", "capabilities": ["all_solutions"]}
+    lock: dict[str, object] = {}
     key: str
     value: object
     for key, value in changes.items():
@@ -90,14 +84,17 @@ def write(
             source[key] = value
         elif key in SOLVER_KEYS:
             table[key] = value
+        elif key == "rust":
+            lock[key] = value
         else:
             top[key] = value
-    text: str = _lines(top) + "\n[[source]]\n" + _lines(source)
+    text: str = _lines(top)
     if solver:
         text += "\n[solver]\n" + _lines(table)
     path: Path = root / directory
     path.mkdir(parents=True, exist_ok=True)
     (path / "component.toml").write_text(text)
+    (path / "sources.lock.toml").write_text(_lines(lock) + "[[source]]\n" + _lines(source))
     return path
 
 
@@ -184,8 +181,8 @@ def write_rust(
         directory,
         sha256=sha256(archive),
         license_files={"LICENSE": sha256(LICENSE)},
-        cargo_lock="Cargo.lock",
-        unlinked_crates=list(unlinked_crates),
+        build_system="rust",
+        rust={"cargo_locks": {"demo": "Cargo.lock"}, "unlinked_crates": list(unlinked_crates)},
     )
 
 

@@ -1,55 +1,5 @@
-name     = "scip"
 version  = "10.1.1"
 licenses = ["Apache-2.0", "MIT", "EPL-1.0", "Zlib", "BSL-1.0"]
-needs    = []
-
-[[source]]
-name   = "scip"
-repo   = "https://github.com/scipopt/scip"
-ref    = "v10.1.1"
-commit = "9d1779cff509027e29d9ae4f45b09bca1dfbee40"
-url    = "https://codeload.github.com/scipopt/scip/tar.gz/9d1779cff509027e29d9ae4f45b09bca1dfbee40"
-sha256 = "d90c62b74102f12894a26c278be56f150ecf82b92b2ad83b98427dea5c0448bf"
-[source.license_files]
-"LICENSE" = "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
-"src/tclique/LICENSE" = "7ee95827e88d8957c60b0bd9e76b19f3f167d336c8385f77b0a1952e9bb0df8c"
-"src/nauty/COPYRIGHT" = "e9448f381ccd8b293fd325e5f6908a0e96384053c17ccc9c1c0f599df531cc8f"
-"src/tinycthread/COPYRIGHT" = "18b257c0654f631e27096dadc4284bb46483be324ebd09c98cf053352006d383"
-"src/cppad/COPYING" = "9dbd501e8c73d86e3553ce2607bf7b7fa33a14a5ed213627d80127bf7fd13019"
-"src/dejavu/LICENSE" = "46943ff10eb29930e7c9b7bd1f1ed882adf78a33ea06108dde3826c77d6f6d94"
-
-[[source]]
-name   = "soplex"
-repo   = "https://github.com/scipopt/soplex"
-ref    = "v8.1.1"
-commit = "58d6837b3c8c5e1eb270ebba96022fe7d5c4b675"
-url    = "https://codeload.github.com/scipopt/soplex/tar.gz/58d6837b3c8c5e1eb270ebba96022fe7d5c4b675"
-sha256 = "9fc3203a6d913f2a9ba3f5f0dd5363046b9cbbe751687f68019c80cff03a6a7c"
-[source.license_files]
-"LICENSE" = "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
-"src/soplex/external/fmt/LICENSE.rst" = "825c9324e70f8c839c8ba910543dd4a7daee243b86ef960594c11381a19980b8"
-
-[[source]]
-name   = "papilo"
-repo   = "https://github.com/scipopt/papilo"
-ref    = "v3.0.3"
-commit = "13dae973cb2689f5db9edaf7329b279d7591018c"
-url    = "https://codeload.github.com/scipopt/papilo/tar.gz/13dae973cb2689f5db9edaf7329b279d7591018c"
-sha256 = "e0e20108c814b456c4287862c8658cc5e8a7afa0fb178dd8501a550aa034a747"
-[source.license_files]
-"LICENSE" = "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
-"src/papilo/external/fmt/LICENSE.rst" = "825c9324e70f8c839c8ba910543dd4a7daee243b86ef960594c11381a19980b8"
-"src/papilo/external/pdqsort/license.txt" = "f68d76b9c1c2271422e55134ea94cf71f2ac3fc3ed6a7ec6b83a1a0538753214"
-
-[[source]]
-name   = "boost"
-repo   = "https://github.com/boostorg/boost"
-ref    = "boost-1.93.0"
-commit = "7b29ce9925907d4aa7c464f17207b49dd1c02d76"
-url    = "https://github.com/boostorg/boost/releases/download/boost-1.93.0/boost-1.93.0-b2-nodocs.tar.gz"
-sha256 = "cf649f7bb8113fcafbe5741727e70b39101c231247d20155a180de6c8f4ddb1d"
-[source.license_files]
-"LICENSE_1_0.txt" = "c9bff75738922193e67fa726fa225535870d2aa1059f91452c411736284ad566"
 
 [solver]
 id = "org.minizinc.mip.scip"

@@ -116,7 +116,7 @@ def test_every_linked_crate_has_a_notice(project: Project, tree: Path) -> None:
     component: Component
     line: str
     for component in project.components.values():
-        if not any(source.cargo_lock for source in component.sources):
+        if component.build_system != "rust":
             continue
         directory: Path = tree / "licenses" / component.name
         linked: list[str] = (directory / "LINKED").read_text().splitlines()

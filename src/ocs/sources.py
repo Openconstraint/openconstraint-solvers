@@ -89,7 +89,7 @@ def source_statement(component: Component) -> str:
     text: str = f"{name} was built from the source code listed here. The source code is available\n"
     text += f"under the same licences: {', '.join(component.licenses)}."
     text += " Their texts are next to this file.\n"
-    if any(source.cargo_lock for source in component.sources):
+    if component.build_system == "rust":
         text += "It also contains Rust crates from https://crates.io, listed in CRATES.\n"
     if any(source.license_exception for source in component.sources):
         text += 'This does not apply to sources marked "licence: none".\n'

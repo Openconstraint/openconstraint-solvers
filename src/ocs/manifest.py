@@ -6,7 +6,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from graphlib import CycleError, TopologicalSorter
 from pathlib import Path
-from typing import cast
+from typing import Literal, cast
 
 CAPABILITIES: frozenset[str] = frozenset(
     {"all_solutions", "num_solutions", "intermediate_solutions", "float_vars", "set_vars"}
@@ -33,7 +33,6 @@ class Source:
     sha256: str
     license_files: dict[str, str]
     license_exception: str | None  # why we ship it without a licence, see AGENTS.md
-    cargo_lock: str | None  # the path of its lock file in the archive, for Rust crates
 
 
 @dataclass(frozen=True)
@@ -47,13 +46,14 @@ class Solver:
 class Component:
     name: str
     version: str
+    build_system: Literal["native", "rust"]
     licenses: tuple[str, ...]
     needs: tuple[str, ...]
     sources: tuple[Source, ...]
+    cargo_locks: dict[str, str]  # source name to lock file path in its archive
     unlinked_crates: tuple[str, ...]  # crates of a lock file that are not in our binaries
     solver: Solver | None
     dir: Path
-    raw: dict[str, object]
 
 
 @dataclass(frozen=True)
@@ -90,7 +90,11 @@ def _text(
     table: dict[str, object], key: str, where: str, pattern: re.Pattern[str] | None = None
 ) -> str:
     value: object = table[key]
-    if not isinstance(value, str) or not value or (pattern and not pattern.fullmatch(value)):
+    if (
+        not isinstance(value, str)
+        or not value.strip()
+        or (pattern and not pattern.fullmatch(value))
+    ):
         raise ManifestError(f"{where}: {key} is not valid: {value!r}")
     return value
 
@@ -110,7 +114,7 @@ def _https_url(table: dict[str, object], key: str, where: str) -> str:
 
 def _load_source(table: dict[str, object], where: str) -> Source:
     required: set[str] = {"name", "repo", "ref", "commit", "url", "sha256"}
-    _check_keys(table, required, {"license_files", "license_exception", "cargo_lock"}, where)
+    _check_keys(table, required, {"license_files", "license_exception"}, where)
     name: str = _text(table, "name", where, NAME)
     where = f"{where} {name}"
     repo: str = _https_url(table, "repo", where)
@@ -126,9 +130,6 @@ def _load_source(table: dict[str, object], where: str) -> Source:
     if "license_exception" in table:
         exception = _text(table, "license_exception", where)
         _check(not hashes, f"{where}: license_exception does not go with license_files")
-    cargo_lock: str | None = None
-    if "cargo_lock" in table:
-        cargo_lock = _text(table, "cargo_lock", where)
     return Source(
         name=name,
         repo=repo,
@@ -138,8 +139,42 @@ def _load_source(table: dict[str, object], where: str) -> Source:
         sha256=_text(table, "sha256", where, SHA256),
         license_files=hashes,
         license_exception=exception,
-        cargo_lock=cargo_lock,
     )
+
+
+def _load_sources(tables: object, where: str) -> tuple[Source, ...]:
+    if not isinstance(tables, list) or not tables:
+        raise ManifestError(f"{where}: needs at least one [[source]]")
+    sources: dict[str, Source] = {}
+    table: object
+    for table in tables:
+        if not isinstance(table, dict):
+            raise ManifestError(f"{where}: each source must be a table")
+        source: Source = _load_source(table, f"{where}: source")
+        _check(source.name not in sources, f"{where}: source {source.name} is there twice")
+        sources[source.name] = source
+    return tuple(sources.values())
+
+
+def _load_rust(
+    table: object, sources: tuple[Source, ...], where: str
+) -> tuple[dict[str, str], tuple[str, ...]]:
+    if not isinstance(table, dict):
+        raise ManifestError(f"{where}: rust must be a table")
+    _check_keys(table, {"cargo_locks"}, {"unlinked_crates"}, f"{where}: rust")
+    locks: object = table["cargo_locks"]
+    if not isinstance(locks, dict) or not locks:
+        raise ManifestError(f"{where}: rust.cargo_locks must be a non-empty table")
+    names: set[str] = {source.name for source in sources}
+    cargo_locks: dict[str, str] = {}
+    name: str
+    for name in locks:
+        _check(name in names, f"{where}: rust.cargo_locks names unknown source {name!r}")
+        path: str = _text(locks, name, f"{where}: rust.cargo_locks")
+        if any(part in {"", ".", ".."} for part in path.split("/")):
+            raise ManifestError(f"{where}: invalid Cargo lock path {path!r} for {name}")
+        cargo_locks[name] = path
+    return cargo_locks, _texts(table, "unlinked_crates", f"{where}: rust")
 
 
 def _load_solver(table: object, where: str) -> Solver:
@@ -159,46 +194,41 @@ def _load_solver(table: object, where: str) -> Solver:
 def load_component(dir: Path) -> Component:
     path: Path = dir / "component.toml"
     where: str = str(path)
+    _check(bool(NAME.fullmatch(dir.name)), f"{where}: invalid component directory name")
     raw: dict[str, object] = _read(path)
-    optional: set[str] = {"needs", "solver", "unlinked_crates"}
-    _check_keys(raw, {"name", "version", "licenses", "source"}, optional, where)
-    name: str = _text(raw, "name", where, NAME)
-    _check(name == dir.name, f"{where}: name {name!r} must equal the directory name {dir.name!r}")
+    _check_keys(raw, {"version", "licenses"}, {"needs", "solver", "build_system"}, where)
+    build_system: str = _text(raw, "build_system", where) if "build_system" in raw else "native"
+    if build_system not in ("native", "rust"):
+        raise ManifestError(f"{where}: unknown build_system {build_system!r}")
     licenses: tuple[str, ...] = _texts(raw, "licenses", where)
     _check(bool(licenses), f"{where}: licenses must not be empty")
 
-    tables: object = raw["source"]
-    if not isinstance(tables, list) or not tables or not all(isinstance(t, dict) for t in tables):
-        raise ManifestError(f"{where}: needs at least one [[source]]")
-    sources: tuple[Source, ...] = tuple(
-        _load_source(table, f"{where}: source") for table in cast(list[dict[str, object]], tables)
-    )
-    names: list[str] = [source.name for source in sources]
-    source_name: str
-    for source_name in names:
-        _check(names.count(source_name) == 1, f"{where}: source {source_name} is there twice")
-    unlinked: tuple[str, ...] = _texts(raw, "unlinked_crates", where)
-    _check(
-        not unlinked or any(source.cargo_lock for source in sources),
-        f"{where}: unlinked_crates needs a source with cargo_lock",
-    )
+    lock_path: Path = dir / "sources.lock.toml"
+    lock: dict[str, object] = _read(lock_path)
+    required: set[str] = {"source", "rust"} if build_system == "rust" else {"source"}
+    _check_keys(lock, required, set(), str(lock_path))
+    sources: tuple[Source, ...] = _load_sources(lock["source"], str(lock_path))
+    cargo_locks: dict[str, str] = {}
+    unlinked: tuple[str, ...] = ()
+    if build_system == "rust":
+        cargo_locks, unlinked = _load_rust(lock["rust"], sources, str(lock_path))
 
     return Component(
-        name=name,
+        name=dir.name,
         version=_text(raw, "version", where, VERSION),
+        build_system=build_system,
         licenses=licenses,
         needs=_texts(raw, "needs", where),
         sources=sources,
+        cargo_locks=cargo_locks,
         unlinked_crates=unlinked,
         solver=_load_solver(raw["solver"], f"{where}: solver") if "solver" in raw else None,
         dir=dir,
-        raw=raw,
     )
 
 
 def load_components(root: Path) -> dict[str, Component]:
     """Load every root/*/component.toml, and check that `needs` can be satisfied."""
-    # load_component checks that a component is named after its directory.
     components: dict[str, Component] = {
         path.parent.name: load_component(path.parent)
         for path in sorted(root.glob("*/component.toml"))

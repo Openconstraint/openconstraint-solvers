@@ -66,7 +66,8 @@ Approach B still has a use: upstream binaries are a good reference to test and b
 ```
 components/
   gecode/
-    component.toml       pin, source, licence, update rule, dependencies
+    component.toml       version, licences, dependencies, build system and solver settings
+    sources.lock.toml    source pins, licence file hashes and any Rust lock files
     Containerfile        build recipe; last stage is FROM scratch
     NOTICE               optional, notices that upstream keeps only inside source files, and our changes
     patches/             optional, fixes for upstream bugs that no release has yet
@@ -86,12 +87,21 @@ docs/
 
 ### Component manifest
 
+The directory names the component. Its [component.toml](../components/gecode/component.toml) describes what to build and test. By default, `needs` is empty and `build_system` is `"native"`. [MiniZinc](../components/minizinc/component.toml) sets `needs = ["cbc"]`.
+
 ```toml
-name     = "gecode"
 version  = "6.6.3"
 licenses = ["MIT", "BSL-1.0"]        # SPDX ids, each must be on the allowlist
-needs    = []                        # other components, e.g. minizinc needs cbc
 
+[solver]
+id           = "org.gecode.gecode"
+capabilities = ["all_solutions", "num_solutions", "intermediate_solutions", "float_vars", "set_vars"]
+# time_limit_grace = 15.0           # seconds a time limit may be overrun in tests, default 5
+```
+
+Every component also needs a [sources.lock.toml](../components/gecode/sources.lock.toml). Each source has a unique name within the component. For example, [Picat CP](../components/picat-cp/sources.lock.toml) uses the source `picat37`.
+
+```toml
 [[source]]                           # one block per source archive
 name   = "gecode"
 repo   = "https://github.com/Gecode/gecode"
@@ -103,15 +113,6 @@ sha256 = "31cd6561f2f763b95245467edd081fec602dfcc2319cf7a0086d32b229da3c39"
 [source.license_files]               # path in the archive = SHA-256
 "LICENSE" = "1ef29b58075f55a63000f35cc4a9f9610d44ebede930f51f920080c1dcfe38e6"
 "gecode/third-party/boost/LICENSE_1_0.txt" = "c9bff75738922193e67fa726fa225535870d2aa1059f91452c411736284ad566"
-
-[solver]
-id           = "org.gecode.gecode"
-capabilities = ["all_solutions", "num_solutions", "intermediate_solutions", "float_vars", "set_vars"]
-# time_limit_grace = 15.0           # seconds a time limit may be overrun in tests, default 5
-
-[update]                             # added in Phase 3
-kind    = "git-tag"                  # or github-release, http-page, commit
-pattern = '^release-(\d+\.\d+\.\d+)$'
 ```
 
 A source without a licence file needs `license_exception = "reason"` instead of `[source.license_files]`. It counts for that source only, and `SOURCE` repeats the reason. Only the maintainer decides on an exception. There is none now. [`fzn_picat`](solver-matrix.md#picat-sat) was one until it got a licence on 2026-12-24.
@@ -120,7 +121,19 @@ A component often needs several sources. CBC needs five. MiniZinc's own build do
 
 `deps/` is reserved in a component's directory. The build puts what each needed component provides into `deps/<name>/`, and refuses a component that has files of its own under `deps/`.
 
-A source with `cargo_lock = "Cargo.lock"` is a Rust program. `ocs` downloads every crate of that file from crates.io and checks it against the checksum in the file, so the manifest does not repeat them. It refuses a crate whose licence expression the allowlist does not permit, or which has no licence text. `unlinked_crates` names crates that are in the lock file but not in the program, such as those for another platform: they need no text, and a test checks that none is linked. A git dependency needs a `[[source]]` block of its own, with the commit that the lock file names. The build gets the unpacked crates in `vendor/`, which is reserved like `deps/`.
+For Rust, set `build_system = "rust"` in [component.toml](../components/pumpkin/component.toml). After the sources in [sources.lock.toml](../components/pumpkin/sources.lock.toml), map each source that provides a Cargo lock file to its path inside the archive.
+
+```toml
+[rust]
+unlinked_crates = ["defmt-parser", "difflib", "r-efi"]
+
+[rust.cargo_locks]
+pumpkin = "Cargo.lock"
+```
+
+`ocs` checks each crates.io download against the checksum in the Cargo lock file. A git dependency needs a `[[source]]` block of its own with the same commit. The build gets the unpacked crates in `vendor/`, which is reserved like `deps/`.
+
+Every crate needs an allowed licence expression. Only crates listed in `unlinked_crates` may lack licence text. A package test checks that none of them is linked.
 
 `capabilities` is a claim that the tests check. It is also published for consumers (see [Capability file](#capability-file)).
 
@@ -136,12 +149,16 @@ A source with `cargo_lock = "Cargo.lock"` is a Rust program. `ocs` downloads eve
 
 ### Component caching
 
-A component's key is a SHA-256 of:
+**[V]** [Key format 3](../src/ocs/keys.py) (OCS 0.1.0, 2026-12-29) hashes the following inputs with SHA-256.
 
-- the files in its directory, except the `[solver]` and `[update]` tables, which do not affect the build
-- the toolchain digest
+- the component name, version, build system and licences
+- the validated source entries and Rust settings from `sources.lock.toml`
+- the names, contents and executable bits of the recipe files, including patches and notices
+- the pinned build image with its digest
 - the target platform and CPU baseline
-- the keys of the components it needs
+- the names and keys of the components it needs
+
+OCS reads both TOML files on the host and leaves them out of the build context. Changes to `[solver]`, TOML comments and TOML formatting do not change the key. Bump the format when a change to OCS can change a component's contents for the same inputs.
 
 If an image with that key exists in GHCR, the build is skipped. No other cache is needed for correctness.
 
@@ -383,7 +400,7 @@ Docker 28 and Podman 4.9 are both [preinstalled on the `ubuntu-24.04` runner](ht
 
 ## Updates
 
-A daily workflow runs `ocs update`, which checks each `[update]` rule and opens one pull request per component. A maintainer adds it to the merge queue, which tests it. Nothing merges automatically.
+In [Phase 3](roadmap.md#phase-3-updates), a daily workflow will run `ocs update` to check upstream releases and open one pull request per component. A maintainer adds it to the merge queue, which tests it. Nothing merges automatically.
 
 - **Stable only.** Pre-releases are skipped by pattern and by GitHub's pre-release flag. OR-Tools 10.0-rc.1 is a live example.
 - **Commit exceptions.** `kind = "commit"` is allowed only with a written reason. Picat's front end is the one current case, because it has no releases.

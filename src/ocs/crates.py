@@ -46,8 +46,9 @@ class Crate:
         return f"{self.name}-{self.version}"
 
 
-def _lock_packages(component: Component, source: Source, cache: Path) -> list[dict[str, str]]:
-    path: str = cast(str, source.cargo_lock)
+def _lock_packages(
+    component: Component, source: Source, path: str, cache: Path
+) -> list[dict[str, str]]:
     found: dict[str, bytes] = read_files(fetch(source, cache), {path})
     where: str = f"{component.name}: {path}"
     if path not in found:
@@ -70,9 +71,10 @@ def locked_crates(component: Component, cache: Path) -> list[Crate]:
     source: Source
     package: dict[str, str]
     for source in component.sources:
-        if source.cargo_lock is None:
+        path: str | None = component.cargo_locks.get(source.name)
+        if path is None:
             continue
-        for package in _lock_packages(component, source, cache):
+        for package in _lock_packages(component, source, path, cache):
             origin: str | None = package.get("source")
             if origin is None:
                 continue
@@ -241,7 +243,7 @@ def crate_problems(component: Component, toolchain: Toolchain, cache: Path) -> l
 
 def write_crate_licenses(component: Component, cache: Path, dest: Path) -> None:
     """Write dest/CRATES and the texts to dest/crates, for the crates that we link."""
-    if not any(source.cargo_lock for source in component.sources):
+    if component.build_system != "rust":
         return
     lines: list[str] = []
     crate: Crate

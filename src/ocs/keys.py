@@ -3,6 +3,7 @@
 import hashlib
 import json
 from collections.abc import Iterator
+from dataclasses import asdict
 from pathlib import Path
 
 from ocs.manifest import Component, Toolchain, build_order
@@ -10,17 +11,13 @@ from ocs.manifest import Component, Toolchain, build_order
 IMAGE: str = "ghcr.io/openconstraint/minizinc-solvers"
 
 # Raise this when a change in ocs itself makes the same recipe build something else.
-KEY_FORMAT: int = 2
-
-# Tables that do not affect the build.
-NOT_BUILD_INPUT: tuple[str, ...] = ("solver", "update")
+KEY_FORMAT: int = 3
 
 
 def component_files(component: Component) -> list[Path]:
-    """List the files that belong to the component, relative to its directory.
+    """List the recipe files to hash and stage, relative to the component directory.
 
-    Hidden files and editor backups do not count. Builds must not see them either, or a file
-    outside the key could change a build.
+    OCS reads both manifests itself. Only their validated build inputs enter the key.
     """
     paths: Iterator[Path] = (
         path.relative_to(component.dir) for path in component.dir.rglob("*") if path.is_file()
@@ -28,7 +25,8 @@ def component_files(component: Component) -> list[Path]:
     return sorted(
         path
         for path in paths
-        if not any(part.startswith(".") or part.endswith("~") for part in path.parts)
+        if path not in (Path("component.toml"), Path("sources.lock.toml"))
+        and not any(part.startswith(".") or part.endswith("~") for part in path.parts)
     )
 
 
@@ -36,14 +34,18 @@ def _key(component: Component, toolchain: Toolchain, needs: dict[str, str]) -> s
     files: list[list[str | bool]] = []
     path: Path
     for path in component_files(component):
-        if path == Path("component.toml"):
-            continue
         full: Path = component.dir / path
         executable: bool = bool(full.stat().st_mode & 0o100)
         files.append([path.as_posix(), executable, hashlib.sha256(full.read_bytes()).hexdigest()])
     inputs: dict[str, object] = {
         "format": KEY_FORMAT,
-        "manifest": {k: v for k, v in component.raw.items() if k not in NOT_BUILD_INPUT},
+        "name": component.name,
+        "version": component.version,
+        "build_system": component.build_system,
+        "licenses": component.licenses,
+        "sources": [asdict(source) for source in component.sources],
+        "cargo_locks": component.cargo_locks,
+        "unlinked_crates": component.unlinked_crates,
         "files": files,
         "build_image": toolchain.build_image,
         "platform": toolchain.platform,

@@ -17,7 +17,6 @@ def test_context_contents(root: Path, tmp_path: Path) -> None:
     assert files_in(dest) == [
         "Containerfile",
         "NOTICE",
-        "component.toml",
         "licenses/minizinc/NOTICE",
         "licenses/minizinc/SOURCE",
         "licenses/minizinc/contains/cbc/SOURCE",

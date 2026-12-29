@@ -68,8 +68,8 @@ Notes on the pins:
 - **Picat 4.0#4 is not a release.** On 2026-12-25 the [website](https://picat-lang.org/download.html) offered 4.0#1, and the repository has no tags. The commit above is the latest of `main`, whose README says "Current version 4.0#4" **[V]**. We pin it because 4.0#1 [gives wrong solutions](#picat-sat-and-choices-from-negative-numbers) that we cannot correct. Go back to releases with the next one.
 - **Picat 3.7** came out on 2024-08-26. The repository then held only a README **[V]**. The commit above is a later one, whose three files that we use are the same as in the archive, byte for byte **[T]**. The repository has not had them since 2026-10-24. The archives of 3.8, 3.9 and 4.0 do not have them either, so 3.7 is the last release with this front end **[V]**.
 - **PaPILO must not go below 3.0.** It is Apache-2.0 [from 3.0.0 on](https://github.com/scipopt/papilo/blob/v3.0.0/LICENSE), and was [LGPL-3.0 before](https://github.com/scipopt/papilo/blob/v2.4.4/COPYING.LESSER) **[V]**.
-- **OR-Tools** also needs Abseil, Protobuf, zlib and bzip2, all pinned in [`components/or-tools/component.toml`](../components/or-tools/component.toml). bzip2 is pinned to a commit of its branch `master`, because no release of it can be built with CMake. On 2026-12-25 the tags of the others still pointed at our pinned commits **[V]**.
-- CBC also needs Clp, Cgl, Osi and CoinUtils. Their pins are in [`components/cbc/component.toml`](../components/cbc/component.toml). On 2026-12-23 every tag used in Phase 1 still pointed at our pinned commit **[V]**.
+- **OR-Tools** also needs Abseil, Protobuf, zlib and bzip2, all pinned in [`components/or-tools/sources.lock.toml`](../components/or-tools/sources.lock.toml). bzip2 is pinned to a commit of its branch `master`, because no release of it can be built with CMake. On 2026-12-25 the tags of the others still pointed at our pinned commits **[V]**.
+- CBC also needs Clp, Cgl, Osi and CoinUtils. Their pins are in [`components/cbc/sources.lock.toml`](../components/cbc/sources.lock.toml). On 2026-12-23 every tag used in Phase 1 still pointed at our pinned commit **[V]**.
 
 ### Licence and dependency detail
 

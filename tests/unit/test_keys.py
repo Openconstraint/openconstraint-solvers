@@ -5,7 +5,7 @@ from pathlib import Path
 from typing import Protocol
 
 import pytest
-from support import write, write_toolchain
+from support import Changes, write, write_toolchain
 
 from ocs.keys import component_files, component_keys, component_tag
 from ocs.manifest import Component, Toolchain, load_components, load_toolchain
@@ -76,9 +76,21 @@ def test_leaf_change_rebuilds_only_itself(root: Path, keys: KeysOf) -> None:
     assert changed(before, keys()) == {"gecode"}
 
 
-def test_new_pin_rebuilds_component_and_dependents_only(root: Path, keys: KeysOf) -> None:
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"version": "2.0"},
+        {"licenses": ["EPL-2.0"]},
+        {"commit": "d" * 40},
+        {"sha256": "e" * 64},
+        {"license_files": {"LICENSE": "f" * 64}},
+    ],
+)
+def test_build_input_rebuilds_component_and_dependents_only(
+    root: Path, keys: KeysOf, change: Changes
+) -> None:
     before: dict[str, str] = keys()
-    write(root / "components", "cbc", commit="d" * 40)
+    write(root / "components", "cbc", **change)
     assert changed(before, keys()) == {"cbc", "minizinc"}
 
 
@@ -104,13 +116,29 @@ def test_capability_change_rebuilds_nothing(root: Path, keys: KeysOf) -> None:
     assert changed(before, keys()) == set()
 
 
-def test_update_rule_change_rebuilds_nothing(root: Path) -> None:
-    # The loader accepts [update] from Phase 3 on, so put it in by hand.
-    toolchain: Toolchain = load_toolchain(root / "toolchains.toml")
-    components: dict[str, Component] = load_components(root / "components")
-    before: dict[str, str] = component_keys(components, toolchain)
-    components["cbc"].raw["update"] = {"kind": "git-tag"}
-    assert changed(before, component_keys(components, toolchain)) == set()
+def test_explicit_defaults_rebuild_nothing(root: Path, keys: KeysOf) -> None:
+    before: dict[str, str] = keys()
+    write(root / "components", "cbc", needs=[], build_system="native")
+    assert keys() == before
+
+
+def test_lock_comments_rebuild_nothing(root: Path, keys: KeysOf) -> None:
+    before: dict[str, str] = keys()
+    append(root / "components/cbc/sources.lock.toml", "# Reason for this pin\n")
+    assert keys() == before
+
+
+def test_rust_lock_changes_rebuild_dependents(root: Path, keys: KeysOf) -> None:
+    directory: Path = write(
+        root / "components",
+        "cbc",
+        build_system="rust",
+        rust={"cargo_locks": {"demo": "Cargo.lock"}},
+    )
+    lock: Path = directory / "sources.lock.toml"
+    before: dict[str, str] = keys()
+    lock.write_text(lock.read_text().replace('"Cargo.lock"', '"src/Cargo.lock"'))
+    assert changed(before, keys()) == {"cbc", "minizinc"}
 
 
 def test_editor_and_hidden_files_are_ignored(root: Path, keys: KeysOf) -> None:
@@ -148,7 +176,7 @@ def test_component_files_lists_what_the_build_sees(root: Path) -> None:
         (gecode / name).write_text("x")
     component: Component = load_components(root / "components")["gecode"]
     names: list[str] = [path.as_posix() for path in component_files(component)]
-    assert names == ["Containerfile", "component.toml", "patches/one.patch"]
+    assert names == ["Containerfile", "patches/one.patch"]
 
 
 def test_tag_format(root: Path, keys: KeysOf) -> None:

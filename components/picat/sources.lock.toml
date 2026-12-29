@@ -1,0 +1,26 @@
+# Not a release: Picat's website still offers 4.0#1, and the repository has no tags. This is the
+# commit that calls itself 4.0#4. 4.0#1 gives solutions of element with negative numbers that are
+# wrong, and we cannot correct them, because the archive has only the bytecode of that code.
+# Go back to releases with the next one.
+[[source]]
+name   = "picat"
+repo   = "https://github.com/picat-lang/Picat"
+ref    = "main"
+commit = "05816b3ec203a025788d95fc58446cc975d32689"
+url    = "https://codeload.github.com/picat-lang/Picat/tar.gz/05816b3ec203a025788d95fc58446cc975d32689"
+sha256 = "f241b25431a8840c535f8fec6f54f0423ebc0e857ad502d4667b9ddab0c58d5f"
+[source.license_files]
+"LICENSE" = "6ef21f752f9dc0fcc1bce5b4683cd319ed4f7f73d5ebe5d28efd056e8b45488d"
+"emu/kissat/LICENSE" = "a121faa393345ed060382d0c054575f9e36c8250813c895d9f24c1c5186bd3f9"
+"emu/espresso/COPYING" = "b2aaa0e4da24dd555a9782e73ebfbab266490bbd0864fba8bc305e4689d1c759"
+
+# The MiniZinc front end. It has no releases and no tags, so this is its latest commit.
+[[source]]
+name   = "fzn-picat"
+repo   = "https://github.com/nfzhou/fzn_picat"
+ref    = "main"
+commit = "a05e4411616970adb696c741315fcec87142f5e2"
+url    = "https://codeload.github.com/nfzhou/fzn_picat/tar.gz/a05e4411616970adb696c741315fcec87142f5e2"
+sha256 = "d2e691546ea7fff6bd73baa3e173fdfe58d231f5a597df941eab06068ec0a27b"
+[source.license_files]
+"LICENSE" = "a45e27225f0fbc11f2503c091c153128704e2f57fc30f262f9f1be17c2918a11"

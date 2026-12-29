@@ -77,7 +77,7 @@ def test_locked_crates_are_those_from_the_registry(tmp_path: Path, cache: Path) 
     assert [c.directory for c in locked_crates(loaded, cache)] == ["alpha-1.0.0", "beta-1.0.0"]
 
 
-def test_component_without_a_lock_file_has_no_crates(tmp_path: Path, cache: Path) -> None:
+def test_native_component_has_no_crates(tmp_path: Path, cache: Path) -> None:
     loaded: Component = load_component(write(tmp_path))
     assert locked_crates(loaded, cache) == []
     write_crate_licenses(loaded, cache, tmp_path / "licenses")
@@ -149,7 +149,7 @@ def test_unknown_registry_is_refused(tmp_path: Path, cache: Path) -> None:
 
 
 def test_lock_file_must_be_in_the_archive(tmp_path: Path, cache: Path) -> None:
-    path: Path = write_rust(tmp_path / "components", cache, {}) / "component.toml"
+    path: Path = write_rust(tmp_path / "components", cache, {}) / "sources.lock.toml"
     path.write_text(path.read_text().replace('"Cargo.lock"', '"rust/Cargo.lock"'))
     with pytest.raises(SourceError, match="rust/Cargo.lock is not in the archive"):
         locked_crates(load_component(path.parent), cache)

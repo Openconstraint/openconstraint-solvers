@@ -32,7 +32,7 @@ def _check(args: argparse.Namespace) -> int:
     return check(_find_root(), args.name)
 
 
-def _licenses() -> int:
+def _licenses(args: argparse.Namespace) -> int:
     check_licenses(_find_root())
     return 0
 

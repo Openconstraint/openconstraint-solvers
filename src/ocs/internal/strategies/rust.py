@@ -29,8 +29,11 @@ VERSION: re.Pattern[str] = re.compile(r"[0-9A-Za-z.+-]+")
 TEXT_NAME: re.Pattern[str] = re.compile(
     r"(?i)(licen[cs]e|copying|notice|unlicense|copyright)([-_.].*)?"
 )
-# A notice or a line of copyright goes with the texts that we ship, but it is no licence.
-LICENCE_NAME: re.Pattern[str] = re.compile(r"(?i)(licen[cs]e|copying|unlicense)([-_.].*)?")
+# We ship these texts too, but a notice, a line of copyright or a licence of code from others does
+# not license the crate itself.
+NOT_OWN_LICENCE: re.Pattern[str] = re.compile(
+    r"(?i)(notice|copyright)([-_.].*)?|.*(third|3rd)[-_. ]?party.*"
+)
 # The REUSE specification puts the texts into such a directory, with names such as MIT.txt.
 TEXT_DIRECTORIES: frozenset[str] = frozenset({"licenses", "licences"})
 
@@ -201,10 +204,10 @@ def _is_licence_text(path: PurePosixPath) -> bool:
 
 
 def _is_own_licence(path: PurePosixPath) -> bool:
-    """Whether the text licenses the crate, and not code of others inside it."""
-    if len(path.parts) > 1:
-        return path.parts[0].lower() in TEXT_DIRECTORIES
-    return bool(LICENCE_NAME.fullmatch(path.name))
+    """Whether a text found by _is_licence_text licenses the crate, not code of others inside it."""
+    if len(path.parts) > 1 and path.parts[0].lower() not in TEXT_DIRECTORIES:
+        return False
+    return not any(NOT_OWN_LICENCE.fullmatch(part) for part in path.parts)
 
 
 def _inspect(archive: Path, crate: Crate) -> tuple[str, dict[PurePosixPath, bytes]]:

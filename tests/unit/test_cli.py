@@ -57,6 +57,8 @@ def test_check_limits_licences_but_runs_all_unit_tests(
 ) -> None:
     unrelated: Path = root / "components/alpha/component.toml"
     unrelated.write_text(unrelated.read_text().replace("MIT", "forbidden"))
+    # Checking licences needs no image keys, so it must not read the recipes.
+    (unrelated.parent / "Containerfile").chmod(0)
 
     assert main(["check", "minizinc"]) == 5
     assert capsys.readouterr().out.splitlines() == ["cbc 1.2.3: MIT", "minizinc 1.2.3: MIT"]

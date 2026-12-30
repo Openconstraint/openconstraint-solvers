@@ -128,16 +128,19 @@ def test_lock_comments_rebuild_nothing(root: Path, keys: KeysOf) -> None:
     assert keys() == before
 
 
-def test_rust_lock_changes_rebuild_dependents(root: Path, keys: KeysOf) -> None:
+@pytest.mark.parametrize(
+    ("old", "new"), [('"Cargo.lock"', '"src/Cargo.lock"'), ('["unused"]', '["unused", "other"]')]
+)
+def test_rust_settings_rebuild_dependents(root: Path, keys: KeysOf, old: str, new: str) -> None:
     directory: Path = write(
         root / "components",
         "cbc",
         build_system="rust",
-        rust={"cargo_locks": {"demo": "Cargo.lock"}},
+        rust={"cargo_locks": {"demo": "Cargo.lock"}, "unlinked_crates": ["unused"]},
     )
     lock: Path = directory / "sources.lock.toml"
     before: dict[str, str] = keys()
-    lock.write_text(lock.read_text().replace('"Cargo.lock"', '"src/Cargo.lock"'))
+    lock.write_text(lock.read_text().replace(old, new))
     assert changed(before, keys()) == {"cbc", "minizinc"}
 
 

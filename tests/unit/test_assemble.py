@@ -84,9 +84,13 @@ def test_library_cannot_be_shared_or_installed_in_another_solver(
         merge_trees({"a": tree(tmp_path, "a", library)}, tmp_path / "out")
 
 
-def test_library_link_cannot_point_into_another_solver(tmp_path: Path) -> None:
-    a: Path = tree(tmp_path, "a", "lib/minizinc/a/libx.so.1")
-    (a / "lib/minizinc/a/libx.so").symlink_to("../b/libx.so.1")
+@pytest.mark.parametrize(
+    ("link", "target"), [("lib/minizinc/a/libx.so", "../b/libx.so.1"), ("lib", "share")]
+)
+def test_library_link_must_stay_under_its_solver(tmp_path: Path, link: str, target: str) -> None:
+    a: Path = tree(tmp_path, "a", "share/libx.so.1")
+    (a / link).parent.mkdir(parents=True, exist_ok=True)
+    (a / link).symlink_to(target)
     with pytest.raises(BuildError, match="must stay under lib/minizinc/a"):
         merge_trees({"a": a}, tmp_path / "out")
 

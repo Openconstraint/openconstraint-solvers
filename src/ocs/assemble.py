@@ -48,6 +48,7 @@ def assemble(
     print(f"base image: {base_image}", flush=True)
     build_args: dict[str, str] = {"BASE_IMAGE": base_image}
     target: str
+    tag: str
     for target, tag in (("runtime", f"{NAME}:{version}"), ("dist", f"{NAME}:{version}-dist")):
         engine.build(base, tag, target=target, build_args=build_args)
         print(f"image: {tag}", flush=True)

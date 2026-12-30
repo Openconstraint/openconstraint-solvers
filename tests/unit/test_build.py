@@ -59,9 +59,12 @@ def test_rebuild_skips_both_caches_in_dependency_order(
     assert engine.built == ["cbc", "minizinc"]
 
 
-def test_rebuild_reuses_unselected_dependencies(root: Path) -> None:
+def test_rebuild_reuses_unselected_dependencies(
+    root: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     engine: FakeContainerEngine = FakeContainerEngine(registry=["cbc", "minizinc"])
-    Build(load_project(root), engine).build_component("minizinc", rebuild=True)
+    monkeypatch.setattr("ocs.cli.ContainerEngine", lambda name: engine)
+    assert main(["build", "minizinc", "--rebuild"]) == 0
     assert engine.pulls == ["cbc"]
     assert engine.built == engine.uncached == ["minizinc"]
 

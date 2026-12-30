@@ -1,6 +1,8 @@
 """The crates of a Cargo.lock: what is downloaded, vendored, checked and written as notices."""
 
+import io
 import json
+import tarfile
 from dataclasses import replace
 from pathlib import Path
 
@@ -127,10 +129,31 @@ def test_wrong_checksum_is_refused(
         check_crates(tmp_path, cache, loaded)
 
 
-def test_a_crate_cannot_write_into_another_directory(tmp_path: Path, cache: Path) -> None:
-    data: bytes = make_tar("beta-1.0.0", {"src/lib.rs": b""})  # listed as alpha
-    loaded: Component = component(tmp_path, cache, {"alpha": data})
-    with pytest.raises(SourceError, match="alpha-1.0.0"):
+@pytest.mark.parametrize("path", ["beta-1.0.0/src/lib.rs", "alpha-1.0.0/../beta-1.0.0/src/lib.rs"])
+def test_a_crate_cannot_write_into_another_directory(
+    tmp_path: Path, cache: Path, path: str
+) -> None:
+    top: str
+    file: str
+    _: str
+    top, _, file = path.partition("/")
+    loaded: Component = component(tmp_path, cache, {"alpha": make_tar(top, {file: b""})})
+    with pytest.raises(SourceError, match="alpha-1.0.0: invalid archive entry"):
+        check_crates(tmp_path, cache, loaded)
+
+
+@pytest.mark.parametrize("kind", [tarfile.SYMTYPE, tarfile.LNKTYPE], ids=["symbolic", "hard"])
+def test_a_crate_cannot_contain_links(tmp_path: Path, cache: Path, kind: bytes) -> None:
+    # A file below a link to another crate would be written into that crate.
+    buffer: io.BytesIO = io.BytesIO()
+    tar: tarfile.TarFile
+    with tarfile.open(fileobj=buffer, mode="w:gz") as tar:
+        link: tarfile.TarInfo = tarfile.TarInfo("alpha-1.0.0/link")
+        link.type = kind
+        link.linkname = "../beta-1.0.0"
+        tar.addfile(link)
+    loaded: Component = component(tmp_path, cache, {"alpha": buffer.getvalue()})
+    with pytest.raises(SourceError, match="alpha-1.0.0: invalid archive entry"):
         check_crates(tmp_path, cache, loaded)
 
 
@@ -184,8 +207,11 @@ def test_conflicting_crate_pins_are_rejected(tmp_path: Path, cache: Path) -> Non
         read_crates(loaded, cache)
 
 
-def test_invalid_crate_manifest_names_the_file(tmp_path: Path, cache: Path) -> None:
-    data: bytes = make_crate("alpha", files={"Cargo.toml": b"[broken"})
+@pytest.mark.parametrize("manifest", [b"[broken", b""], ids=["damaged", "empty"])
+def test_invalid_crate_manifest_names_the_file(
+    tmp_path: Path, cache: Path, manifest: bytes
+) -> None:
+    data: bytes = make_crate("alpha", files={"Cargo.toml": manifest})
     loaded: Component = component(tmp_path, cache, {"alpha": data})
     with pytest.raises(SourceError, match="alpha-1.0.0/Cargo.toml"):
         check_crates(tmp_path, cache, loaded)
@@ -222,8 +248,15 @@ def test_forbidden_licence_is_a_problem(
         # A notice or a line of copyright gives no licence.
         {"NOTICE": b"Thanks.\n"},
         {"COPYRIGHT": b"Copyright the authors.\n"},
+        {"licenses/NOTICE": b"Thanks.\n"},
+        # Neither do the licences of code from others.
+        {"LICENSE-THIRD-PARTY": LICENSE},
+        {"licenses/3rdparty/MIT.txt": LICENSE},
     ],
-    ids=["none", "nested", "source", "notice", "copyright"],
+    ids=[
+        *("none", "nested", "source", "notice", "copyright"),
+        *("notice-in-directory", "third-party", "third-party-in-directory"),
+    ],
 )
 def test_missing_licence_text_is_a_problem(
     tmp_path: Path, cache: Path, files: dict[str, bytes]

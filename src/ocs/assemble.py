@@ -25,9 +25,10 @@ def assemble(project: Project, engine: ContainerEngine, version: str) -> Path:
     try:
         tags: dict[str, str] = {name: project.local_image(name, engine) for name in order}
     except BuildError as error:
-        raise BuildError(
-            f"{error}. Run `uv run ocs build --engine {engine.name}` first."
-        ) from error
+        command: str = f"`uv run ocs build --engine {engine.name}`"
+        if engine.name == "docker":
+            command += " (or `just build-docker`)"
+        raise BuildError(f"{error}. Run {command} first.") from error
 
     tree: Path = export_installation(project, engine, tags)
     write_manifest(project, tree, version)

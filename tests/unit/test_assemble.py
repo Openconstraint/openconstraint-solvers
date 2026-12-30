@@ -266,7 +266,9 @@ def test_assemble_requires_all_local_images_before_export(root: Path) -> None:
     engine: TreeEngine = TreeEngine()
     engine.local.remove("minizinc")
     engine.registry = {"minizinc"}
-    with pytest.raises(BuildError, match="minizinc.*no local image"):
+    with pytest.raises(
+        BuildError, match="minizinc.*no local image.*`uv run ocs build --engine podman` first"
+    ):
         assemble(load_project(root), engine, "1.0")
     assert engine.exported == []
     assert engine.built == []
@@ -283,7 +285,7 @@ def test_assemble_command_suggests_build_for_the_selected_engine(
     assert main(["assemble", "--engine", "docker"]) == 1
     error: str = capsys.readouterr().err
     assert load_project(root).tag("minizinc") in error
-    assert "uv run ocs build --engine docker" in error
+    assert "`uv run ocs build --engine docker` (or `just build-docker`) first" in error
     engine.local.add("minizinc")
     assert main(["assemble", "--engine", "docker"]) == 0
     assert engine.built == ["minizinc-solvers", "minizinc-solvers"]

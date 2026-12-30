@@ -34,32 +34,36 @@ run-base-image:
 assemble:
     uv run ocs assemble --engine podman
 
+# Make the same package with the real Docker daemon
+assemble-docker:
+    {{ docker }} uv run ocs assemble --engine docker
+
 # The test recipes pick the engine and target; ocs refuses a second --engine or --target
 
-# Assemble, then test the Podman image, e.g. `just test gecode`
+# Test the existing Podman image, e.g. `just test gecode`
 [positional-arguments]
 test *args:
     uv run ocs test --engine podman --target image "$@"
 
 # Assemble, then test on Podman, on Docker and from the archive, all at once
 [parallel]
-test-all: _test-podman-prepared test-docker _test-archive-prepared
+test-all: _test-podman-prepared _test-docker-prepared _test-archive-prepared
 
-# Assemble, then test the Docker image, e.g. `just test-docker gecode`
+# Test the existing Docker image, e.g. `just test-docker gecode`
 [positional-arguments]
 test-docker *args:
     {{ docker }} uv run ocs test --engine docker --target image "$@"
 
-# Assemble with Podman, then test the unpacked archive, e.g. `just test-archive gecode`
+# Test the existing Podman archive, e.g. `just test-archive gecode`
 [positional-arguments]
 test-archive *args:
     uv run ocs test --engine podman --target archive "$@"
 
-_test-podman-prepared: assemble
-    uv run ocs test --engine podman --no-assemble
+_test-podman-prepared: assemble test
 
-_test-archive-prepared: assemble
-    uv run ocs test --engine podman --target archive --no-assemble
+_test-docker-prepared: assemble-docker test-docker
+
+_test-archive-prepared: assemble test-archive
 
 # Delete the tool caches; .ocs and .venv stay
 clean:

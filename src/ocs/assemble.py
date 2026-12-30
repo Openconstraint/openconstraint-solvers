@@ -9,6 +9,7 @@ from ocs.internal.base import find
 from ocs.internal.distribution import (
     NAME,
     archive_path,
+    check_version,
     export_installation,
     write_archive,
     write_manifest,
@@ -16,12 +17,7 @@ from ocs.internal.distribution import (
 from ocs.internal.elf import check_tree
 from ocs.internal.engine import ContainerEngine
 from ocs.internal.project import BuildError, Project
-from ocs.manifest import VERSION, build_order
-
-
-def check_version(version: str) -> None:
-    if not VERSION.fullmatch(version):
-        raise BuildError(f"version {version!r} cannot be used in an image tag")
+from ocs.manifest import build_order
 
 
 def assemble(

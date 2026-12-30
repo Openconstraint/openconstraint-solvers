@@ -535,13 +535,20 @@ uv run ocs licenses             list all licences and verify source archives and
 uv run ocs build gecode         build one component, or reuse it if the key exists
 uv run ocs build cbc minizinc --rebuild  compile both again, CBC first
 uv run ocs assemble             build the images and archive
-uv run ocs test gecode          assemble and run conformance tests for one solver
-uv run ocs test --target archive  assemble and run them on the unpacked archive
-uv run ocs test --no-assemble   run them on an already assembled package
+uv run ocs test                 run conformance tests on the existing image
+uv run ocs test gecode          test one solver only
+uv run ocs test --target archive  run the tests on the unpacked archive
 uv run ocs update               check for new upstream versions (from Phase 3 on)
 ```
 
-`--engine docker|podman` selects the container tool. The CLI calls it as a subprocess and does not depend on a daemon API. For `ocs test`, `--target image|archive` selects the package format, by default the image.
+`--engine docker|podman` selects the container tool. The CLI calls it as a subprocess and does not depend on a daemon API.
+
+**[V]** In OCS 0.1.0 (2026-12-30), [`ocs test`](../src/ocs/test.py) checks
+the solver name and version before looking for the existing package. For
+the default image target it needs both images and the archive. With
+`--target archive`, `--engine docker|podman` selects the archive directory
+without starting the engine. [`just test-all`](../justfile) assembles once
+per engine and shares the Podman package between the image and archive tests.
 
 ## Risks
 

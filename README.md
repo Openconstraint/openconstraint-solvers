@@ -57,7 +57,7 @@ You need Linux on x86-64, [uv](https://docs.astral.sh/uv/), and Docker 28+ or Po
 ```sh
 uv run ocs build      # build the components; takes minutes the first time, seconds after that
 uv run ocs assemble   # make the images and the archive
-uv run ocs test --no-assemble  # optional: run the conformance tests on that package
+uv run ocs test       # optional: run the conformance tests on that package
 ```
 
 `ocs` uses Podman if it is installed, otherwise Docker. Choose with `--engine docker` or `--engine podman`. You get:
@@ -65,6 +65,11 @@ uv run ocs test --no-assemble  # optional: run the conformance tests on that pac
 - the image `minizinc-solvers:dev`
 - the image `minizinc-solvers:dev-dist`, which holds only the files, for `COPY --from`
 - an archive in `.ocs/dist/<engine>/`, which works from any directory
+
+`ocs test` uses the existing package. After changing a component, run
+`ocs assemble` again before testing. With [just](https://just.systems/),
+`just test-all` prepares both engines' packages and tests both images and
+the Podman archive.
 
 Use `uv run ocs build pumpkin --rebuild` to compile Pumpkin again without
 reusing an image or cached layers. Verified source downloads are kept.

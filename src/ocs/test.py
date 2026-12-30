@@ -1,10 +1,9 @@
-"""Prepare the package and run the conformance tests."""
+"""Run conformance tests on an existing package."""
 
 import subprocess
 import sys
 
-from ocs.assemble import assemble, check_version
-from ocs.internal.distribution import NAME, archive_path
+from ocs.internal.distribution import NAME, archive_path, check_version
 from ocs.internal.engine import ContainerEngine
 from ocs.internal.project import BuildError, Project
 
@@ -48,17 +47,10 @@ def run_tests(
     target: str = "image",
     solver: str | None = None,
     version: str = "dev",
-    assemble_first: bool = True,
 ) -> int:
     validate_solver(project, solver)
     check_version(version)
-
-    if assemble_first:
-        engine: ContainerEngine = ContainerEngine(engine_name)
-        engine.verify()
-        assemble(project, engine, version)
-    else:
-        _check_prepared(project, engine_name, target, version)
+    _check_prepared(project, engine_name, target, version)
 
     command: list[str] = [sys.executable, "-m", "pytest", "tests/conformance", "-n", "4"]
     command += ["--dist", "loadgroup", "--engine", engine_name, "--target", target]

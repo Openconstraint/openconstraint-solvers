@@ -63,7 +63,6 @@ def _test(args: argparse.Namespace) -> int:
         target=args.target,
         solver=args.solver,
         version=args.version,
-        assemble_first=not args.no_assemble,
     )
 
 
@@ -145,7 +144,7 @@ def _parser() -> argparse.ArgumentParser:
     assemble_.set_defaults(run=_assemble)
 
     test: argparse.ArgumentParser = commands.add_parser(
-        "test", help="assemble the package and run the conformance tests"
+        "test", help="run conformance tests on an existing package"
     )
     test.add_argument(
         "solver", nargs="?", help="test this solver component only (default: all solvers)"
@@ -158,11 +157,6 @@ def _parser() -> argparse.ArgumentParser:
         help="package format to test (default: image)",
     )
     test.add_argument("--version", default="dev", help="default: dev")
-    test.add_argument(
-        "--no-assemble",
-        action="store_true",
-        help="use the existing images and archive instead of assembling first",
-    )
     _add_engine(test)
     test.set_defaults(run=_test)
 

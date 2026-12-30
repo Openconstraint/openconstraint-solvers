@@ -10,6 +10,7 @@ from pathlib import Path
 from ocs.internal.context import temporary_context
 from ocs.internal.engine import ContainerEngine
 from ocs.internal.project import BuildError, Project
+from ocs.manifest import VERSION
 
 NAME: str = "minizinc-solvers"
 
@@ -19,6 +20,11 @@ ARCHIVE_PLATFORMS: dict[str, str] = {"linux-amd64": "linux-x86_64"}
 
 class CollisionError(RuntimeError):
     """Two components provide the same file."""
+
+
+def check_version(version: str) -> None:
+    if not VERSION.fullmatch(version):
+        raise BuildError(f"version {version!r} cannot be used in an image tag")
 
 
 def export_installation(project: Project, engine: ContainerEngine, tags: dict[str, str]) -> Path:

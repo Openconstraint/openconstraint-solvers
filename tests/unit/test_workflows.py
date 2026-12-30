@@ -287,5 +287,5 @@ def test_every_target_is_tested_with_only_built_images() -> None:
     assert test["env"] == {"OCS_ENGINE": "${{ matrix.engine }}"}
     runs: list[str] = [str(s.get("run")) for s in test["steps"]]
     assemble: int = runs.index("uv run ocs assemble --no-build")
-    assert assemble < runs.index("uv run ocs test --no-assemble --target ${{ matrix.target }}")
+    assert assemble < runs.index("uv run ocs test --target ${{ matrix.target }}")
     assert not [run for run in runs if "ocs build" in run]

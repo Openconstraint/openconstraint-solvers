@@ -104,18 +104,21 @@ def nothing_starts(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr("ocs.test.assemble", forbid_assemble)
 
 
+@pytest.mark.parametrize("engine_name", ["docker", "podman"])
 @pytest.mark.parametrize(
     ("options", "target"),
     [
-        (("--target", "docker"), "docker"),
-        (("--target", "archive", "--engine", "docker"), "archive"),
+        ((), "image"),
+        (("--target", "image"), "image"),
+        (("--target", "archive"), "archive"),
     ],
-    ids=["docker", "archive"],
+    ids=["default", "image", "archive"],
 )
 def test_test_assembles_then_runs_conformance_tests(
     root: Path,
     pytest_runs: list[list[str]],
     monkeypatch: pytest.MonkeyPatch,
+    engine_name: str,
     options: tuple[str, ...],
     target: str,
 ) -> None:
@@ -133,14 +136,14 @@ def test_test_assembles_then_runs_conformance_tests(
     monkeypatch.setattr("ocs.test.ContainerEngine", make_engine)
     monkeypatch.setattr("ocs.test.assemble", fake_assemble)
 
-    assert main(["test", "alpha", *options]) == 5
-    assert [(engine.name, engine.verified) for engine in engines] == [("docker", 1)]
-    assert assemblies == [("docker", "dev")]
+    assert main(["test", "alpha", "--engine", engine_name, *options]) == 5
+    assert [(engine.name, engine.verified) for engine in engines] == [(engine_name, 1)]
+    assert assemblies == [(engine_name, "dev")]
     command: list[str]
     (command,) = pytest_runs
     assert "tests/conformance" in command
     assert option(command, "--target") == target
-    assert option(command, "--archive-engine") == "docker"
+    assert option(command, "--engine") == engine_name
     assert option(command, "--solver") == "alpha"
     assert option(command, "--package-version") == "dev"
     assert option(command, "--dist") == "loadgroup"  # keeps the timing tests on one worker
@@ -156,11 +159,12 @@ def test_test_no_assemble_uses_prepared_package(
     monkeypatch.setattr("ocs.test.assemble", forbid_assemble)
     add_archive(root, "docker")
 
-    assert main(["test", "alpha", "--no-assemble", "--target", "docker"]) == 5
+    assert main(["test", "alpha", "--no-assemble", "--engine", "docker"]) == 5
     assert engine.verified == 1
     command: list[str]
     (command,) = pytest_runs
-    assert option(command, "--target") == "docker"
+    assert option(command, "--target") == "image"
+    assert option(command, "--engine") == "docker"
     assert option(command, "--solver") == "alpha"
 
 
@@ -172,7 +176,7 @@ def test_test_no_assemble_archive_needs_no_container_engine(
 
     assert main(["test", "--no-assemble", "--target", "archive", "--engine", "docker"]) == 5
     assert option(pytest_runs[0], "--target") == "archive"
-    assert option(pytest_runs[0], "--archive-engine") == "docker"
+    assert option(pytest_runs[0], "--engine") == "docker"
     assert option(pytest_runs[0], "--solver") is None
 
 
@@ -180,17 +184,17 @@ def test_test_no_assemble_archive_needs_no_container_engine(
     ("target", "with_archive", "local_tags"),
     [
         ("archive", False, ()),
-        ("podman", False, ("minizinc-solvers:dev", "minizinc-solvers:dev-dist")),
-        ("podman", True, ()),
-        ("podman", True, ("minizinc-solvers:dev",)),
-        ("podman", True, ("minizinc-solvers:dev-dist",)),
+        ("image", False, ("minizinc-solvers:dev", "minizinc-solvers:dev-dist")),
+        ("image", True, ()),
+        ("image", True, ("minizinc-solvers:dev",)),
+        ("image", True, ("minizinc-solvers:dev-dist",)),
     ],
     ids=[
         "archive-missing",
-        "podman-missing-archive",
-        "podman-missing-images",
-        "podman-missing-dist-image",
-        "podman-missing-runtime-image",
+        "image-missing-archive",
+        "image-missing-images",
+        "image-missing-dist-image",
+        "image-missing-runtime-image",
     ],
 )
 def test_test_no_assemble_needs_all_prepared_artifacts(
@@ -229,7 +233,7 @@ def test_test_stops_when_docker_is_podman(
     monkeypatch.setattr("ocs.test.ContainerEngine", lambda name: Disguised())
     monkeypatch.setattr("ocs.test.assemble", forbid_assemble)
 
-    assert main(["test", "--target", "docker", *extra]) == 1
+    assert main(["test", "--engine", "docker", *extra]) == 1
     assert "connected to Podman" in capsys.readouterr().err
     assert pytest_runs == []
 
@@ -240,7 +244,7 @@ def test_test_stops_when_docker_is_podman(
     [
         ("invalid", ("invalid",)),
         ("minizinc", ("--engine", "podman", "minizinc")),
-        ("invalid", ("--no-assemble", "--target", "docker", "invalid")),
+        ("invalid", ("--no-assemble", "--target", "image", "invalid")),
         ("minizinc", ("minizinc", "--no-assemble", "--target", "archive")),
     ],
 )
@@ -268,6 +272,18 @@ def test_old_solver_flag_is_rejected(root: Path, pytest_runs: list[list[str]]) -
 
 
 @pytest.mark.usefixtures("nothing_starts")
+@pytest.mark.parametrize("engine", ["docker", "podman"])
+def test_target_does_not_name_an_engine(
+    root: Path, pytest_runs: list[list[str]], engine: str
+) -> None:
+    error: pytest.ExceptionInfo[SystemExit]
+    with pytest.raises(SystemExit) as error:
+        main(["test", "--target", engine])
+    assert error.value.code == 2
+    assert pytest_runs == []
+
+
+@pytest.mark.usefixtures("nothing_starts")
 def test_invalid_version_fails_before_engine_or_assembly(
     root: Path, pytest_runs: list[list[str]], capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -282,7 +298,7 @@ def test_invalid_version_fails_before_engine_or_assembly(
     [
         ("--engine", "podman", "--engine", "podman"),
         ("--engine", "docker", "--eng=podman"),
-        ("--target", "docker", "--target", "archive"),
+        ("--target", "image", "--target", "archive"),
     ],
 )
 def test_repeated_engine_or_target_is_rejected(
@@ -326,7 +342,7 @@ def test_just_test_all_assembles_once_before_the_tests_that_need_it(tmp_path: Pa
     assemble: str = "|run ocs assemble --engine podman"
     podman: str = "|run ocs test --engine podman --no-assemble"
     archive: str = "|run ocs test --engine podman --target archive --no-assemble"
-    docker: str = "unix:///var/run/docker.sock|run ocs test --engine docker --target docker"
+    docker: str = "unix:///var/run/docker.sock|run ocs test --engine docker --target image"
     assert sorted(calls) == sorted([assemble, podman, archive, docker])
     assert calls.index(assemble) < min(calls.index(podman), calls.index(archive))
     # The calls do not show whether the three test runs happen at the same time.
@@ -337,10 +353,10 @@ def test_just_test_all_assembles_once_before_the_tests_that_need_it(tmp_path: Pa
 @pytest.mark.parametrize(
     ("recipe", "options", "solver"),
     [
-        ("test", "--engine podman --target podman", "invalid"),
-        ("test", "--engine podman --target podman", "invalid solver"),
-        ("test", "--engine podman --target podman", "minizinc"),
-        ("test-docker", "--engine docker --target docker", "invalid solver"),
+        ("test", "--engine podman --target image", "invalid"),
+        ("test", "--engine podman --target image", "invalid solver"),
+        ("test", "--engine podman --target image", "minizinc"),
+        ("test-docker", "--engine docker --target image", "invalid solver"),
         ("test-archive", "--engine podman --target archive", "invalid solver"),
     ],
 )
@@ -363,9 +379,9 @@ def test_just_invalid_solver_fails_before_engine_or_assembly(
     [
         ("test", ("--engine", "docker")),
         ("test", ("--target", "archive")),
-        ("test-docker", ("--target", "podman")),
+        ("test-docker", ("--target", "archive")),
         ("test-docker", ("--engine", "podman")),
-        ("test-archive", ("--target", "docker")),
+        ("test-archive", ("--target", "image")),
         ("test-archive", ("--engine=docker",)),
     ],
 )

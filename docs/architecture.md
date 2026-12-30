@@ -541,7 +541,7 @@ uv run ocs test --no-assemble   run them on an already assembled package
 uv run ocs update               check for new upstream versions (from Phase 3 on)
 ```
 
-`--engine docker|podman` selects the container tool. The CLI calls it as a subprocess and does not depend on a daemon API.
+`--engine docker|podman` selects the container tool. The CLI calls it as a subprocess and does not depend on a daemon API. For `ocs test`, `--target image|archive` selects the package format, by default the image.
 
 ## Risks
 

@@ -93,16 +93,22 @@ jobs:
           retention-days: 1
 
   test:
-    name: test (${{ matrix.target }})
+    name: test (${{ matrix.engine }}, ${{ matrix.target }})
     needs: component
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
-        target: [docker, podman, archive]
+        include:
+          - engine: docker
+            target: image
+          - engine: podman
+            target: image
+          - engine: docker
+            target: archive
     env:
-      OCS_ENGINE: ${{ matrix.target == 'archive' && 'docker' || matrix.target }}
+      OCS_ENGINE: ${{ matrix.engine }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

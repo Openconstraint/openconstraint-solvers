@@ -83,6 +83,7 @@ just ocs build gecode         # any other ocs command
 
 - Put new logic in `ocs`, not in the `justfile`.
 - `build`, `assemble` and `test` take `--engine docker|podman`. The default is `$OCS_ENGINE`, else Podman if it is installed, else Docker.
+- `ocs test` takes `--target image|archive`, the package format to test. The default is `image`. The engine makes the package in both cases.
 - `ocs test` validates any solver name before calling the container engine or assembling. Pass `--no-assemble` when the package is already assembled (as CI and `just test-all` do).
 - If `DOCKER_HOST` points at Podman, `ocs` refuses `--engine docker`. To use the real Docker daemon, prefix the command: `DOCKER_HOST=unix:///var/run/docker.sock uv run ocs test --engine docker`.
 - Do not claim a Docker result unless the real Docker daemon ran it.

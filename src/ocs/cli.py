@@ -151,7 +151,11 @@ def _parser() -> argparse.ArgumentParser:
         "solver", nargs="?", help="test this solver component only (default: all solvers)"
     )
     test.add_argument(
-        "--target", action=_Once, choices=(*NAMES, "archive"), help="default: the engine"
+        "--target",
+        action=_Once,
+        choices=("image", "archive"),
+        default="image",
+        help="package format to test (default: image)",
     )
     test.add_argument("--version", default="dev", help="default: dev")
     test.add_argument(

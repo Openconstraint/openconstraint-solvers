@@ -32,8 +32,8 @@ Step = TypedDict(
 
 class Matrix(TypedDict, total=False):
     engine: list[str]
-    target: list[str]
     group: list[dict[str, str]]
+    include: list[dict[str, str]]
 
 
 Job = TypedDict(
@@ -45,6 +45,7 @@ Job = TypedDict(
         "with": With,
         "permissions": dict[str, str],
         "concurrency": dict[str, str | bool],
+        "env": dict[str, str],
         "strategy": dict[str, Matrix],
         "steps": list[Step],
     },
@@ -277,7 +278,13 @@ def test_published_components_are_not_built_again() -> None:
 
 def test_every_target_is_tested_with_only_built_images() -> None:
     test: Job = WORKFLOWS["build-test.yml"]["jobs"]["test"]
-    assert test["strategy"]["matrix"]["target"] == ["docker", "podman", "archive"]
+    assert test["strategy"]["matrix"]["include"] == [
+        {"engine": "docker", "target": "image"},
+        {"engine": "podman", "target": "image"},
+        {"engine": "docker", "target": "archive"},
+    ]
+    # With a fixed engine, the job for the other one would test the wrong images and still pass.
+    assert test["env"] == {"OCS_ENGINE": "${{ matrix.engine }}"}
     runs: list[str] = [str(s.get("run")) for s in test["steps"]]
     assemble: int = runs.index("uv run ocs assemble --no-build")
     assert assemble < runs.index("uv run ocs test --no-assemble --target ${{ matrix.target }}")

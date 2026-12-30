@@ -26,17 +26,18 @@ def validate_solver(project: Project, solver: str | None) -> None:
     raise BuildError(f"unknown solver {solver!r}: choose from {choices}")
 
 
-def _check_prepared(project: Project, target: str, built_by: str, version: str) -> None:
-    found: bool = archive_path(project, built_by, version).is_file()
-    if target != "archive":
-        engine: ContainerEngine = ContainerEngine(target)
+def _check_prepared(project: Project, engine_name: str, target: str, version: str) -> None:
+    found: bool = archive_path(project, engine_name, version).is_file()
+    if target == "image":
+        engine: ContainerEngine = ContainerEngine(engine_name)
         engine.verify()
         found = (
             found and engine.exists(f"{NAME}:{version}") and engine.exists(f"{NAME}:{version}-dist")
         )
     if not found:
         raise BuildError(
-            f"nothing to test, run this first: ocs assemble --engine {built_by} --version {version}"
+            "nothing to test, run this first: "
+            f"ocs assemble --engine {engine_name} --version {version}"
         )
 
 
@@ -44,7 +45,7 @@ def run_tests(
     project: Project,
     engine_name: str,
     *,
-    target: str | None = None,
+    target: str = "image",
     solver: str | None = None,
     version: str = "dev",
     assemble_first: bool = True,
@@ -52,18 +53,15 @@ def run_tests(
     validate_solver(project, solver)
     check_version(version)
 
-    chosen_target: str = target or engine_name
-    built_by: str = engine_name if chosen_target == "archive" else chosen_target
-
     if assemble_first:
-        engine: ContainerEngine = ContainerEngine(built_by)
+        engine: ContainerEngine = ContainerEngine(engine_name)
         engine.verify()
         assemble(project, engine, version)
     else:
-        _check_prepared(project, chosen_target, built_by, version)
+        _check_prepared(project, engine_name, target, version)
 
     command: list[str] = [sys.executable, "-m", "pytest", "tests/conformance", "-n", "4"]
-    command += ["--dist", "loadgroup", "--target", chosen_target, "--archive-engine", built_by]
+    command += ["--dist", "loadgroup", "--engine", engine_name, "--target", target]
     command += ["--package-version", version]
     if solver is not None:
         command += ["--solver", solver]

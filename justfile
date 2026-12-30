@@ -39,7 +39,7 @@ assemble:
 # Assemble, then test the Podman image, e.g. `just test gecode`
 [positional-arguments]
 test *args:
-    uv run ocs test --engine podman --target podman "$@"
+    uv run ocs test --engine podman --target image "$@"
 
 # Assemble, then test on Podman, on Docker and from the archive, all at once
 [parallel]
@@ -48,7 +48,7 @@ test-all: _test-podman-prepared test-docker _test-archive-prepared
 # Assemble, then test the Docker image, e.g. `just test-docker gecode`
 [positional-arguments]
 test-docker *args:
-    {{ docker }} uv run ocs test --engine docker --target docker "$@"
+    {{ docker }} uv run ocs test --engine docker --target image "$@"
 
 # Assemble with Podman, then test the unpacked archive, e.g. `just test-archive gecode`
 [positional-arguments]

@@ -50,9 +50,9 @@ def verify_component(component: Component, toolchain: Toolchain, cache: Path) ->
 def license_problems(component: Component, toolchain: Toolchain) -> list[str]:
     """Check licence declarations before downloading any sources."""
     problems: list[str] = [
-        f"{component.name}: licence {license} is not on the allowlist in toolchains.toml"
-        for license in component.licenses
-        if license not in toolchain.allowed_licenses
+        f"{component.name}: licence {single_license} is not on the allowlist in toolchains.toml"
+        for single_license in component.licenses
+        if single_license not in toolchain.allowed_licenses
     ]
     problems += [
         f"{component.name}: source {source.name} has no licence file"

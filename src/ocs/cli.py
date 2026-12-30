@@ -7,14 +7,14 @@ from collections.abc import Sequence
 from pathlib import Path
 
 from ocs.assemble import assemble
-from ocs.build import Build
+from ocs.build import build_components
 from ocs.internal.base import BaseImageError, update
 from ocs.internal.distribution import CollisionError
 from ocs.internal.engine import NAMES, ContainerEngine, EngineError, default_engine
 from ocs.internal.project import BuildError, Project, load_project
 from ocs.internal.sources import SourceError
 from ocs.licenses import check_licenses
-from ocs.manifest import ManifestError, build_order, load_toolchain
+from ocs.manifest import ManifestError, load_toolchain
 from ocs.publish import publish
 from ocs.test import run_tests
 
@@ -35,15 +35,7 @@ def _licenses(args: argparse.Namespace) -> int:
 
 def _build(args: argparse.Namespace) -> int:
     project: Project = load_project(_find_root())
-    wanted: set[str] = set(args.names or project.components)
-    order: list[str] = build_order(project.components, wanted)
-    engine: ContainerEngine = ContainerEngine(args.engine)
-    engine.verify()
-    build: Build = Build(project, engine)
-    name: str
-    for name in order:
-        if name in wanted:
-            build.build_component(name, rebuild=args.rebuild)
+    build_components(project, args.engine, args.names, rebuild=args.rebuild)
     return 0
 
 

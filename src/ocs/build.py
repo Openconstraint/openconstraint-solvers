@@ -1,5 +1,6 @@
 """Build component images in dependency order, reusing checked inputs within one command."""
 
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -67,3 +68,20 @@ class Build:
             except SourceError as error:
                 raise BuildError(f"Cannot prepare {name}:\n{error}") from error
         return {part: self.checked[part] for part in order}
+
+
+def build_components(
+    project: Project, engine_name: str, names: Sequence[str], *, rebuild: bool = False
+) -> None:
+    """Build the named components, or all of them if there are no names."""
+    wanted: set[str] = set(names or project.components)
+    # Rejects unknown names before the engine is touched.
+    order: list[str] = build_order(project.components, wanted)
+    engine: ContainerEngine = ContainerEngine(engine_name)
+    engine.verify()
+    build: Build = Build(project, engine)
+    name: str
+    for name in order:
+        # A dependency that was not named is built only if a named component needs a build.
+        if name in wanted:
+            build.build_component(name, rebuild=rebuild)

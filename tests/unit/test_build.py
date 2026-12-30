@@ -1,4 +1,5 @@
 from pathlib import Path
+from typing import NoReturn
 
 import pytest
 from support import ARCHIVE, FakeContainerEngine, add_rust
@@ -50,7 +51,7 @@ def test_rebuild_skips_both_caches_in_dependency_order(
     root: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     engine: FakeContainerEngine = FakeContainerEngine(local=["cbc"], registry=["minizinc"])
-    monkeypatch.setattr("ocs.cli.ContainerEngine", lambda name: engine)
+    monkeypatch.setattr("ocs.build.ContainerEngine", lambda name: engine)
     assert main(["build", "minizinc", "cbc", "cbc", "--rebuild"]) == 0
     assert engine.pulls == []
     assert engine.built == engine.uncached == ["cbc", "minizinc"]
@@ -63,7 +64,7 @@ def test_rebuild_reuses_unselected_dependencies(
     root: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     engine: FakeContainerEngine = FakeContainerEngine(registry=["cbc", "minizinc"])
-    monkeypatch.setattr("ocs.cli.ContainerEngine", lambda name: engine)
+    monkeypatch.setattr("ocs.build.ContainerEngine", lambda name: engine)
     assert main(["build", "minizinc", "--rebuild"]) == 0
     assert engine.pulls == ["cbc"]
     assert engine.built == engine.uncached == ["minizinc"]
@@ -73,7 +74,7 @@ def test_rebuild_without_names_selects_every_component(
     root: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     engine: FakeContainerEngine = FakeContainerEngine(local=load_project(root).components)
-    monkeypatch.setattr("ocs.cli.ContainerEngine", lambda name: engine)
+    monkeypatch.setattr("ocs.build.ContainerEngine", lambda name: engine)
     assert main(["build", "--rebuild"]) == 0
     assert sorted(engine.uncached) == ["alpha", "cbc", "minizinc"]
     assert engine.uncached == engine.built
@@ -170,13 +171,22 @@ def test_build_command(
     root: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     engine: FakeContainerEngine = FakeContainerEngine(local=["cbc"])
-    monkeypatch.setattr("ocs.cli.ContainerEngine", lambda name: engine)
+    monkeypatch.setattr("ocs.build.ContainerEngine", lambda name: engine)
     assert main(["build", "minizinc", "--engine", "podman"]) == 0
     assert engine.built == ["minizinc"]
     engine.local.clear()
     engine.built.clear()
     assert main(["build"]) == 0
     assert sorted(engine.built) == ["alpha", "cbc", "minizinc"]
+
+
+def test_unknown_component_fails_before_the_engine(
+    root: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    def forbid_engine(name: str) -> NoReturn:
+        raise AssertionError(f"engine {name!r} must not be instantiated")
+
+    monkeypatch.setattr("ocs.build.ContainerEngine", forbid_engine)
     assert main(["build", "gecoed"]) == 1
     assert "gecoed" in capsys.readouterr().err
 

@@ -80,8 +80,8 @@ def build_components(
     engine: ContainerEngine = ContainerEngine(engine_name)
     engine.verify()
     build: Build = Build(project, engine)
+    # A dependency that was not named is built only if a named component needs a build.
+    selected_names: list[str] = [name for name in order if name in wanted]
     name: str
-    for name in order:
-        # A dependency that was not named is built only if a named component needs a build.
-        if name in wanted:
-            build.build_component(name, rebuild=rebuild)
+    for name in selected_names:
+        build.build_component(name, rebuild=rebuild)

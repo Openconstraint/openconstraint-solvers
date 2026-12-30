@@ -52,29 +52,27 @@ def pytest_runs(root: Path, monkeypatch: pytest.MonkeyPatch) -> list[list[str]]:
     return commands
 
 
-def test_check_limits_licences_but_runs_all_unit_tests(
+def test_licenses_lists_all_components_without_running_tests(
     root: Path, pytest_runs: list[list[str]], capsys: pytest.CaptureFixture[str]
 ) -> None:
-    unrelated: Path = root / "components/alpha/component.toml"
-    unrelated.write_text(unrelated.read_text().replace("MIT", "forbidden"))
     # Checking licences needs no image keys, so it must not read the recipes.
-    (unrelated.parent / "Containerfile").chmod(0)
+    (root / "components/alpha/Containerfile").unlink()
 
-    assert main(["check", "minizinc"]) == 5
-    assert capsys.readouterr().out.splitlines() == ["cbc 1.2.3: MIT", "minizinc 1.2.3: MIT"]
-    assert pytest_runs == [[sys.executable, "-m", "pytest", "tests/unit"]]
+    assert main(["licenses"]) == 0
+    assert capsys.readouterr().out.splitlines() == [
+        "alpha 1.2.3: MIT",
+        "cbc 1.2.3: MIT",
+        "minizinc 1.2.3: MIT",
+    ]
+    assert pytest_runs == []
 
-    assert main(["check"]) == 1
-    assert "forbidden" in capsys.readouterr().err
-    assert len(pytest_runs) == 1
 
-
-def test_check_stops_on_a_bad_dependency_before_pytest(
+def test_licenses_reports_a_missing_licence_file(
     root: Path, pytest_runs: list[list[str]], capsys: pytest.CaptureFixture[str]
 ) -> None:
     lock: Path = root / "components/cbc/sources.lock.toml"
     lock.write_text(lock.read_text().replace("LICENSE", "MISSING"))
-    assert main(["check", "minizinc"]) == 1
+    assert main(["licenses"]) == 1
     assert "cbc: licence file MISSING" in capsys.readouterr().err
     assert pytest_runs == []
 

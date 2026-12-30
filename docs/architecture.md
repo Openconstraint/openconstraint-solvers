@@ -137,7 +137,7 @@ pumpkin = "Cargo.lock"
 
 Every crate needs an allowed licence expression. Only crates listed in `unlinked_crates` may lack licence text. A package test checks that none of them is linked.
 
-**[V]** In OCS 0.1.0 (2026-12-30), [licence inspection](../src/ocs/check.py),
+**[V]** In OCS 0.1.0 (2026-12-30), [licence inspection](../src/ocs/licenses.py),
 [compilation](../src/ocs/build.py) and [publication](../src/ocs/publish.py) use the same
 [input checks](../src/ocs/internal/licenses.py). They check the licence allowlist,
 [archive hashes](../src/ocs/internal/sources.py) and licence file hashes.
@@ -530,8 +530,8 @@ First measurement, on 2026-12-23: Docker and Podman built the same recipes on th
 Python with uv drives builds. It is never included in the runtime image.
 
 ```
-uv run ocs check                validate all manifests, check all licences and run unit tests
-uv run ocs check minizinc       limit licence checks to MiniZinc and CBC, then run all unit tests
+uv run pytest                   run unit tests
+uv run ocs licenses             list all licences and verify source archives and licence files
 uv run ocs build gecode         build one component, or reuse it if the key exists
 uv run ocs build cbc minizinc --rebuild  compile both again, CBC first
 uv run ocs assemble             build the images and archive
@@ -539,7 +539,6 @@ uv run ocs test gecode          assemble and run conformance tests for one solve
 uv run ocs test --target archive  assemble and run them on the unpacked archive
 uv run ocs test --no-assemble   run them on an already assembled package
 uv run ocs update               check for new upstream versions (from Phase 3 on)
-uv run ocs licenses             list licences and check their hashes
 ```
 
 `--engine docker|podman` selects the container tool. The CLI calls it as a subprocess and does not depend on a daemon API.

@@ -58,8 +58,7 @@ uv sync                            # set up the environment
 uv run ruff check .                # lint
 uv run ty check                    # type check, without ignore comments
 uv run pytest                      # unit tests, a few seconds, no containers
-uv run ocs check [name]            # validate all manifests, check selected licences and run unit tests
-uv run ocs licenses                # list licences and check their files
+uv run ocs licenses                # list all licences and verify source archives and licence files
 uv run ocs build [name...]         # build components, or reuse images with the same key
 uv run ocs assemble                # make the images and the archive from those components
 uv run ocs update-base-image       # pin the newest Debian image; a workflow does this every day

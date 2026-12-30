@@ -77,6 +77,7 @@ def test_rebuild_without_names_selects_every_component(
 
 
 def test_build_has_no_push_option() -> None:
+    error: pytest.ExceptionInfo[SystemExit]
     with pytest.raises(SystemExit) as error:
         main(["build", "--push"])
     assert error.value.code == 2

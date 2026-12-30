@@ -3,6 +3,7 @@
 import argparse
 import subprocess
 import sys
+from collections.abc import Sequence
 from pathlib import Path
 
 from ocs.assemble import assemble
@@ -86,9 +87,29 @@ def _update_base_image(args: argparse.Namespace) -> int:
     return 0
 
 
+class _Once(argparse.Action):
+    """Refuse a repeated option, so that nothing overrides what a just recipe passes."""
+
+    def __call__(
+        self,
+        parser: argparse.ArgumentParser,
+        namespace: argparse.Namespace,
+        values: str | Sequence[object] | None,
+        option_string: str | None = None,
+    ) -> None:
+        # The default cannot tell: the given value may be the very same string.
+        given: str = f"{self.dest}_given"
+        if hasattr(namespace, given):
+            message: str = "may be given only once; a just recipe may give it already"
+            parser.error(f"{option_string} {message}")
+        setattr(namespace, given, True)
+        setattr(namespace, self.dest, values)
+
+
 def _add_engine(parser: argparse.ArgumentParser) -> None:
     parser.add_argument(
         "--engine",
+        action=_Once,
         choices=NAMES,
         default=default_engine(),
         help="container tool (default: $OCS_ENGINE, else podman if it is installed)",
@@ -149,7 +170,9 @@ def _parser() -> argparse.ArgumentParser:
     test.add_argument(
         "solver", nargs="?", help="test this solver component only (default: all solvers)"
     )
-    test.add_argument("--target", choices=(*NAMES, "archive"), help="default: the engine")
+    test.add_argument(
+        "--target", action=_Once, choices=(*NAMES, "archive"), help="default: the engine"
+    )
     test.add_argument("--version", default="dev", help="default: dev")
     test.add_argument(
         "--no-assemble",

@@ -275,18 +275,10 @@ def test_published_components_are_not_built_again() -> None:
     assert steps[login]["continue-on-error"] is True
 
 
-def test_every_target_is_tested() -> None:
+def test_every_target_is_tested_with_only_built_images() -> None:
     test: Job = WORKFLOWS["build-test.yml"]["jobs"]["test"]
     assert test["strategy"]["matrix"]["target"] == ["docker", "podman", "archive"]
-    assert "uv run ocs test --no-assemble --target ${{ matrix.target }}" in [
-        s.get("run") for s in test["steps"]
-    ]
-
-
-def test_only_built_images_are_tested() -> None:
-    runs: list[str] = [
-        str(s.get("run")) for s in WORKFLOWS["build-test.yml"]["jobs"]["test"]["steps"]
-    ]
-    assert "uv run ocs assemble --no-build" in runs
-    assert "uv run ocs test --no-assemble --target ${{ matrix.target }}" in runs
+    runs: list[str] = [str(s.get("run")) for s in test["steps"]]
+    assemble: int = runs.index("uv run ocs assemble --no-build")
+    assert assemble < runs.index("uv run ocs test --no-assemble --target ${{ matrix.target }}")
     assert not [run for run in runs if "ocs build" in run]

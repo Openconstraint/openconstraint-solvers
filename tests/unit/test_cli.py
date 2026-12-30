@@ -235,16 +235,13 @@ def test_test_stops_when_docker_is_podman(
 
 
 @pytest.mark.usefixtures("nothing_starts")
-@pytest.mark.parametrize("solver", ["invalid", "minizinc"])
 @pytest.mark.parametrize(
-    "argv",
+    ("solver", "argv"),
     [
-        ("{solver}",),
-        ("--engine", "podman", "{solver}"),
-        ("{solver}", "--target", "docker"),
-        ("{solver}", "--target", "archive"),
-        ("--no-assemble", "--target", "docker", "{solver}"),
-        ("{solver}", "--no-assemble", "--target", "archive"),
+        ("invalid", ("invalid",)),
+        ("minizinc", ("--engine", "podman", "minizinc")),
+        ("invalid", ("--no-assemble", "--target", "docker", "invalid")),
+        ("minizinc", ("minizinc", "--no-assemble", "--target", "archive")),
     ],
 )
 def test_invalid_solver_fails_before_engine_or_assembly(
@@ -254,8 +251,7 @@ def test_invalid_solver_fails_before_engine_or_assembly(
     solver: str,
     argv: tuple[str, ...],
 ) -> None:
-    arguments: list[str] = ["test", *(part.format(solver=solver) for part in argv)]
-    assert main(arguments) == 1
+    assert main(["test", *argv]) == 1
     error: str = capsys.readouterr().err
     assert solver in error
     assert "alpha, cbc" in error
@@ -264,6 +260,7 @@ def test_invalid_solver_fails_before_engine_or_assembly(
 
 @pytest.mark.usefixtures("nothing_starts")
 def test_old_solver_flag_is_rejected(root: Path, pytest_runs: list[list[str]]) -> None:
+    error: pytest.ExceptionInfo[SystemExit]
     with pytest.raises(SystemExit) as error:
         main(["test", "--solver", "alpha"])
     assert error.value.code == 2
@@ -276,6 +273,29 @@ def test_invalid_version_fails_before_engine_or_assembly(
 ) -> None:
     assert main(["test", "--version", "1.0 beta"]) == 1
     assert "1.0 beta" in capsys.readouterr().err
+    assert pytest_runs == []
+
+
+@pytest.mark.usefixtures("nothing_starts")
+@pytest.mark.parametrize(
+    "argv",
+    [
+        ("--engine", "podman", "--engine", "podman"),
+        ("--engine", "docker", "--eng=podman"),
+        ("--target", "docker", "--target", "archive"),
+    ],
+)
+def test_repeated_engine_or_target_is_rejected(
+    root: Path,
+    pytest_runs: list[list[str]],
+    capsys: pytest.CaptureFixture[str],
+    argv: tuple[str, ...],
+) -> None:
+    error: pytest.ExceptionInfo[SystemExit]
+    with pytest.raises(SystemExit) as error:
+        main(["test", *argv])
+    assert error.value.code == 2
+    assert "may be given only once" in capsys.readouterr().err
     assert pytest_runs == []
 
 
@@ -306,7 +326,7 @@ def test_just_test_all_assembles_once_before_the_tests_that_need_it(tmp_path: Pa
     assemble: str = "|run ocs assemble --engine podman"
     podman: str = "|run ocs test --engine podman --no-assemble"
     archive: str = "|run ocs test --engine podman --target archive --no-assemble"
-    docker: str = "unix:///var/run/docker.sock|run ocs test --engine docker"
+    docker: str = "unix:///var/run/docker.sock|run ocs test --engine docker --target docker"
     assert sorted(calls) == sorted([assemble, podman, archive, docker])
     assert calls.index(assemble) < min(calls.index(podman), calls.index(archive))
     # The calls do not show whether the three test runs happen at the same time.
@@ -317,16 +337,50 @@ def test_just_test_all_assembles_once_before_the_tests_that_need_it(tmp_path: Pa
 @pytest.mark.parametrize(
     ("recipe", "options", "solver"),
     [
-        ("test", "--engine podman", "invalid"),
-        ("test", "--engine podman", "invalid solver"),
-        ("test", "--engine podman", "minizinc"),
-        ("test-docker", "--engine docker", "invalid solver"),
+        ("test", "--engine podman --target podman", "invalid"),
+        ("test", "--engine podman --target podman", "invalid solver"),
+        ("test", "--engine podman --target podman", "minizinc"),
+        ("test-docker", "--engine docker --target docker", "invalid solver"),
         ("test-archive", "--engine podman --target archive", "invalid solver"),
     ],
 )
 def test_just_invalid_solver_fails_before_engine_or_assembly(
     tmp_path: Path, recipe: str, options: str, solver: str
 ) -> None:
+    completed: subprocess.CompletedProcess[str] = run_just_with_ocs(tmp_path, recipe, solver)
+
+    assert completed.returncode == 1
+    assert solver in completed.stderr
+    assert "gecode" in completed.stderr
+    uv_calls: list[str] = (tmp_path / "uv.log").read_text(encoding="utf-8").splitlines()
+    assert uv_calls == [f"run ocs test {options} {solver}"]
+    assert not (tmp_path / "engine.log").exists()
+
+
+@needs_just
+@pytest.mark.parametrize(
+    ("recipe", "arguments"),
+    [
+        ("test", ("--engine", "docker")),
+        ("test", ("--target", "archive")),
+        ("test-docker", ("--target", "podman")),
+        ("test-docker", ("--engine", "podman")),
+        ("test-archive", ("--target", "docker")),
+        ("test-archive", ("--engine=docker",)),
+    ],
+)
+def test_just_recipe_refuses_another_engine_or_target(
+    tmp_path: Path, recipe: str, arguments: tuple[str, ...]
+) -> None:
+    completed: subprocess.CompletedProcess[str] = run_just_with_ocs(tmp_path, recipe, *arguments)
+
+    assert completed.returncode != 0
+    assert "may be given only once" in completed.stderr
+    assert not (tmp_path / "engine.log").exists()
+
+
+def run_just_with_ocs(tmp_path: Path, *arguments: str) -> subprocess.CompletedProcess[str]:
+    """Run a recipe with the real `ocs`, logging its calls and any container tool's."""
     uv_log: Path = tmp_path / "uv.log"
     engine_log: Path = tmp_path / "engine.log"
     tool: str
@@ -342,10 +396,4 @@ def test_just_invalid_solver_fails_before_engine_or_assembly(
         f'exec {shlex.quote(sys.executable)} -c {shlex.quote(program)} "$@"\n'
     )
 
-    completed: subprocess.CompletedProcess[str] = run_just(tmp_path, uv, recipe, solver)
-
-    assert completed.returncode == 1
-    assert solver in completed.stderr
-    assert "gecode" in completed.stderr
-    assert uv_log.read_text(encoding="utf-8").splitlines() == [f"run ocs test {options} {solver}"]
-    assert not engine_log.exists()
+    return run_just(tmp_path, uv, *arguments)

@@ -84,6 +84,7 @@ def test_missing_last_tag_stops_publication_even_if_published(root: Path) -> Non
     engine.local.remove(last)
     engine.local.add(last + "-stale")
     engine.registry.add(last)
+    error: pytest.ExceptionInfo[BuildError]
     with pytest.raises(BuildError, match="no local image") as error:
         publish(project, engine)
     assert last in str(error.value)

@@ -209,20 +209,22 @@ def test_skopeo_1_25_2_confirms_only_the_requested_ghcr_manifest() -> None:
         "received unexpected HTTP status: 403 Forbidden",
     ],
 )
-def test_uncertain_registry_response_cannot_authorise_a_push(answer: str) -> None:
+def test_uncertain_registry_response_cannot_authorise_a_push(
+    answer: str, capsys: pytest.CaptureFixture[str]
+) -> None:
     script: str = f"printf '%s' '{answer}' >&2; exit 1"
     run: FakeRun = FakeRun(inspect=script, pull=script)
     engine: ContainerEngine = ContainerEngine("docker", run=run)
     with pytest.raises(EngineError, match="package read/write permissions"):
         engine.remote_exists("ghcr.io/example/demo:1")
-    with pytest.raises(EngineError, match="could not pull"):
-        engine.pull("ghcr.io/example/demo:1")
+    assert not engine.pull_if_possible("ghcr.io/example/demo:1")
+    assert "warning: could not pull ghcr.io/example/demo:1" in capsys.readouterr().err
 
 
 def test_pull_says_whether_the_registry_has_the_image() -> None:
-    assert ContainerEngine("docker", run=FakeRun()).pull("demo:1")
+    assert ContainerEngine("docker", run=FakeRun()).pull_if_possible("demo:1")
     run: FakeRun = FakeRun(pull="echo 'manifest unknown' >&2; exit 1")
-    assert not ContainerEngine("docker", run=run).pull("demo:1")
+    assert not ContainerEngine("docker", run=run).pull_if_possible("demo:1")
 
 
 @pytest.mark.parametrize(

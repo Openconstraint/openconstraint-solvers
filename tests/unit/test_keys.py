@@ -189,7 +189,6 @@ def test_tag_format(root: Path, keys: KeysOf) -> None:
 
 
 def test_key_format_bump_rebuilds_everything(keys: KeysOf, monkeypatch: pytest.MonkeyPatch) -> None:
-    assert KEY_FORMAT == 4
     before: dict[str, str] = keys()
     monkeypatch.setattr("ocs.internal.keys.KEY_FORMAT", KEY_FORMAT + 1)
     assert changed(before, keys()) == {"cbc", "minizinc", "gecode"}

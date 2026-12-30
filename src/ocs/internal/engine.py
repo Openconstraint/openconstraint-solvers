@@ -108,23 +108,23 @@ class ContainerEngine:
     def exists(self, tag: str) -> bool:
         return self._try("image", "inspect", tag).returncode == 0
 
-    def pull(self, tag: str) -> bool:
-        """Return False if the registry does not have the image, and raise if it cannot tell."""
-        completed_process: subprocess.CompletedProcess[str] = self._try("pull", tag)
-        if completed_process.returncode == 0:
-            return True
-        message: str = (completed_process.stdout + completed_process.stderr).strip()
-        if _pull_manifest_unknown(tag, message):
-            return False
-        raise EngineError(f"could not pull {tag}: {message}")
-
     def pull_if_possible(self, tag: str) -> bool:
+        """Return False if the image cannot be pulled, and warn unless the registry lacks it."""
+        problem: str
         try:
-            return self.pull(tag)
+            completed_process: subprocess.CompletedProcess[str] = self._try("pull", tag)
         except EngineError as error:
-            # Local builds can continue without registry access.
-            print(f"warning: {error}", file=sys.stderr)
-            return False
+            problem = str(error)
+        else:
+            if completed_process.returncode == 0:
+                return True
+            message: str = (completed_process.stdout + completed_process.stderr).strip()
+            if _pull_manifest_unknown(tag, message):
+                return False
+            problem = f"could not pull {tag}: {message}"
+        # Local builds can continue without registry access.
+        print(f"warning: {problem}", file=sys.stderr)
+        return False
 
     def remote_exists(self, tag: str) -> bool:
         """Inspect the registry directly, even when the tested tag is already local."""

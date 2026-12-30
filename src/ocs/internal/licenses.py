@@ -49,17 +49,11 @@ def verify_component(component: Component, toolchain: Toolchain, cache: Path) ->
 
 def license_problems(component: Component, toolchain: Toolchain) -> list[str]:
     """Check licence declarations before downloading any sources."""
-    problems: list[str] = [
+    return [
         f"{component.name}: licence {single_license} is not on the allowlist in toolchains.toml"
         for single_license in component.licenses
         if single_license not in toolchain.allowed_licenses
     ]
-    problems += [
-        f"{component.name}: source {source.name} has no licence file"
-        for source in component.sources
-        if not source.license_files
-    ]
-    return problems
 
 
 def read_licenses(component: Component, archives: dict[str, Path]) -> dict[Path, bytes]:

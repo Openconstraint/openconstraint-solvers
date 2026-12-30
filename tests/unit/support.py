@@ -3,13 +3,14 @@
 import hashlib
 import io
 import json
+import subprocess
 import tarfile
 from collections.abc import Iterable, Mapping, Sequence
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from typing import NoReturn, TypedDict, Unpack
+from typing import TypedDict, Unpack
 
-from ocs.internal.engine import ContainerEngine, EngineError
+from ocs.internal.engine import ContainerEngine
 
 SOLVER_KEYS: set[str] = {"id", "capabilities", "time_limit_grace"}
 SOURCE_KEYS: set[str] = {
@@ -228,15 +229,11 @@ def write_script(path: Path, body: str) -> Path:
     return path
 
 
-def _refuse(*arguments: object, **options: object) -> NoReturn:
-    raise AssertionError("a test double must not run a command")
-
-
 class FakeContainerEngine(ContainerEngine):
     """An engine whose images are entries in `local` and `registry`."""
 
     def __init__(self, local: Iterable[str] = (), registry: Iterable[str] = ()) -> None:
-        super().__init__("podman", run=_refuse)
+        super().__init__("podman", run=self._pull)
         self.local: set[str] = {self._name(tag) for tag in local}
         self.registry: set[str] = {self._name(tag) for tag in registry}
         self.registry_answers: bool = True
@@ -257,14 +254,17 @@ class FakeContainerEngine(ContainerEngine):
     def exists(self, tag: str) -> bool:
         return self._name(tag) in self.local
 
-    def pull(self, tag: str) -> bool:
-        self.pulls.append(self._name(tag))
+    def _pull(self, command: list[str], **options: object) -> subprocess.CompletedProcess[str]:
+        """Answer `pull`, the only command that is not replaced by a method here."""
+        assert command[1] == "pull", "a test double must not run a command"
+        name: str = self._name(command[2])
+        self.pulls.append(name)
         if not self.registry_answers:
-            raise EngineError("503 Service Unavailable")
-        if self._name(tag) not in self.registry:
-            return False
-        self.local.add(self._name(tag))
-        return True
+            return subprocess.CompletedProcess(command, 1, "", "503 Service Unavailable")
+        if name not in self.registry:
+            return subprocess.CompletedProcess(command, 1, "", "manifest unknown")
+        self.local.add(name)
+        return subprocess.CompletedProcess(command, 0, "", "")
 
     def build(
         self,

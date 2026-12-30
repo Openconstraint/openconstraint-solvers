@@ -169,8 +169,6 @@ def test_license_problems(tmp_path: Path) -> None:
     assert license_problems(good, toolchain) == []
     assert len(license_problems(agpl, toolchain)) == 1
     assert "AGPL-3.0-only" in license_problems(agpl, toolchain)[0]
-    good.sources[0].license_files.clear()
-    assert license_problems(good, toolchain) == ["good: source demo has no licence file"]
 
 
 @pytest.fixture

@@ -7,20 +7,13 @@ from pathlib import Path
 
 from ocs.assemble import assemble
 from ocs.build import Build
+from ocs.check import check, check_licenses
 from ocs.internal.base import BaseImageError, update
 from ocs.internal.distribution import CollisionError
 from ocs.internal.engine import NAMES, ContainerEngine, EngineError, default_engine
-from ocs.internal.licenses import verify_component
 from ocs.internal.project import BuildError, Project, load_project
 from ocs.internal.sources import SourceError
-from ocs.manifest import (
-    Component,
-    ManifestError,
-    Toolchain,
-    build_order,
-    load_components,
-    load_toolchain,
-)
+from ocs.manifest import ManifestError, build_order, load_toolchain
 from ocs.publish import publish
 from ocs.test import run_tests
 
@@ -34,22 +27,13 @@ def _find_root() -> Path:
     raise ManifestError(f"no toolchains.toml in {here} or above it")
 
 
+def _check(args: argparse.Namespace) -> int:
+    return check(_find_root(), args.name)
+
+
 def _licenses(args: argparse.Namespace) -> int:
-    root: Path = _find_root()
-    toolchain: Toolchain = load_toolchain(root / "toolchains.toml")
-    cache: Path = root / ".ocs" / "sources"
-    problems: list[str] = []
-    component: Component
-    for component in load_components(root / "components").values():
-        print(f"{component.name} {component.version}: {', '.join(component.licenses)}")
-        try:
-            verify_component(component, toolchain, cache)
-        except SourceError as error:
-            problems.append(str(error))
-    problem: str
-    for problem in problems:
-        print(f"error: {problem}", file=sys.stderr)
-    return 1 if problems else 0
+    check_licenses(_find_root())
+    return 0
 
 
 def _build(args: argparse.Namespace) -> int:
@@ -118,6 +102,14 @@ def _parser() -> argparse.ArgumentParser:
     commands: argparse._SubParsersAction[argparse.ArgumentParser] = parser.add_subparsers(
         required=True, metavar="command"
     )
+    check_: argparse.ArgumentParser = commands.add_parser(
+        "check", help="validate the project, check licences and run unit tests"
+    )
+    check_.add_argument(
+        "name", nargs="?", help="check licences for this component and its dependencies"
+    )
+    check_.set_defaults(run=_check)
+
     licenses: argparse.ArgumentParser = commands.add_parser(
         "licenses", help="list licences and check their files"
     )

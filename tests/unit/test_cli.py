@@ -40,7 +40,7 @@ class ExactTagEngine(FakeContainerEngine):
 
 @pytest.fixture
 def pytest_runs(root: Path, monkeypatch: pytest.MonkeyPatch) -> list[list[str]]:
-    """Records the test runs that `ocs test` starts, which end with exit code 5."""
+    """Record pytest commands without starting another test run."""
     commands: list[list[str]] = []
 
     def run(command: list[str], **options: object) -> subprocess.CompletedProcess[str]:
@@ -48,8 +48,33 @@ def pytest_runs(root: Path, monkeypatch: pytest.MonkeyPatch) -> list[list[str]]:
         commands.append(command)
         return subprocess.CompletedProcess(command, 5)
 
-    monkeypatch.setattr("ocs.test.subprocess.run", run)
+    monkeypatch.setattr(subprocess, "run", run)
     return commands
+
+
+def test_check_limits_licences_but_runs_all_unit_tests(
+    root: Path, pytest_runs: list[list[str]], capsys: pytest.CaptureFixture[str]
+) -> None:
+    unrelated: Path = root / "components/alpha/component.toml"
+    unrelated.write_text(unrelated.read_text().replace("MIT", "forbidden"))
+
+    assert main(["check", "minizinc"]) == 5
+    assert capsys.readouterr().out.splitlines() == ["cbc 1.2.3: MIT", "minizinc 1.2.3: MIT"]
+    assert pytest_runs == [[sys.executable, "-m", "pytest", "tests/unit"]]
+
+    assert main(["check"]) == 1
+    assert "forbidden" in capsys.readouterr().err
+    assert len(pytest_runs) == 1
+
+
+def test_check_stops_on_a_bad_dependency_before_pytest(
+    root: Path, pytest_runs: list[list[str]], capsys: pytest.CaptureFixture[str]
+) -> None:
+    lock: Path = root / "components/cbc/sources.lock.toml"
+    lock.write_text(lock.read_text().replace("LICENSE", "MISSING"))
+    assert main(["check", "minizinc"]) == 1
+    assert "cbc: licence file MISSING" in capsys.readouterr().err
+    assert pytest_runs == []
 
 
 def option(command: list[str], name: str) -> str | None:

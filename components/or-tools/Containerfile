@@ -6,10 +6,7 @@ COPY sources/ /sources/
 COPY files/ /files/
 COPY patches/ /patches/
 
-# With local sources, CMake skips the dependency patches that OR-Tools normally applies.
-# Our patches change parser.yy, so regenerate the FlatZinc parser. Only other formats need RE2.
-# OR-Tools forces two shared-library settings on. Check each before editing it.
-# CMAKE_SKIP_RPATH keeps the solver from looking for libraries in a shared lib/ directory.
+# Extract, build and install in one layer so the source and build trees stay out of the cache.
 RUN set -eux; \
     extract_sources() { \
         for name in or-tools abseil bzip2 protobuf zlib; do \
@@ -17,19 +14,24 @@ RUN set -eux; \
             tar -xzf "/sources/$name.tar.gz" -C "/src/$name" --strip-components=1; \
         done; \
     }; \
-    patch_dependency() { \
-        patch -d "/src/$1" -p1 --fuzz=0 < "/src/or-tools/patches/$2.patch"; \
+    apply_patch() { \
+        patch -d "$1" -p1 --fuzz=0 < "$2"; \
     }; \
-    apply_patches() { \
-        patch_dependency abseil abseil-cpp-20250814.1; \
-        patch_dependency bzip2 bzip2; \
-        patch_dependency protobuf protobuf-v33.1; \
-        patch_dependency zlib ZLIB-v1.3.1; \
+    # CMake skips OR-Tools' dependency patches when we supply local sources.
+    patch_dependencies() { \
+        apply_patch /src/abseil /src/or-tools/patches/abseil-cpp-20250814.1.patch; \
+        apply_patch /src/bzip2 /src/or-tools/patches/bzip2.patch; \
+        apply_patch /src/protobuf /src/or-tools/patches/protobuf-v33.1.patch; \
+        apply_patch /src/zlib /src/or-tools/patches/ZLIB-v1.3.1.patch; \
+    }; \
+    patch_or_tools() { \
         for file in /patches/*.patch; do \
-            patch -d /src/or-tools -p1 --fuzz=0 < "$file"; \
+            apply_patch /src/or-tools "$file"; \
         done; \
+        # Patch 05 changes parser.yy. Regenerate the FlatZinc parser before compiling.
         (cd /src/or-tools/ortools/flatzinc && bison -t -o parser.tab.cc -d parser.yy); \
     }; \
+    # OR-Tools forces both settings on. Check each before editing it.
     use_static_dependencies() { \
         settings=/src/or-tools/cmake/dependencies/CMakeLists.txt; \
         for option in BUILD_SHARED_LIBS protobuf_BUILD_SHARED_LIBS; do \
@@ -37,12 +39,14 @@ RUN set -eux; \
             sed -i "s/set($option ON)/set($option OFF)/" "$settings"; \
         done; \
     }; \
+    # Only parsers for formats other than FlatZinc need RE2.
     remove_re2_parsers() { \
         grep -rl --include='*.cc' 're2/re2.h' /src/or-tools/ortools > /src/re2-files; \
         while IFS= read -r file; do \
             rm -- "$file"; \
         done < /src/re2-files; \
     }; \
+    # CMAKE_SKIP_RPATH keeps the solver from looking for libraries in a shared lib/ directory.
     configure_build() { \
         OR_TOOLS_PATCH=0 cmake -S /src/or-tools -B /build -DCMAKE_BUILD_TYPE=Release \
             -DCMAKE_INSTALL_PREFIX=/install -DCMAKE_INSTALL_LIBDIR=lib -DCMAKE_SKIP_RPATH=ON \
@@ -67,7 +71,8 @@ RUN set -eux; \
         install -D -m 644 -t /tree/share/minizinc/cp-sat /src/or-tools/ortools/flatzinc/mznlib/*.mzn; \
     }; \
     extract_sources; \
-    apply_patches; \
+    patch_dependencies; \
+    patch_or_tools; \
     use_static_dependencies; \
     remove_re2_parsers; \
     configure_build; \

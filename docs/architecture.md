@@ -137,7 +137,7 @@ pumpkin = "Cargo.lock"
 
 Every crate needs an allowed licence expression. Only crates listed in `unlinked_crates` may lack licence text. A package test checks that none of them is linked.
 
-**[V]** In OCS 0.1.0 (2026-12-29), [licence inspection](../src/ocs/cli.py),
+**[V]** In OCS 0.1.0 (2026-12-30), [licence inspection](../src/ocs/check.py),
 [compilation](../src/ocs/build.py) and [publication](../src/ocs/publish.py) use the same
 [input checks](../src/ocs/internal/licenses.py). They check the licence allowlist,
 [archive hashes](../src/ocs/internal/sources.py) and licence file hashes.
@@ -530,6 +530,8 @@ First measurement, on 2026-12-23: Docker and Podman built the same recipes on th
 Python with uv drives builds. It is never included in the runtime image.
 
 ```
+uv run ocs check                validate all manifests, check all licences and run unit tests
+uv run ocs check minizinc       limit licence checks to MiniZinc and CBC, then run all unit tests
 uv run ocs build gecode         build one component, or reuse it if the key exists
 uv run ocs build cbc minizinc --rebuild  compile both again, CBC first
 uv run ocs assemble             build the images and archive

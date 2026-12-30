@@ -128,7 +128,7 @@ jobs:
         env:
           TOKEN: ${{ github.token }}
         continue-on-error: true
-      - run: uv run ocs assemble --no-build
+      - run: uv run ocs assemble
       - run: uv run ocs test --target ${{ matrix.target }}
 
   # The rules for `master` require these two checks by name. In the merge queue each passes only if

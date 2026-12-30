@@ -196,7 +196,8 @@ class TreeEngine(FakeContainerEngine):
     program: bytes = b"#!/bin/sh\n"
 
     def __init__(self) -> None:
-        super().__init__()
+        super().__init__(local=("alpha", "cbc", "minizinc"))
+        self.exported: list[str] = []
         self.targets: dict[str, tuple[str, list[str]]] = {}
 
     def build(
@@ -213,17 +214,21 @@ class TreeEngine(FakeContainerEngine):
             self.targets[tag] = (target, files_in(context))
 
     def export(self, tag: str, path: str, dest: Path) -> None:
-        if path == "/dev-files":
-            return super().export(tag, path, dest)
         assert path == "/tree" and self.exists(tag)
+        self.exported.append(tag)
         name: str = self._name(tag)
         (dest / "bin").mkdir(parents=True)
         (dest / "bin" / name).write_bytes(self.program if name == "minizinc" else b"text")
 
 
 def test_assemble_makes_images_and_archive_from_one_tree(root: Path) -> None:
+    project: Project = load_project(root)
     engine: TreeEngine = TreeEngine()
-    archive: Path = assemble(load_project(root), engine, "1.0")
+    archive: Path = assemble(project, engine, "1.0")
+    assert sorted(engine.exported) == sorted(project.tag(name) for name in project.components)
+    assert engine.exported.index(project.tag("cbc")) < engine.exported.index(
+        project.tag("minizinc")
+    )
     files: list[str] = ["bin/alpha", "bin/cbc", "bin/minizinc", "manifest.json"]
     context: list[str] = sorted(["Containerfile", *(f"tree/{file}" for file in files)])
     assert engine.targets == {
@@ -232,7 +237,7 @@ def test_assemble_makes_images_and_archive_from_one_tree(root: Path) -> None:
     }
     assert archive == root / ".ocs/dist/podman/minizinc-solvers-1.0-linux-x86_64.tar.gz"
     # There is no copy of the base image in our registry here, so it comes from upstream.
-    upstream: str = load_project(root).toolchain.base_image
+    upstream: str = project.toolchain.base_image
     assert engine.build_args["minizinc-solvers"] == {"BASE_IMAGE": upstream}
     top: str = "minizinc-solvers-1.0-linux-x86_64"
     tar: tarfile.TarFile
@@ -257,26 +262,31 @@ def test_assemble_refuses_a_binary_that_needs_a_newer_system(root: Path) -> None
     assert engine.targets == {}
 
 
-def test_no_build_refuses_a_missing_image(root: Path) -> None:
+def test_assemble_requires_all_local_images_before_export(root: Path) -> None:
     engine: TreeEngine = TreeEngine()
-    engine.local = {"alpha", "cbc"}
+    engine.local.remove("minizinc")
     engine.registry = {"minizinc"}
     with pytest.raises(BuildError, match="minizinc.*no local image"):
-        assemble(load_project(root), engine, "1.0", build_missing=False)
+        assemble(load_project(root), engine, "1.0")
+    assert engine.exported == []
     assert engine.built == []
-    assert engine.local == {"alpha", "cbc"}  # nothing was pulled either
+    assert engine.pulls == []
 
 
-def test_no_build_option_uses_the_images_that_are_there(
+def test_assemble_command_suggests_build_for_the_selected_engine(
     root: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     engine: TreeEngine = TreeEngine()
+    engine.name = "docker"
+    engine.local.remove("minizinc")
     monkeypatch.setattr("ocs.cli.ContainerEngine", lambda name: engine)
-    assert main(["assemble", "--no-build"]) == 1
-    assert "no local image" in capsys.readouterr().err
-    engine.local = {"alpha", "cbc", "minizinc"}
-    assert main(["assemble", "--no-build"]) == 0
-    assert set(engine.built) == {"minizinc-solvers"}
+    assert main(["assemble", "--engine", "docker"]) == 1
+    error: str = capsys.readouterr().err
+    assert load_project(root).tag("minizinc") in error
+    assert "uv run ocs build --engine docker" in error
+    engine.local.add("minizinc")
+    assert main(["assemble", "--engine", "docker"]) == 0
+    assert engine.built == ["minizinc-solvers", "minizinc-solvers"]
 
 
 def test_assemble_command_checks_the_version(

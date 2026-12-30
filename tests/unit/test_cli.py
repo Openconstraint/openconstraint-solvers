@@ -88,11 +88,12 @@ def add_archive(root: Path, engine: str) -> None:
 
 @pytest.fixture
 def no_engine(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Fail if `ocs test` creates a container engine."""
+    """Fail if the command creates a container engine."""
 
     def forbid_engine(name: str) -> NoReturn:
         raise AssertionError(f"engine {name!r} must not be instantiated")
 
+    monkeypatch.setattr("ocs.cli.ContainerEngine", forbid_engine)
     monkeypatch.setattr("ocs.test.ContainerEngine", forbid_engine)
 
 
@@ -228,13 +229,15 @@ def test_invalid_solver_fails_before_package_checks(
 
 
 @pytest.mark.usefixtures("no_engine")
-@pytest.mark.parametrize("argv", [("--solver", "alpha"), ("--no-assemble",)])
+@pytest.mark.parametrize(
+    "argv", [("test", "--solver", "alpha"), ("test", "--no-assemble"), ("assemble", "--no-build")]
+)
 def test_removed_flags_are_rejected(
     root: Path, pytest_runs: list[list[str]], argv: tuple[str, ...]
 ) -> None:
     error: pytest.ExceptionInfo[SystemExit]
     with pytest.raises(SystemExit) as error:
-        main(["test", *argv])
+        main(list(argv))
     assert error.value.code == 2
     assert pytest_runs == []
 
@@ -295,11 +298,28 @@ def run_just(tmp_path: Path, uv: str, *arguments: str) -> subprocess.CompletedPr
 
 
 @needs_just
-def test_just_test_all_assembles_once_before_the_tests_that_need_it(tmp_path: Path) -> None:
+@pytest.mark.parametrize(
+    ("recipe", "expected"),
+    [
+        ("build", "|run ocs build --engine podman"),
+        ("build-docker", "unix:///var/run/docker.sock|run ocs build --engine docker"),
+        ("assemble", "|run ocs assemble --engine podman"),
+        ("assemble-docker", "unix:///var/run/docker.sock|run ocs assemble --engine docker"),
+    ],
+)
+def test_just_runs_only_the_requested_step(tmp_path: Path, recipe: str, expected: str) -> None:
+    uv: str = 'echo "$DOCKER_HOST|$*"\n'
+    completed: subprocess.CompletedProcess[str] = run_just(tmp_path, uv, recipe)
+    assert completed.returncode == 0, completed.stderr
+    assert completed.stdout.splitlines() == [expected]
+
+
+@needs_just
+def test_just_test_all_builds_and_assembles_once_per_engine(tmp_path: Path) -> None:
     log: Path = tmp_path / "uv.log"
-    # assemble takes a moment here, so a test that did not wait for it would be logged first.
+    # Log each step on completion so a command that fails to wait is recorded out of order.
     uv: str = (
-        'case "$*" in *" assemble "*) sleep 0.2 ;; esac\n'
+        'case "$3" in build|assemble) sleep 0.1 ;; esac\n'
         f'printf "%s|%s\\n" "$DOCKER_HOST" "$*" >> {shlex.quote(str(log))}\n'
     )
 
@@ -307,14 +327,19 @@ def test_just_test_all_assembles_once_before_the_tests_that_need_it(tmp_path: Pa
 
     assert completed.returncode == 0, completed.stderr
     calls: list[str] = log.read_text(encoding="utf-8").splitlines()
+    build: str = "|run ocs build --engine podman"
     assemble: str = "|run ocs assemble --engine podman"
     podman: str = "|run ocs test --engine podman --target image"
     archive: str = "|run ocs test --engine podman --target archive"
+    build_docker: str = "unix:///var/run/docker.sock|run ocs build --engine docker"
     assemble_docker: str = "unix:///var/run/docker.sock|run ocs assemble --engine docker"
     docker: str = "unix:///var/run/docker.sock|run ocs test --engine docker --target image"
-    assert sorted(calls) == sorted([assemble, podman, archive, assemble_docker, docker])
-    assert calls.index(assemble) < min(calls.index(podman), calls.index(archive))
-    assert calls.index(assemble_docker) < calls.index(docker)
+    assert sorted(calls) == sorted(
+        [build, assemble, podman, archive, build_docker, assemble_docker, docker]
+    )
+    assert calls.index(build) < calls.index(assemble) < calls.index(podman)
+    assert calls.index(assemble) < calls.index(archive)
+    assert calls.index(build_docker) < calls.index(assemble_docker) < calls.index(docker)
     # The calls do not show whether the three test runs happen at the same time.
     assert "[parallel]\ntest-all:" in JUSTFILE.read_text(encoding="utf-8")
 

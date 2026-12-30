@@ -181,7 +181,7 @@ def test_the_base_image_is_pulled_with_a_login() -> None:
     commands: list[str] = [str(step.get("run")) for step in steps]
     login: int
     (login,) = [i for i, command in enumerate(commands) if " login ghcr.io " in command]
-    assert login < commands.index("uv run ocs assemble --no-build")
+    assert login < commands.index("uv run ocs assemble")
     assert steps[login]["continue-on-error"] is True
 
 
@@ -286,6 +286,9 @@ def test_every_target_is_tested_with_only_built_images() -> None:
     # With a fixed engine, the job for the other one would test the wrong images and still pass.
     assert test["env"] == {"OCS_ENGINE": "${{ matrix.engine }}"}
     runs: list[str] = [str(s.get("run")) for s in test["steps"]]
-    assemble: int = runs.index("uv run ocs assemble --no-build")
-    assert assemble < runs.index("uv run ocs test --target ${{ matrix.target }}")
+    load: int = runs.index(
+        'for file in component-images/*.tar; do "$OCS_ENGINE" load --input "$file"; done'
+    )
+    assemble: int = runs.index("uv run ocs assemble")
+    assert load < assemble < runs.index("uv run ocs test --target ${{ matrix.target }}")
     assert not [run for run in runs if "ocs build" in run]

@@ -19,6 +19,33 @@ from ocs.publish import publish
 from ocs.test import run_tests
 
 
+class _RejectRepeatedOption(argparse.Action):
+    """Store an option's value, but refuse the option when it is given twice.
+
+    The justfile recipes pass options before the user's own arguments: `just test` runs
+    `ocs test --engine podman --target image "$@"`. By default argparse keeps the last value, so
+    `just test --engine docker` would silently override the recipe.
+    """
+
+    # The namespace of the last parse that gave this option. Comparing the value with the default
+    # is not enough, because the user may give the default value explicitly.
+    _last_namespace: argparse.Namespace | None = None
+
+    def __call__(
+        self,
+        parser: argparse.ArgumentParser,
+        namespace: argparse.Namespace,
+        values: str | Sequence[object] | None,
+        option_string: str | None = None,
+    ) -> None:
+        if namespace is self._last_namespace:
+            raise argparse.ArgumentError(
+                self, "may be given only once; a just recipe may give it already"
+            )
+        self._last_namespace = namespace
+        setattr(namespace, self.dest, values)
+
+
 def _find_root() -> Path:
     here: Path = Path.cwd()
     path: Path
@@ -51,7 +78,7 @@ def _assemble(args: argparse.Namespace) -> int:
     project: Project = load_project(_find_root())
     engine: ContainerEngine = ContainerEngine(args.engine)
     engine.verify()
-    assemble(project, engine, args.version, build_missing=not args.no_build)
+    assemble(project, engine, args.version)
     return 0
 
 
@@ -74,29 +101,10 @@ def _update_base_image(args: argparse.Namespace) -> int:
     return 0
 
 
-class _Once(argparse.Action):
-    """Refuse a repeated option, so that nothing overrides what a just recipe passes."""
-
-    def __call__(
-        self,
-        parser: argparse.ArgumentParser,
-        namespace: argparse.Namespace,
-        values: str | Sequence[object] | None,
-        option_string: str | None = None,
-    ) -> None:
-        # The default cannot tell: the given value may be the very same string.
-        given: str = f"{self.dest}_given"
-        if hasattr(namespace, given):
-            message: str = "may be given only once; a just recipe may give it already"
-            parser.error(f"{option_string} {message}")
-        setattr(namespace, given, True)
-        setattr(namespace, self.dest, values)
-
-
 def _add_engine(parser: argparse.ArgumentParser) -> None:
     parser.add_argument(
         "--engine",
-        action=_Once,
+        action=_RejectRepeatedOption,
         choices=NAMES,
         default=default_engine(),
         help="container tool (default: $OCS_ENGINE, else podman if it is installed)",
@@ -134,12 +142,9 @@ def _parser() -> argparse.ArgumentParser:
     publish_.set_defaults(run=_publish)
 
     assemble_: argparse.ArgumentParser = commands.add_parser(
-        "assemble", help="make the images and the archive"
+        "assemble", help="make the images and archive from local component images"
     )
     assemble_.add_argument("--version", default="dev", help="default: dev")
-    assemble_.add_argument(
-        "--no-build", action="store_true", help="stop if a component has no local image"
-    )
     _add_engine(assemble_)
     assemble_.set_defaults(run=_assemble)
 
@@ -151,7 +156,7 @@ def _parser() -> argparse.ArgumentParser:
     )
     test.add_argument(
         "--target",
-        action=_Once,
+        action=_RejectRepeatedOption,
         choices=("image", "archive"),
         default="image",
         help="package format to test (default: image)",

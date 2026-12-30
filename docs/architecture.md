@@ -225,9 +225,15 @@ lookup with CI credentials returns a definite result.
 - `/tree/` is merged into the install tree.
 - `/dev-files/` holds headers and static libraries that only other components need. `ocs` copies them into the build context of those components.
 
-**[V]** In OCS 0.1.0 (2026-12-29), [assembly](../src/ocs/assemble.py) resolves
-images in dependency order. With `--no-build`, all component tags must be
-local before export. The [distribution code](../src/ocs/internal/distribution.py)
+**[V]** In OCS 0.1.0 (2026-12-30), [assembly](../src/ocs/assemble.py) checks
+the [local image tags](../src/ocs/internal/project.py) for the current
+component keys in dependency order. If any tag is missing, assembly stops
+before the first export and names the `ocs build` command for that engine.
+The [CI test jobs](../.github/workflows/build-test.yml) load their engine's
+component images from the preceding build jobs before running `ocs assemble`.
+The [runtime base image](#base-image) is resolved separately.
+
+**[V]** The [distribution code](../src/ocs/internal/distribution.py)
 merges directories, rejects file collisions, keeps libraries under each
 component's `lib/minizinc/<component>/`, and normalises permissions. After
 writing `manifest.json` and checking the [ELF files](../src/ocs/internal/elf.py),
@@ -532,9 +538,10 @@ Python with uv drives builds. It is never included in the runtime image.
 ```
 uv run pytest                   run unit tests
 uv run ocs licenses             list all licences and verify source archives and licence files
+uv run ocs build                build or reuse all component images
 uv run ocs build gecode         build one component, or reuse it if the key exists
 uv run ocs build cbc minizinc --rebuild  compile both again, CBC first
-uv run ocs assemble             build the images and archive
+uv run ocs assemble             make the images and archive from local component images
 uv run ocs test                 run conformance tests on the existing image
 uv run ocs test gecode          test one solver only
 uv run ocs test --target archive  run the tests on the unpacked archive
@@ -547,8 +554,9 @@ uv run ocs update               check for new upstream versions (from Phase 3 on
 the solver name and version before looking for the existing package. For
 the default image target it needs both images and the archive. With
 `--target archive`, `--engine docker|podman` selects the archive directory
-without starting the engine. [`just test-all`](../justfile) assembles once
-per engine and shares the Podman package between the image and archive tests.
+without starting the engine. [`just test-all`](../justfile) builds and
+assembles once per engine. It tests both images and the archive in parallel,
+sharing the Podman package between the image and archive tests.
 
 ## Risks
 

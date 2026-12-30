@@ -55,21 +55,28 @@ Picat is a programming language with several solvers inside. We ship all of it e
 You need Linux on x86-64, [uv](https://docs.astral.sh/uv/), and Docker 28+ or Podman 4.9+. We have tested Docker 28.0 and 29.10, and Podman 4.9 and 6.2.
 
 ```sh
-uv run ocs build      # build the components; takes minutes the first time, seconds after that
-uv run ocs assemble   # make the images and the archive
-uv run ocs test       # optional: run the conformance tests on that package
+uv run ocs build      # build or reuse the component images
+uv run ocs assemble   # make the images and archive from local component images
+uv run ocs test       # run the conformance tests on the existing package
 ```
 
-`ocs` uses Podman if it is installed, otherwise Docker. Choose with `--engine docker` or `--engine podman`. You get:
+Use the same engine for all three commands. Choose it with `--engine docker`
+or `--engine podman`. The default is `$OCS_ENGINE`, then Podman if installed,
+otherwise Docker. Assembly produces the following files and images.
 
 - the image `minizinc-solvers:dev`
 - the image `minizinc-solvers:dev-dist`, which holds only the files, for `COPY --from`
 - an archive in `.ocs/dist/<engine>/`, which works from any directory
 
-`ocs test` uses the existing package. After changing a component, run
-`ocs assemble` again before testing. With [just](https://just.systems/),
-`just test-all` prepares both engines' packages and tests both images and
-the Podman archive.
+After changing a component, repeat all three commands. `ocs build` reuses
+unchanged images. If any required component image is missing locally,
+`ocs assemble` stops before exporting any files.
+
+With [just](https://just.systems/), run `just build`, `just assemble` and
+`just test` for Podman, or add `-docker` to each recipe for Docker.
+`just test-archive` tests the existing Podman archive. To run everything,
+use `just test-all`. It builds and assembles once per engine and tests
+both images and the Podman archive in parallel.
 
 Use `uv run ocs build pumpkin --rebuild` to compile Pumpkin again without
 reusing an image or cached layers. Verified source downloads are kept.

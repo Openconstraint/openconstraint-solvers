@@ -4,7 +4,6 @@ import os
 import shutil
 from pathlib import Path
 
-from ocs.build import Build
 from ocs.internal.base import find
 from ocs.internal.distribution import (
     NAME,
@@ -20,17 +19,15 @@ from ocs.internal.project import BuildError, Project
 from ocs.manifest import build_order
 
 
-def assemble(
-    project: Project, engine: ContainerEngine, version: str, *, build_missing: bool = True
-) -> Path:
+def assemble(project: Project, engine: ContainerEngine, version: str) -> Path:
     check_version(version)
     order: list[str] = build_order(project.components, project.components)
-    tags: dict[str, str]
-    if build_missing:
-        build: Build = Build(project, engine)
-        tags = {name: build.build_component(name) for name in order}
-    else:
-        tags = {name: project.local_image(name, engine) for name in order}
+    try:
+        tags: dict[str, str] = {name: project.local_image(name, engine) for name in order}
+    except BuildError as error:
+        raise BuildError(
+            f"{error}. Run `uv run ocs build --engine {engine.name}` first."
+        ) from error
 
     tree: Path = export_installation(project, engine, tags)
     write_manifest(project, tree, version)

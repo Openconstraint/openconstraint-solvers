@@ -32,7 +32,7 @@ def _check(args: argparse.Namespace) -> int:
     return check(_find_root(), args.name)
 
 
-def _licenses(args: argparse.Namespace) -> int:
+def _licenses() -> int:
     check_licenses(_find_root())
     return 0
 
@@ -201,7 +201,8 @@ ERRORS: tuple[type[Exception], ...] = (
 
 
 def main(argv: list[str] | None = None) -> int:
-    args: argparse.Namespace = _parser().parse_args(argv)
+    parser: argparse.ArgumentParser = _parser()
+    args: argparse.Namespace = parser.parse_args(argv)
     try:
         return args.run(args)
     except ERRORS as error:

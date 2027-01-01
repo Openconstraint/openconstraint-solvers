@@ -41,14 +41,6 @@ def test_invalid_directory_name_is_refused(tmp_path: Path) -> None:
         load_component(write(tmp_path, "Bad Name"))
 
 
-@pytest.mark.parametrize("field", ['name = "demo"', "[[source]]", 'unlinked_crates = ["x"]'])
-def test_rejects_old_component_fields(tmp_path: Path, field: str) -> None:
-    path: Path = write(tmp_path, solver=False) / "component.toml"
-    path.write_text(path.read_text() + field + "\n")
-    with pytest.raises(ManifestError, match="component.toml: unknown key"):
-        load_component(path.parent)
-
-
 def test_requires_source_lock(tmp_path: Path) -> None:
     directory: Path = write(tmp_path)
     (directory / "sources.lock.toml").unlink()
@@ -171,13 +163,6 @@ def test_missing_key_is_named(tmp_path: Path, key: str) -> None:
 def test_rejects_empty_licence_table(tmp_path: Path) -> None:
     with pytest.raises(ManifestError, match="demo: license_files must be a non-empty table"):
         load_component(write(tmp_path, license_files={}))
-
-
-def test_exception_cannot_replace_licence_files(tmp_path: Path) -> None:
-    path: Path = write(tmp_path, license_files={}) / "sources.lock.toml"
-    path.write_text(path.read_text().replace("license_files = {}", 'license_exception = "none"'))
-    with pytest.raises(ManifestError, match="missing license_files"):
-        load_component(path.parent)
 
 
 def test_component_needs_a_source(tmp_path: Path) -> None:

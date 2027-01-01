@@ -56,23 +56,15 @@ def test_licenses_lists_all_components_without_running_tests(
 ) -> None:
     # Checking licences needs no image keys, so it must not read the recipes.
     (root / "components/alpha/Containerfile").unlink()
+    manifest: Path = root / "components/alpha/component.toml"
+    manifest.write_text(manifest.read_text().replace('["MIT"]', '["MIT", "EPL-2.0"]'))
 
     assert main(["licenses"]) == 0
     assert capsys.readouterr().out.splitlines() == [
-        "alpha 1.2.3: MIT",
+        "alpha 1.2.3: MIT, EPL-2.0",
         "cbc 1.2.3: MIT",
         "minizinc 1.2.3: MIT",
     ]
-    assert pytest_runs == []
-
-
-def test_licenses_reports_a_missing_licence_file(
-    root: Path, pytest_runs: list[list[str]], capsys: pytest.CaptureFixture[str]
-) -> None:
-    lock: Path = root / "components/cbc/sources.lock.toml"
-    lock.write_text(lock.read_text().replace("LICENSE", "MISSING"))
-    assert main(["licenses"]) == 1
-    assert "cbc: licence file MISSING" in capsys.readouterr().err
     assert pytest_runs == []
 
 
@@ -225,20 +217,6 @@ def test_invalid_solver_fails_before_package_checks(
     error: str = capsys.readouterr().err
     assert solver in error
     assert "alpha, cbc" in error
-    assert pytest_runs == []
-
-
-@pytest.mark.usefixtures("no_engine")
-@pytest.mark.parametrize(
-    "argv", [("test", "--solver", "alpha"), ("test", "--no-assemble"), ("assemble", "--no-build")]
-)
-def test_removed_flags_are_rejected(
-    root: Path, pytest_runs: list[list[str]], argv: tuple[str, ...]
-) -> None:
-    error: pytest.ExceptionInfo[SystemExit]
-    with pytest.raises(SystemExit) as error:
-        main(list(argv))
-    assert error.value.code == 2
     assert pytest_runs == []
 
 

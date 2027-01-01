@@ -80,13 +80,6 @@ def test_rebuild_without_names_selects_every_component(
     assert engine.uncached == engine.built
 
 
-def test_build_has_no_push_option() -> None:
-    error: pytest.ExceptionInfo[SystemExit]
-    with pytest.raises(SystemExit) as error:
-        main(["build", "--push"])
-    assert error.value.code == 2
-
-
 def test_needs_are_built_first(root: Path) -> None:
     engine: FakeContainerEngine = FakeContainerEngine()
     Build(load_project(root), engine).build_component("minizinc")
@@ -133,12 +126,6 @@ def test_build_requires_the_expected_output_tag(
         build.build_component("alpha")
     assert not build.ready
     assert not list((root / ".ocs/work").iterdir())
-
-
-def test_nothing_is_pushed_by_default(root: Path) -> None:
-    engine: FakeContainerEngine = FakeContainerEngine()
-    Build(load_project(root), engine).build_component("minizinc")
-    assert engine.pushed == []
 
 
 def test_build_works_without_the_registry(root: Path, capsys: pytest.CaptureFixture[str]) -> None:

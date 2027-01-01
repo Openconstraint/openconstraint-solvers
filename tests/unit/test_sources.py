@@ -32,7 +32,8 @@ def component(
     tmp_path: Path, server: Server, monkeypatch: pytest.MonkeyPatch, **changes: Unpack[Changes]
 ) -> Component:
     """A component whose one source is the test archive on the local server."""
-    loaded: Component = load_component(write(tmp_path / "components", **(PINS | changes)))
+    merged: Changes = {**PINS, **changes}
+    loaded: Component = load_component(write(tmp_path / "components", **merged))
     # The loader insists on https, which the local server does not speak.
     object.__setattr__(loaded.sources[0], "url", f"{server.url}/demo.tar.gz")
     return loaded
@@ -183,13 +184,8 @@ def project(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 
 
 def add(project: Path, directory: str, **changes: Unpack[Changes]) -> None:
-    write(project, directory, **(PINS | changes))
-
-
-def test_licenses_command_lists_licences(project: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    add(project, "alpha", licenses=["MIT", "EPL-2.0"])
-    assert main(["licenses"]) == 0
-    assert "alpha 1.2.3: MIT, EPL-2.0" in capsys.readouterr().out
+    merged: Changes = {**PINS, **changes}
+    write(project, directory, **merged)
 
 
 def test_licenses_command_reports_every_problem(

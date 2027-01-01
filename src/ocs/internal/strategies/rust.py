@@ -157,15 +157,17 @@ def _registry_crate(package: object, git_pins: set[tuple[str, str]], label: str)
         raise SourceError(invalid)
     name: object = package.get("name")
     version: object = package.get("version")
-    if not isinstance(name, str) or not NAME.fullmatch(name):
-        raise SourceError(invalid)
-    if not isinstance(version, str) or not VERSION.fullmatch(version):
-        raise SourceError(invalid)
     origin: object = package.get("source")
+    if not (
+        isinstance(name, str)
+        and NAME.fullmatch(name)
+        and isinstance(version, str)
+        and VERSION.fullmatch(version)
+        and isinstance(origin, str | None)
+    ):
+        raise SourceError(invalid)
     if origin is None:  # Part of the source itself.
         return None
-    if not isinstance(origin, str):
-        raise SourceError(invalid)
     crate_label: str = f"{label}: crate {name}-{version}"
     if origin.startswith("git+"):
         location: str
@@ -225,11 +227,12 @@ def _inspect(archive: Path, crate: Crate) -> tuple[str, dict[PurePosixPath, byte
             if member.isdir():
                 continue
             path: PurePosixPath = full.relative_to(crate.directory)
-            if path != PurePosixPath("Cargo.toml") and not _is_licence_text(path):
+            is_manifest: bool = path == PurePosixPath("Cargo.toml")
+            if not is_manifest and not _is_licence_text(path):
                 continue
             content: IO[bytes] | None = tar.extractfile(member)
             assert content is not None  # a regular file has content
-            if path == PurePosixPath("Cargo.toml"):
+            if is_manifest:
                 manifest: dict[str, object] = _read_toml(content.read(), member.name)
                 package: object = manifest.get("package")
                 if not isinstance(package, dict):

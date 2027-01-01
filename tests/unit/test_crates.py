@@ -306,10 +306,20 @@ def test_crate_licences_are_written(tmp_path: Path, cache: Path) -> None:
     assert (dest / "CRATES").read_text() == "alpha 1.0.0 MIT\n"
 
 
-@pytest.mark.parametrize("name", ["../evil", "a b", ""])
-def test_malformed_lock_entry_is_refused(tmp_path: Path, cache: Path, name: str) -> None:
-    # The name becomes part of paths and of a URL.
-    extra: str = lock_entry(name, REGISTRY, checksum="0" * 64)
+@pytest.mark.parametrize(
+    "entry",
+    [
+        'name = "../evil"\nversion = "1.0.0"',
+        'name = "a b"\nversion = "1.0.0"',
+        'name = ""\nversion = "1.0.0"',
+        'name = "odd"\nversion = "1/0"',
+        'name = "odd"\nversion = "1.0.0"\nsource = 1',
+    ],
+    ids=["name-path", "name-space", "name-empty", "version", "source"],
+)
+def test_malformed_lock_entry_is_refused(tmp_path: Path, cache: Path, entry: str) -> None:
+    # The name and version become parts of paths and of a URL.
+    extra: str = f"\n[[package]]\n{entry}\n"
     loaded: Component = component(tmp_path, cache, {}, extra_lock=extra)
     with pytest.raises(SourceError, match="lock file has a bad entry"):
         read_crates(loaded, cache)

@@ -1,6 +1,7 @@
 import subprocess
 from io import BytesIO
 from pathlib import Path
+from typing import NoReturn
 
 import pytest
 from support import FakeContainerEngine, write_toolchain
@@ -256,3 +257,16 @@ def test_update_command(
     assert main(["update-base-image"]) == 0
     assert NEW in capsys.readouterr().out
     assert load_toolchain(tmp_path / "toolchains.toml").base_image == f"{UPSTREAM}@{NEW}"
+
+
+def test_update_command_reports_a_missing_skopeo(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    def run(command: list[str], **options: object) -> NoReturn:
+        raise FileNotFoundError(command[0])
+
+    write_toolchain(tmp_path)
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr("ocs.cli.subprocess.run", run)
+    assert main(["update-base-image"]) == 1
+    assert "error: skopeo is not installed" in capsys.readouterr().err

@@ -15,9 +15,28 @@ TAIL_LINES: int = 40
 # Limit for a container that runs the image. The tests run four at a time.
 MEMORY: str = "2g"
 
+type Run = Callable[..., subprocess.CompletedProcess[str]]
+
 
 class EngineError(RuntimeError):
     """The container tool failed, or is not the one that was asked for."""
+
+
+def run_program(
+    run: Run, program: str, *arguments: str, stderr: int = subprocess.PIPE
+) -> subprocess.CompletedProcess[str]:
+    """Run a container tool with no input, and capture its output."""
+    try:
+        return run(
+            [program, *arguments],
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.PIPE,
+            stderr=stderr,
+            encoding="utf-8",
+            errors="replace",
+        )
+    except FileNotFoundError as error:
+        raise EngineError(f"{program} is not installed") from error
 
 
 def default_engine() -> str:
@@ -25,29 +44,16 @@ def default_engine() -> str:
 
 
 class ContainerEngine:
-    def __init__(
-        self, name: str, run: Callable[..., subprocess.CompletedProcess[str]] = subprocess.run
-    ) -> None:
+    def __init__(self, name: str, run: Run = subprocess.run) -> None:
         if name not in NAMES:
             raise EngineError(f"unknown engine {name!r}, use one of: {', '.join(NAMES)}")
         self.name: str = name
-        self._subprocess_run: Callable[..., subprocess.CompletedProcess[str]] = run
+        self._subprocess_run: Run = run
 
     def _try(
-        self, *arguments: str, stderr: int = subprocess.PIPE, executable: str | None = None
+        self, *arguments: str, stderr: int = subprocess.PIPE
     ) -> subprocess.CompletedProcess[str]:
-        program: str = executable or self.name
-        try:
-            return self._subprocess_run(
-                [program, *arguments],
-                stdin=subprocess.DEVNULL,
-                stdout=subprocess.PIPE,
-                stderr=stderr,
-                encoding="utf-8",
-                errors="replace",
-            )
-        except FileNotFoundError as error:
-            raise EngineError(f"{program} is not installed") from error
+        return run_program(self._subprocess_run, self.name, *arguments, stderr=stderr)
 
     def _run(self, *arguments: str, stderr: int = subprocess.PIPE) -> str:
         completed_process: subprocess.CompletedProcess[str] = self._try(*arguments, stderr=stderr)
@@ -128,8 +134,8 @@ class ContainerEngine:
 
     def remote_exists(self, tag: str) -> bool:
         """Inspect the registry directly, even when the tested tag is already local."""
-        result: subprocess.CompletedProcess[str] = self._try(
-            "inspect", "--raw", f"docker://{tag}", executable="skopeo"
+        result: subprocess.CompletedProcess[str] = run_program(
+            self._subprocess_run, "skopeo", "inspect", "--raw", f"docker://{tag}"
         )
         if result.returncode == 0:
             return True

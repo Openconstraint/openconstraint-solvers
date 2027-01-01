@@ -56,7 +56,8 @@ def _find_root() -> Path:
 
 
 def _licenses(args: argparse.Namespace) -> int:
-    check_licenses(_find_root())
+    project: Project = load_project(_find_root())
+    check_licenses(project)
     return 0
 
 

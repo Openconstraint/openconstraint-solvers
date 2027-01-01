@@ -54,8 +54,6 @@ def pytest_runs(root: Path, monkeypatch: pytest.MonkeyPatch) -> list[list[str]]:
 def test_licenses_lists_all_components_without_running_tests(
     root: Path, pytest_runs: list[list[str]], capsys: pytest.CaptureFixture[str]
 ) -> None:
-    # Checking licences needs no image keys, so it must not read the recipes.
-    (root / "components/alpha/Containerfile").unlink()
     manifest: Path = root / "components/alpha/component.toml"
     manifest.write_text(manifest.read_text().replace('["MIT"]', '["MIT", "EPL-2.0"]'))
 

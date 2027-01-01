@@ -1,5 +1,6 @@
 % The tasks of a team start together. Are there ever more workers busy than there are?
-% Huub 100.1.0 accepted too many.
+% Huub 100.1.0 accepted too many. So did SCIP before time 0, and it crashed on a team with two
+% tasks.
 include "cumulative.mzn";
 int: teams;
 int: tasks;

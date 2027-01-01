@@ -330,6 +330,22 @@ CBC 2.10.13 can call a satisfiable model unsatisfiable when its time limit ends 
 - **Upstream:** fixed on `master` in [`f3ef9889`](https://github.com/coin-or/Cbc/commit/f3ef9889c8a040073e37097fed2572cd523571d3), but not in `stable/2.10` or any release **[V]**.
 - **What we do:** backport that part of the fix, in [`components/cbc/patches/`](../components/cbc/patches/time-limit-is-not-infeasible.patch). The line that keeps a solution found earlier is from a later version of `master`, and no test of ours reaches it. Of 73 time limits around the step, 11 gave the wrong answer before and none after **[T]**. Remove the patch when a release has the fix.
 
+### SCIP and cumulative
+
+MiniZinc gives SCIP its own `cumulative` constraint if all durations, demands and the capacity are fixed. SCIP 10.1.1 gave wrong answers, errors and endless runs with it. Found on 2027-01-01, and patched the same day.
+
+| Patch | What went wrong without it **[T]** | Cause | Model |
+|---|---|---|---|
+| [`scip-cumulative-before-zero`](../components/minizinc/patches/scip-cumulative-before-zero.patch) (MiniZinc) | **Wrong answers.** SCIP ignored every overload before time 0. It accepted three tasks at the same time where two fit, and proved a wrong optimum | SCIP's time axis [starts at 0](https://github.com/scipopt/scip/blob/v10.1.1/src/scip/cons_cumulative.c#L13716), and [MiniZinc](https://github.com/MiniZinc/libminizinc/blob/2.11.1/solvers/MIP/MIP_scip_wrap.cpp#L545) does not move it **[V]**. SCIP [refuses a negative start of the axis](https://github.com/scipopt/scip/blob/v10.1.1/src/scip/cons_cumulative.c#L13780) **[V]**, so the library now moves the tasks instead | `night_shifts`, `team_starts` |
+| [`01-cumulative-no-dual-presolve`](../components/scip/patches/01-cumulative-no-dual-presolve.patch) (SCIP) | **Wrong optima**, also without any time before 0. An error, "the given key is already existing in table", if two tasks start at the same variable. An endless run on three or more tasks of which one needs more than the capacity | The patch turns SCIP's dual presolving of the constraint off. One of its steps [reads the objective of a variable that presolving replaced as 0](https://github.com/scipopt/scip/blob/v10.1.1/src/scip/cons_cumulative.c#L3805), and then fixes a task to any possible time. Another [adds a variable to a hash map twice](https://github.com/scipopt/scip/blob/v10.1.1/src/scip/cons_cumulative.c#L14355) **[V]**. We found neither the cause of the endless run nor that of two other wrong optima | `loading_dock`, `team_starts` |
+| [`02-cumulative-time-table-position`](../components/scip/patches/02-cumulative-time-table-position.patch) (SCIP) | An endless run if a start is a multiple of another variable, as in `cumulative([c + c, d, c], ...)` | After it tightens a bound, the time table [moves its search position](https://github.com/scipopt/scip/blob/v10.1.1/src/scip/cons_cumulative.c#L4088) as if the bound had stopped where proposed **[V]**. The bound of a replaced variable can move further, and then it finds the same peak again without end | `follow_up` |
+
+- **SCIP's time limit does not end these runs**, and neither does MiniZinc's `--time-limit` **[T]**.
+- **Why SCIP's `cumulative` stays:** without it, MiniZinc would decompose the constraint, which avoids all of the above. On 24 random scheduling problems with two resources and a 60 s limit, the decomposition proved 11 optima against 13, took 89 s against 9 s on those that both proved, and found no solution for two of the largest **[T]**. Turning dual presolving off cost nothing on the same problems: 13 optima both ways, in 34 s against 36 s **[T]**.
+- **Without a lower bound** for every start, there is nothing to move the tasks by. MiniZinc then decomposes the constraint, as it does for CBC and HiGHS, and stops with "arithmetic operation on infinite value". Before, SCIP gave starts of -10,000,000 that overload it **[T]**.
+- **Not patched:** MiniZinc sets SCIP's gap limit to 1e-8, and SCIP can stop on it with a gap of 0, as after a restart. MiniZinc then prints the optimum without `==========`. One of 34,000 random `cumulative` models did so; none got a wrong solution or a wrong optimum, or ran without end **[T]**.
+- **Upstream:** SCIP's `master` and MiniZinc's `develop` still had the same code on 2027-01-01 **[V]**. We have not reported these yet.
+
 ### Chuffed division
 
 Chuffed 0.14.0 gives wrong answers for `div` and `mod` when the quotient is negative. Found on 2026-12-23, and patched in our build since 2026-12-24.
@@ -661,9 +677,21 @@ Checked on 2026-12-23 in the pinned archives, and in the dependency files that t
 - **`fzn_picat_cp.pi`**, the main file of Picat CP, names only its authors. Picat's licence file calls only the C files MPL-2.0. We read its first sentence, that Picat is free "for any purposes, including commercial ones", as covering the `.pi` files in the archive too **[A]**.
 - **SB-Prolog:** [`token.c`](https://github.com/picat-lang/Picat/blob/05816b3ec203a025788d95fc58446cc975d32689/emu/token.c) and parts of `loader.c` come from [SB-Prolog 3.1](https://www.cs.cmu.edu/afs/cs/project/ai-repository/ai/lang/prolog/impl/prolog/sbprolog/0.html) **[T]**. Its [licence](https://www.cs.cmu.edu/afs/cs/project/ai-repository/ai/lang/prolog/impl/prolog/sbprolog/copying.txt) allows changed versions only under the same terms **[V]**. Picat's authors publish both files under the MPL-2.0. Their guide calls `token.c`, "by Richard O'Keefe", a "public domain module", but it says the same of getline, Espresso and FANN, which have licences, and it does not mention SB-Prolog **[V]**. Whether they have permission is open **[O]**. We follow Picat's licence file.
 
+### Chuffed and crashes on small constraints
+
+Found on 2026-12-28 and 2027-01-01, and patched on 2027-01-01.
+
+| Patch | What went wrong without it **[T]** | Model |
+|---|---|---|
+| [`10-element-without-values`](../components/chuffed/patches/10-element-without-values.patch) | A crash if an `element` constraint has no possible value, as in `[1, 4][i] = v` with `v` in `2..3`. Chuffed read the first of an empty list of values | `price_lookup`, `number_rules` |
+| [`11-regular-short-arrays`](../components/chuffed/patches/11-regular-short-arrays.patch) | A crash on `regular` over one variable or none. The propagator reads a state between two variables | `last_shift` |
+| [`12-strict-disjunctive-empty-tasks`](../components/chuffed/patches/12-strict-disjunctive-empty-tasks.patch) | `disjunctive_strict` with a duration of 0 was "unsatisfiable" or crashed. Chuffed's library now uses the propagator only if all durations are above 0 | `interview_slots`, `meeting_room` |
+
+Chuffed's `develop` branch still had the same code on 2027-01-01 **[V]**. We have not reported these yet.
+
 ## Pumpkin
 
-Pumpkin is the first solver here that is written in Rust. We build 0.5.0 from the pinned sources, without patches and without network access ([`components/pumpkin/`](../components/pumpkin)). The solver configuration is our own.
+Pumpkin is the first solver here that is written in Rust. We build 0.5.0 from the pinned sources, with [one patch](../components/pumpkin/patches) and without network access ([`components/pumpkin/`](../components/pumpkin)). The solver configuration is our own.
 
 - **Toolchain:** Rust 1.100.1 from the official installer. It is a source of the component, because its standard library is linked into the solver.
 - **Crates:** `Cargo.lock` names 153 crates from crates.io and one from a git repository, [`fnv`](https://github.com/servo/rust-fnv), which is pinned as a source. `ocs` checks the licence expression of every crate from crates.io against the allowlist, and ships the texts of those that are not listed as unlinked. Three have no text: `defmt-parser`, `difflib` and `r-efi`. None of them is in the solver's dependency tree, and a test checks that **[T]**.
@@ -672,7 +700,7 @@ Pumpkin is the first solver here that is written in Rust. We build 0.5.0 from th
 
 ### Pumpkin's known issues
 
-Found on 2026-12-28 in 0.5.0 **[T]**. Pumpkin works with MiniZinc despite them, so we have not patched any: the fixes are deferred. None is reported upstream. The [known failures](../tests/conformance/known_failures.py) are strict, so a fix upstream shows up in the tests.
+Found on 2026-12-28 in 0.5.0 **[T]**. Pumpkin works with MiniZinc despite them, so we have not patched them: the fixes are deferred. None is reported upstream. The [known failures](../tests/conformance/known_failures.py) are strict, so a fix upstream shows up in the tests.
 
 Each model below was run with `minizinc --solver pumpkin`.
 
@@ -683,7 +711,6 @@ Each model below was run with `minizinc --solver pumpkin`.
 | `var -2..2: f; var -6..6: w = 6 div (abs(f) - 1); solve satisfy;` | | Panic: the divisor can be 0, which MiniZinc allows. Test: `lift_stops` |
 | `var -3..3: x; var -2..2: y; var -9..9: q = x div y; var -9..9: r = x mod y; solve satisfy;` | `-a` | Panic after 18 of 28 solutions. With `-f` all 28 come. Test: `division_mixed` |
 | `var set of 1..0: s; var 0..0: n = card(s); solve satisfy;` | | Error "unexpected expression": it cannot read an empty array. Test: `team_skills/no_skills` |
-| `var {2,5}: c; var set of 1..3: g; constraint c in g; solve satisfy;` | | Error "unexpected expression": it cannot read `set_in` with a constant, as in `set_in(2, 1..3)` (found 2027-01-01). Test: `chosen_member/outside_unsat` |
 | `var 1..2: x; solve :: restart_luby(100) satisfy;` | | Panic. The same for the other restart annotations. Pumpkin reads only the first solve annotation of the FlatZinc, and MiniZinc may put a restart there. A later one is ignored. Test: `search_strategy` |
 | `var 1..2: x; solve :: int_search([x], dom_w_deg, indomain_min) satisfy;` | | Panic: not implemented. The same for `impact`, `most_constrained` and `occurrence`. Test: `search_strategy` |
 | `array[1..3] of var 1..3: x; solve :: int_search(x, input_order, indomain_split_random) satisfy;` | | Panic. Test: `search_strategy` |
@@ -691,6 +718,8 @@ Each model below was run with `minizinc --solver pumpkin`.
 | `var 1..3: x; solve satisfy;` | `--json-stream -s -v` | MiniZinc aborts, because Pumpkin prints statistics whose names start with a digit, which MiniZinc cannot write as JSON. Plain output works, and so does `-s` or `-v` alone. Test: `test_verbose_statistics` |
 
 Pumpkin also shows the errors of MiniZinc's library that other solvers show: see [Small constraint models](#small-constraint-models).
+
+We patched one error on 2027-01-01, [`01-set-in-constant`](../components/pumpkin/patches/01-set-in-constant.patch): `var {2,5}: c; var set of 1..3: g; constraint c in g; solve satisfy;` stopped with "unexpected expression". MiniZinc fixes `c` after it made the constraint, and writes `set_in(2, 1..3)`, which Pumpkin could not read **[T]**. Pumpkin's `main` branch still had the same code that day **[V]**. Test: `chosen_member/outside_unsat`.
 
 ## Huub
 
@@ -846,17 +875,17 @@ The [Python reference](../tests/conformance/brute_force/) enumerates the solutio
 
 The [conformance tests](../tests/conformance/test_correctness.py) compare complete solution sets on Gecode, Chuffed, CP-SAT, Pumpkin, Huub and both Picat front ends. CBC, HiGHS and SCIP must return one valid solution or prove infeasibility. The float models use quarter or half units. Solvers without float support must reject them or return `UNKNOWN` without a solution. CP-SAT must solve `whole_price`, in which each float is equal to an integer. The tests also check the diagnostic for a regular expression without built-in Gecode, unequal lengths in MIP `lex_lesseq`, and reified Gecode `cumulatives` **[T]**.
 
-With the [pinned versions](#pins), our builds of 2026-12-27, of 2026-12-28 for Pumpkin and of 2027-01-01 for Huub, have [known failures](../tests/conformance/known_failures.py) in 85 solver and instance combinations across 48 instances, 9 of them on CP-SAT, 13 on Pumpkin and 4 on Huub. Of the 85, 38 returned incorrect or incomplete answers, 15 reported false infeasibility, 9 returned `UNKNOWN` and 23 reported a solver error. Several solvers share the same MiniZinc translation: 4 of CP-SAT's 9 and all 4 of Huub's come from it **[T]**. Models without instance files are counted separately. CP-SAT returns `UNKNOWN` for three models that use `mod` with a potentially negative divisor, and [prints one cost wrongly](#cp-sat-and-float-variables). The search-strategy models (`search_strategy` and `search_strategy_opt`, with 44 satisfaction and 11 optimisation strategies) have known failures only on [Pumpkin](#pumpkins-known-issues) **[T]**.
+With the [pinned versions](#pins), our builds of 2026-12-27, of 2026-12-28 for Pumpkin and of 2027-01-01 for Huub, SCIP, Chuffed and Pumpkin's patch, have [known failures](../tests/conformance/known_failures.py) in 76 solver and instance combinations across 39 instances, 9 of them on CP-SAT, 12 on Pumpkin and 4 on Huub. Of the 76, 37 returned incorrect or incomplete answers, 13 reported false infeasibility, 9 returned `UNKNOWN` and 17 reported a solver error. Several solvers share the same MiniZinc translation: 4 of CP-SAT's 9 and all 4 of Huub's come from it **[T]**. Models without instance files are counted separately. CP-SAT returns `UNKNOWN` for three models that use `mod` with a potentially negative divisor, and [prints one cost wrongly](#cp-sat-and-float-variables). The search-strategy models (`search_strategy` and `search_strategy_opt`, with 44 satisfaction and 11 optimisation strategies) have known failures only on [Pumpkin](#pumpkins-known-issues) **[T]**.
 
 | Configuration | Examples reproduced on 2026-12-24, on 2026-12-25 for CP-SAT and the later regression cases, and on 2027-01-01 for the cases that came with Huub **[T]** |
 |---|---|
 | All nine | A one-column orbitope accepts an empty row. |
 | CP-SAT | See the [table of its errors](#cp-sat-and-its-flatzinc-front-end). `quotient/negative_mod` isolates `mod` while `quotient/mixed_div` passes. |
 | CBC, HiGHS, SCIP | A subcircuit accepts town 3 in a graph of two towns. MiniZinc aborted on the optional Boolean implication in `optional_switch` until the [patch](#minizinc-and-optional-values-sets-and-floats) of 2026-12-25. |
-| SCIP | `column_order/binary` returns columns in the wrong order. `team_starts/no_staff_unsat` accepts a `cumulative` that is overloaded before time 0, in which some tasks need nothing. `team_starts/understaffed_unsat`, a `cumulative` that uses a start with a gap in its domain twice, ends in an error. |
+| SCIP | `column_order/binary` returns columns in the wrong order. `team_starts/no_staff_unsat` and `night_shifts` accepted a `cumulative` that is overloaded before time 0, `team_starts/understaffed_unsat` and `repeated_team` ended in an error, `loading_dock` got a wrong optimum and `follow_up` never ended, until [our patches](#scip-and-cumulative) of 2027-01-01. |
 | Picat SAT | `van_loads/zero_based` assigns both parcels to van 1 and reports the load in van 0. `optional_trip/two_towns` loses both solutions. `number_rules/count_unsat` accepts `count([x, y], 0) = x`, which has no solution. |
 | Gecode | `mailing_list/outside` loses four solutions. `set_order/singletons` puts `{2}` before `{1}`. `long_jump/negative` fails on negative indexes in `arg_min`/`arg_max`. `float_trend/half_units` and `float_ranking/two_scores` returned wrong answers on equal floats until the [patch](#gecode-and-float-conditions) of 2026-12-26. Restart annotations looped after one solution under `-a` until the [patch](#gecode-and-restarts) of 2026-12-25. |
-| Chuffed | `water_supply/directed_tree` selects the wrong root. `price_lookup/gap_unsat` ends in an error when the price bounds exclude every entry. `powers/positive` lost `(3, 1, 3)` until the [patch](#chuffed-and-powers) of 2026-12-25, and `powers/signed` stopped with an error until the second patch there. `indomain_middle` and `indomain_random` stopped with an error until [another](#chuffed-and-value-choices). `disjunctive_strict` fails if a duration is 0: `interview_slots/strict_one_empty` is "unsatisfiable" and `interview_slots/strict_empty` crashes. `last_shift/one_day`, a `regular` over one variable, crashes, and so does `number_rules/element_unsat`. |
+| Chuffed | `water_supply/directed_tree` selects the wrong root. `powers/positive` lost `(3, 1, 3)` until the [patch](#chuffed-and-powers) of 2026-12-25, and `powers/signed` stopped with an error until the second patch there. `indomain_middle` and `indomain_random` stopped with an error until [another](#chuffed-and-value-choices). `disjunctive_strict` with a duration of 0, `regular` over one variable and an `element` without a possible value failed until [three patches](#chuffed-and-crashes-on-small-constraints) of 2027-01-01. |
 | Both Picat front ends, Chuffed and Pumpkin | `excluded_price/fixed` leaves a test declaration in FlatZinc. Chuffed and Pumpkin report an error, and both Picat front ends return `UNKNOWN`. |
 | Pumpkin | See [its known issues](#pumpkins-known-issues). |
 | Huub | Only the shared errors, with [our patches](#huubs-patches). |

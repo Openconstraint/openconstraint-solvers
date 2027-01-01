@@ -1,0 +1,4 @@
+This build of Pumpkin is modified. The changes are the files in components/pumpkin/patches/ of
+https://github.com/Openconstraint/openconstraint-solvers, under the same licence as Pumpkin:
+
+01-set-in-constant.patch: a set_in constraint on a number does not fail with an error.

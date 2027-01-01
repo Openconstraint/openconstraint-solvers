@@ -604,3 +604,19 @@ def cumulative01() -> Iterator[dict[str, object]]:
         used: list[int] = [sum(u for s, d, u in tasks if s <= t < s + d) for t in range(5)]
         if max(used) <= 2:
             yield {"B": b}
+
+
+def follow_up(
+    check_hours: set[int], delivery_hours: set[int], workers: list[int], staff: int
+) -> Iterator[dict[str, object]]:
+    check: int
+    delivery: int
+    for check, delivery in product(sorted(check_hours), sorted(delivery_hours)):
+        # In the order of the workers: the second check, the delivery and the first check.
+        starts: tuple[int, int, int] = (check + check, delivery, check)
+        if all(
+            sum(count for start, count in zip(starts, workers, strict=True) if start == hour)
+            <= staff
+            for hour in starts
+        ):
+            yield {"check": check, "delivery": delivery}

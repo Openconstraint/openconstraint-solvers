@@ -305,6 +305,33 @@ def evaluate_large_float_bound_solution(
     return cost if right and cost <= high_cost else None
 
 
+def evaluate_night_shifts_solution(solution: Mapping[str, object]) -> float | None:
+    start: object = solution["start"]
+    if not isinstance(start, list) or len(start) != 3:
+        return None
+    if not all(_is_integer_in_domain(s, range(-5, 6)) for s in start):
+        return None
+    # A job takes two hours, so three jobs are busy at once if all start within one hour.
+    return max(start) if max(start) - min(start) >= 2 else None
+
+
+def evaluate_loading_dock_solution(solution: Mapping[str, object]) -> float | None:
+    first: object = solution["first"]
+    second: object = solution["second"]
+    third: object = solution["third"]
+    if not isinstance(first, int) or not isinstance(second, int) or not isinstance(third, int):
+        return None
+    if first not in (3, 4) or second not in (-5, -3, -1, 0) or third not in range(5):
+        return None
+    # The start and the workers of each load.
+    loads: tuple[tuple[int, int], ...] = ((second, 2), (first, 3), (third, 2))
+    hour: int
+    for hour, _ in loads:
+        if sum(workers for start, workers in loads if start <= hour < start + 2) > 4:
+            return None
+    return 3 * second + 3 * third - first
+
+
 # By model: the objective value of a solution, or None if it is wrong. It takes the data.
 OBJECTIVES: dict[str, Callable[..., float | None]] = {
     "tsp": evaluate_tsp_solution,
@@ -316,6 +343,8 @@ OBJECTIVES: dict[str, Callable[..., float | None]] = {
     "negative_optimum": evaluate_negative_optimum_solution,
     "signed_choice": evaluate_signed_choice_solution,
     "unbounded_profit": evaluate_unbounded_profit_solution,
+    "night_shifts": evaluate_night_shifts_solution,
+    "loading_dock": evaluate_loading_dock_solution,
     "search_strategy_opt": evaluate_search_strategy_solution,
     "float_bound_opt": evaluate_float_bound_solution,
     "float_objective": evaluate_float_objective_solution,
@@ -364,6 +393,10 @@ OPTIMA: dict[str, tuple[CaseData, float | None]] = {
     ),
     # Huub 100.1.0 crashed on the unbounded objective.
     "unbounded_profit": (CaseData(), -6),
+    # SCIP proved -5, where all three jobs run at once.
+    "night_shifts": (CaseData(), -3),
+    # SCIP proved 0: it took the objective of a start that it replaced by another one for 0.
+    "loading_dock": (CaseData(), 2),
     # The strategy is the data, and test_search_strategy_optimisation gives it.
     "search_strategy_opt": (CaseData(), 4),
     # CP-SAT must refuse the float variable, not take it for the objective and drop its bounds.

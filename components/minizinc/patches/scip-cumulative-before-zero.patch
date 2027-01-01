@@ -1,0 +1,25 @@
+Move tasks with negative start times before SCIP's cumulative.
+
+SCIP's constraint starts its time axis at 0, and MiniZinc never changed that. It ignored every
+overload before 0, so it accepted wrong solutions and proved wrong optima. SCIP allows no axis that
+starts earlier, so the tasks are moved instead. Without a lower bound for every start there is
+nothing to move them by, and MiniZinc decomposes the constraint, as for other MIP solvers.
+
+--- a/share/minizinc/linear/fzn_cumulative.mzn
++++ b/share/minizinc/linear/fzn_cumulative.mzn
+@@ -27,8 +27,13 @@
+       /*true*/
+       0 == card(index_set(start)) \/ capacity >= 0
+     elseif MZN__Cumulative_Fixed_d_r /\ is_fixed(duration) /\ is_fixed(resource) /\
+-      is_fixed(capacity) then
+-      fzn_cumulative_fixed_d_r(start, fix(duration), fix(resource), fix(capacity))
++      is_fixed(capacity) /\ forall (s in start) (lb(s) > -infinity) then
++      % SCIP's constraint ignores all times before 0, so it gets the times from the earliest one on
++      let {
++        int: first = min([0] ++ [lb(s) | s in start]);
++      } in fzn_cumulative_fixed_d_r(
++        [s - first | s in start], fix(duration), fix(resource), fix(capacity),
++      )
+     elseif nMZN__UnarySizeMax_cumul >= card(times) * card(tasks) then
+       cumulative_time_decomp(start, duration, resource, capacity, times)
+     else

@@ -95,14 +95,6 @@ KNOWN_FAILURES: tuple[tuple[str, set[str], str, int, str | None, int], ...] = (
         9,
     ),
     ("set_order/singletons.json", {"gecode"}, "sets compared in bit order", 0, "ALL_SOLUTIONS", 16),
-    (
-        "team_starts/no_staff_unsat.json",
-        {"scip"},
-        "cumulative overloaded before time 0",
-        0,
-        None,
-        1,
-    ),
     ("van_loads/zero_based.json", {"picat"}, "loads shifted by one bin", 0, "ALL_SOLUTIONS", 1),
     (
         "water_supply/directed_tree.json",
@@ -123,25 +115,9 @@ KNOWN_FAILURES: tuple[tuple[str, set[str], str, int, str | None, int], ...] = (
     ),
     ("guest_numbers/negative.json", {"picat"}, "negative seq_precede_chain", 0, "UNSATISFIABLE", 0),
     (
-        "interview_slots/strict_one_empty.json",
-        {"chuffed"},
-        "strict disjunction of empty tasks",
-        0,
-        "UNSATISFIABLE",
-        0,
-    ),
-    (
         "kitchen_power/zero_duration.json",
         PUMPKIN,
         "cumulative rejects a task without a duration",
-        0,
-        "UNSATISFIABLE",
-        0,
-    ),
-    (
-        "meeting_room/both_empty.json",
-        {"chuffed"},
-        "strict disjunction of empty tasks",
         0,
         "UNSATISFIABLE",
         0,
@@ -205,14 +181,6 @@ KNOWN_FAILURES: tuple[tuple[str, set[str], str, int, str | None, int], ...] = (
     ("shirt_order/shortage_unsat.json", {"picat"}, "impossible counts", 0, "UNKNOWN", 0),
     # Errors.
     (
-        "chosen_member/outside_unsat.json",
-        PUMPKIN,
-        "set membership of a constant",
-        1,
-        "ERROR",
-        0,
-    ),
-    (
         "club_quorum/too_many_unsat.json",
         {"chuffed"},
         "count above the array length",
@@ -231,27 +199,10 @@ KNOWN_FAILURES: tuple[tuple[str, set[str], str, int, str | None, int], ...] = (
     ("first_index/negative.json", {"gecode"}, "negative index in inverse", 1, "ERROR", 0),
     ("first_match/negative.json", {"gecode"}, "negative index in argmax", 1, "ERROR", 0),
     ("gift_exchange/negative.json", {"gecode"}, "negative index in inverse", 1, "ERROR", 0),
-    (
-        "interview_slots/strict_empty.json",
-        {"chuffed"},
-        "strict disjunction of empty tasks",
-        1,
-        "ERROR",
-        0,
-    ),
-    ("last_shift/one_day.json", {"chuffed"}, "regular over one variable", 1, "ERROR", 0),
     ("last_shift/paid.json", {"chuffed"}, "cost_regular", 1, "ERROR", 0),
     ("long_jump/negative.json", {"gecode"}, "negative index in arg_min/arg_max", 1, "ERROR", 0),
     ("mailing_list/no_club.json", CP_SAT, "set variable without a possible element", 1, "ERROR", 0),
     ("pen_pals/outside.json", CP_SAT, "global_cardinality without values", 1, "ERROR", 0),
-    (
-        "number_rules/element_unsat.json",
-        {"chuffed"},
-        "element with no possible value",
-        1,
-        "ERROR",
-        0,
-    ),
     (
         "power_lines/spanning.json",
         {"chuffed"},
@@ -268,20 +219,11 @@ KNOWN_FAILURES: tuple[tuple[str, set[str], str, int, str | None, int], ...] = (
         "ERROR",
         0,
     ),
-    ("price_lookup/gap_unsat.json", {"chuffed"}, "element with no possible value", 1, "ERROR", 0),
     ("road_trip/directed_cost.json", {"chuffed"}, "bounded directed path", 1, "ERROR", 0),
     ("division_mixed", PUMPKIN, "panic in the multiplication propagator", 1, "ERROR", 18),
     *(
         (f"lift_stops/{name}.json", PUMPKIN, "panic if a divisor can be 0", 1, "ERROR", 0)
         for name in ("long_stops", "negative", "with_rest")
-    ),
-    (
-        "team_starts/understaffed_unsat.json",
-        {"scip"},
-        "cumulative with a start twice and a gap",
-        1,
-        "UNKNOWN",
-        0,
     ),
     ("team_skills/no_skills.json", PUMPKIN, "empty array in FlatZinc", 1, "ERROR", 0),
     *(

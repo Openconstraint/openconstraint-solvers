@@ -1,0 +1,35 @@
+--- a/src/scip/cons_cumulative.c
++++ b/src/scip/cons_cumulative.c
+@@ -4088,11 +4088,11 @@
+       est = boundedConvertRealToInt(scip, SCIPvarGetLbLocal(var));
+       assert(est >= newlb);
+ 
+-      /* adjust the search position for the resource profile for the next step */
+-      if( est == SCIPprofileGetTime(profile, peak+1) )
+-         pos = peak + 1;
+-      else
+-         pos = peak;
++      /* adjust the search position for the resource profile for the next step; the bound of an
++       * aggregated variable can move further than proposed, and a position left behind finds the
++       * same peak again for ever; changed by openconstraint-solvers
++       */
++      (void) SCIPprofileFindLeft(profile, est, &pos);
+    }
+    while( est < lst );
+ 
+@@ -4232,11 +4232,10 @@
+       assert(lst <= newub);
+       lct = lst + duration;
+ 
+-      /* adjust the search position for the resource profile for the next step */
+-      if( SCIPprofileGetTime(profile, peak) == lct )
+-         pos = peak - 1;
+-      else
+-         pos = peak;
++      /* adjust the search position for the resource profile for the next step, which can be further
++       * left than the peak, as for the lower bound; changed by openconstraint-solvers
++       */
++      (void) SCIPprofileFindLeft(profile, lct - 1, &pos);
+    }
+    while( est < lst );
+ 

@@ -1,0 +1,19 @@
+Do not crash on an element constraint that has no possible value.
+
+If no index gave a value that the result can take, as in [1, 4][i] = v with v in 2..3, Chuffed
+read the first of an empty list of values. Report that the model is unsatisfiable.
+
+--- a/chuffed/primitives/element.cpp
++++ b/chuffed/primitives/element.cpp
+@@ -59,6 +59,11 @@
+ 		z.push(a[i]);
+ 	}
+ 
++	// No index gives a value that y can take. specialiseToSL needs at least one value.
++	if (z.size() == 0) {
++		TL_FAIL();
++	}
++
+ 	_y->specialiseToSL(z);
+ 	_x->specialiseToEL();
+ 

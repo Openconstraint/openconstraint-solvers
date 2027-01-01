@@ -1,3 +1,12 @@
+This build of SCIP is modified. The changes are the files in components/scip/patches/ of
+https://github.com/Openconstraint/openconstraint-solvers, under the same licence as SCIP:
+
+01-cumulative-no-dual-presolve.patch: constraints/cumulative/dualpresolve is off by default. With
+it, SCIP can cut off optimal solutions, fail on two tasks that start at the same variable and
+run for ever.
+02-cumulative-time-table-position.patch: the time table of a cumulative constraint does not run
+for ever if the start of a task is a multiple of another variable.
+
 SCIP contains code from another project. Its notice is not in SCIP's source, so it is repeated here.
 
 src/scip/expr_sum.c calculates multinomials in a way adapted from MultinomialSeries.jl,

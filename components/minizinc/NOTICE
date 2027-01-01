@@ -25,6 +25,8 @@ reified-iffall.patch: iffall works in a condition and with optional values.
 
 reused-condition.patch: a condition that is used twice is right in both places.
 
+scip-cumulative-before-zero.patch: SCIP's cumulative does not ignore the tasks before time 0.
+
 scip-order-of-rows.patch: SCIP does not accept rows of Booleans in the wrong order.
 
 set-operation-on-absent-sets.patch: union, intersect, diff and symdiff of two absent sets work.

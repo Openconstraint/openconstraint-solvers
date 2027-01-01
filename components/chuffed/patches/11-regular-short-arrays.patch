@@ -1,0 +1,21 @@
+Do not crash on regular over fewer than two variables.
+
+The propagator reads the first variable and the first state between two variables. Without a
+second variable there is no such state. One variable can only take the values that lead to an
+accepting state, and no variables are accepted if the initial state is.
+
+--- a/chuffed/flatzinc/mznlib/fzn_regular.mzn
++++ b/chuffed/flatzinc/mznlib/fzn_regular.mzn
+@@ -9,4 +9,11 @@
+ 
+ predicate fzn_regular(array[int] of var int: x, int: Q, int: S,
+                       array[int,int] of int: d, int: q0, set of int: F) =
+-  chuffed_regular(x,Q,S,array1d(d),q0,F);
++  % chuffed_regular crashes with fewer than two variables
++  if length(x) = 0 then
++    q0 in F
++  elseif length(x) = 1 then
++    x[min(index_set(x))] in {v | v in 1..S where d[q0, v] in F}
++  else
++    chuffed_regular(x,Q,S,array1d(d),q0,F)
++  endif;

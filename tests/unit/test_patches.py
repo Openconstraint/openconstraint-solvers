@@ -11,7 +11,8 @@ from pathlib import Path
 ROOT: Path = Path(__file__).parents[2]
 
 # We saw each of these tests fail on a build without the patch, or without one of its changes where
-# a comment says so: on 2027-01-01 for Huub, and on 2026-12-25 or 2026-12-26 for the others.
+# a comment says so: on 2027-01-01 for Huub, Pumpkin, SCIP, Chuffed 10 to 12 and the two
+# scip-cumulative patches, and on 2026-12-25 or 2026-12-26 for the others.
 DETECTED_BY: dict[str, tuple[str, ...]] = {
     # Which of these limits ends during pre-processing depends on the machine and its load, so
     # usually only some of them fail. No test reaches the lines that keep an earlier solution.
@@ -79,6 +80,19 @@ DETECTED_BY: dict[str, tuple[str, ...]] = {
         "test_solution_set[chuffed-chuffed_powers/wrapped_bound.json]",
     ),
     "chuffed/patches/09-integer-range.patch": ("test_chuffed_refuses_large_integers",),
+    "chuffed/patches/10-element-without-values.patch": (
+        "test_solution_set[chuffed-price_lookup/gap_unsat.json]",
+        "test_solution_set[chuffed-number_rules/element_unsat.json]",
+    ),
+    "chuffed/patches/11-regular-short-arrays.patch": (
+        "test_solution_set[chuffed-last_shift/one_day.json]",
+        "test_solution_set[chuffed-last_shift/no_days.json]",
+    ),
+    "chuffed/patches/12-strict-disjunctive-empty-tasks.patch": (
+        "test_solution_set[chuffed-interview_slots/strict_empty.json]",
+        "test_solution_set[chuffed-interview_slots/strict_one_empty.json]",
+        "test_solution_set[chuffed-meeting_room/both_empty.json]",
+    ),
     "gecode/patches/01-channel-set-to-booleans.patch": (
         "test_solution_set[gecode-prize_tour/little_time.json]",
     ),
@@ -182,6 +196,12 @@ DETECTED_BY: dict[str, tuple[str, ...]] = {
         "test_solution_set[gecode-medium_parcel/total_function.json]",
         "test_solution_set[or-tools-medium_parcel/function.json]",
     ),
+    # Without the patch, SCIP answers all of these wrongly.
+    "minizinc/patches/scip-cumulative-before-zero.patch": (
+        "test_solution_set[scip-team_starts/early_unsat.json]",
+        "test_solution_set[scip-team_starts/no_staff_unsat.json]",
+        "test_optimum[scip-night_shifts]",
+    ),
     "minizinc/patches/scip-order-of-rows.patch": (
         "test_solution_set[scip-badge_grid/equal_rows.json]",
         "test_solution_set[scip-lamp_rows/four.json]",
@@ -264,6 +284,20 @@ DETECTED_BY: dict[str, tuple[str, ...]] = {
     "minizinc/patches/variable-without-occurrences.patch": (
         "test_solution_set[chuffed-parcel_price/light.json]",
         "test_solution_set[chuffed-unit_factor/one.json]",
+    ),
+    "pumpkin/patches/01-set-in-constant.patch": (
+        "test_solution_set[pumpkin-chosen_member/outside_unsat.json]",
+    ),
+    # Without the patch, SCIP never ends on the oversized task and the test harness kills it.
+    "scip/patches/01-cumulative-no-dual-presolve.patch": (
+        "test_optimum[scip-loading_dock]",
+        "test_solution_set[scip-team_starts/oversized_unsat.json]",
+        "test_solution_set[scip-team_starts/understaffed_unsat.json]",
+        "test_solution_set[scip-team_starts/repeated_team.json]",
+    ),
+    # Without the patch, SCIP never ends and the test harness kills it.
+    "scip/patches/02-cumulative-time-table-position.patch": (
+        "test_solution_set[scip-follow_up/busy_delivery.json]",
     ),
     # We saw these fail on 2027-01-01. Without any patch, the test of 03 passes: only 05 needs it.
     "huub/patches/01-no-overlap.patch": ("test_solution_set[huub-picture_wall/line.json]",),

@@ -1,0 +1,14 @@
+--- a/src/scip/cons_cumulative.c
++++ b/src/scip/cons_cumulative.c
+@@ -105,7 +105,10 @@
+ #define DEFAULT_TTEFINFER               TRUE /**< should time-table edge-finding be used to infer bounds? */
+ 
+ /* presolving */
+-#define DEFAULT_DUALPRESOLVE            TRUE /**< should dual presolving be applied? */
++/* off: it loses optimal solutions, crashes on two tasks with one start variable and can run for
++ * ever; changed by openconstraint-solvers
++ */
++#define DEFAULT_DUALPRESOLVE           FALSE /**< should dual presolving be applied? */
+ #define DEFAULT_COEFTIGHTENING         FALSE /**< should coeffisient tightening be applied? */
+ #define DEFAULT_NORMALIZE               TRUE /**< should demands and capacity be normalized? */
+ #define DEFAULT_PRESOLPAIRWISE          TRUE /**< should pairwise constraint comparison be performed in presolving? */

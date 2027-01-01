@@ -40,7 +40,7 @@ def code_pair(key: str) -> Iterator[dict[str, object]]:
 def last_shift(days: int, rule: str) -> Iterator[dict[str, object]]:
     shift: tuple[int, ...]
     for shift in product((1, 2), repeat=days):
-        accepted: bool = shift[-1] == 2
+        accepted: bool = shift[-1:] == (2,)
         if accepted or rule == "check":
             pay: int = days + shift.count(2) if rule == "paid" else days
             yield {"shift": shift, "pay": pay, "accepted": accepted}

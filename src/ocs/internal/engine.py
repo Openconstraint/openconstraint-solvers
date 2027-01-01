@@ -155,10 +155,17 @@ class ContainerEngine:
         dest.mkdir(parents=True, exist_ok=True)
         # An image made from scratch has no command, and create insists on one. It never runs.
         container: str = self._run("create", "--pull", "never", tag, "none").strip()
+        copied: bool = False
         try:
             self._run("cp", f"{container}:{path}/.", str(dest))
+            copied = True
         finally:
-            self._run("rm", container)
+            try:
+                self._run("rm", container)
+            except EngineError as error:
+                if copied:
+                    raise
+                print(f"warning: {error}", file=sys.stderr)  # the copy error matters more
 
     def run_command(
         self,

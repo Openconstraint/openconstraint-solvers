@@ -183,6 +183,9 @@ ERRORS: tuple[type[Exception], ...] = (
 def main(argv: list[str] | None = None) -> int:
     parser: argparse.ArgumentParser = _parser()
     args: argparse.Namespace = parser.parse_args(argv)
+    # argparse checks `choices` only on the command line, not on the default from $OCS_ENGINE.
+    if "engine" in args and args.engine not in NAMES:
+        parser.error(f"OCS_ENGINE is {args.engine!r}, use one of: {', '.join(NAMES)}")
     try:
         return args.run(args)
     except ERRORS as error:

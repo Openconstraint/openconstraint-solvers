@@ -240,6 +240,12 @@ writing `manifest.json` and checking the [ELF files](../src/ocs/internal/elf.py)
 OCS uses one tree for the runtime image, dist image and deterministic archive.
 Each engine has its own tree and archive.
 
+The tree can be unpacked anywhere, so no link and no run path entry may leave
+it, not even to come back. Each library must find what it needs on its own run
+path, even if the program that opens it has loaded that already. This is
+stricter than the loader: MiniZinc opens HiGHS and SCIP at run time, so the
+files do not show what is loaded by then.
+
 A `Containerfile` never names another local image in `FROM`. That fails when the user's default Docker builder uses the `docker-container` driver, which cannot see local images **[T]**.
 
 ### Dependencies between components

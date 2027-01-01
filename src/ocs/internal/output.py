@@ -39,18 +39,21 @@ def decode_minizinc_value(value: object) -> object:
     return members
 
 
-def parse_minizinc_output(stdout: str) -> ParsedOutput:
-    """Return the solutions, the status, the errors, and the lines that should not be there."""
+def parse_minizinc_output(stdout: bytes) -> ParsedOutput:
+    """Return the solutions, the status, the errors, and the lines that should not be there.
+
+    A line that is not valid UTF-8 should not be there either, even if the rest of it is JSON.
+    """
     solutions: list[dict[str, object]] = []
     status: str | None = None
     errors: list[str] = []
     bad_lines: list[str] = []
-    line: str
-    for line in stdout.splitlines():
+    line: bytes
+    for line in stdout.split(b"\n"):
         if not line.strip():
             continue
         try:
-            message: dict[str, object] = json.loads(line)
+            message: dict[str, object] = json.loads(line.decode())
             kind: object = message["type"]
             if kind == "solution":
                 output: dict[str, object] = cast(dict[str, object], message["output"])
@@ -63,5 +66,5 @@ def parse_minizinc_output(stdout: str) -> ParsedOutput:
                 text: str = cast(str, message.get("message", ""))
                 errors.append(f"{what}: {text}")
         except (ValueError, KeyError, TypeError):
-            bad_lines.append(line)
+            bad_lines.append(line.decode(errors="backslashreplace"))
     return ParsedOutput(solutions, status, errors, bad_lines)

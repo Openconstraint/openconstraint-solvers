@@ -185,6 +185,11 @@ def test_loads_valid_toolchain(tmp_path: Path) -> None:
     assert toolchain.allowed_licenses == {"MIT", "EPL-2.0"}
 
 
+def test_unsupported_platform_is_rejected(tmp_path: Path) -> None:
+    with pytest.raises(ManifestError, match="'linux-arm64' is not supported.*linux-amd64"):
+        load_toolchain(write_toolchain(tmp_path, platform="linux-arm64"))
+
+
 @pytest.mark.parametrize("key", ["build_image", "base_image"])
 def test_toolchain_images_need_digests(tmp_path: Path, key: str) -> None:
     with pytest.raises(ManifestError, match=f"{key}.*digest"):

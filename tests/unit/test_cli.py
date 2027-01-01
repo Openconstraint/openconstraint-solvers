@@ -231,6 +231,37 @@ def test_repeated_engine_or_target_is_rejected(
     assert pytest_runs == []
 
 
+@pytest.mark.usefixtures("no_engine")
+@pytest.mark.parametrize(
+    "argv", [("build",), ("publish",), ("assemble",), ("test",), ("test", "--target", "archive")]
+)
+def test_unknown_engine_in_the_environment_is_rejected(
+    root: Path,
+    pytest_runs: list[list[str]],
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    argv: tuple[str, ...],
+) -> None:
+    monkeypatch.setenv("OCS_ENGINE", "foo")
+    error: pytest.ExceptionInfo[SystemExit]
+    with pytest.raises(SystemExit) as error:
+        main([*argv])
+    assert error.value.code == 2
+    assert "OCS_ENGINE is 'foo', use one of: docker, podman" in capsys.readouterr().err
+    assert pytest_runs == []
+
+
+@pytest.mark.usefixtures("no_engine")
+def test_unknown_engine_in_the_environment_matters_only_when_used(
+    root: Path, pytest_runs: list[list[str]], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("OCS_ENGINE", "foo")
+    add_archive(root, "docker")
+
+    assert main(["licenses"]) == 0
+    assert main(["test", "--target", "archive", "--engine", "docker"]) == 5
+
+
 def run_just(tmp_path: Path, uv: str, *arguments: str) -> subprocess.CompletedProcess[str]:
     """Run a recipe of the repository's justfile, with a shell script in place of uv."""
     bin_dir: Path = tmp_path / "bin"

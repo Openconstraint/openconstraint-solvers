@@ -9,13 +9,10 @@ from io import BufferedWriter
 from pathlib import Path
 
 from ocs.internal.engine import ContainerEngine
-from ocs.internal.manifest import VERSION
+from ocs.internal.manifest import ARCHIVE_PLATFORMS, VERSION
 from ocs.internal.project import BuildError, Project
 
 NAME: str = "minizinc-solvers"
-
-# Archives use the name that `uname -m` prints.
-ARCHIVE_PLATFORMS: dict[str, str] = {"linux-amd64": "linux-x86_64"}
 
 
 class CollisionError(RuntimeError):
@@ -41,23 +38,35 @@ def export_installation(project: Project, engine: ContainerEngine, tags: dict[st
     return tree
 
 
+def stays_inside(tree: Path, start: Path, target: Path) -> bool:
+    """Tell whether the whole way from the directory start to target is inside the tree.
+
+    The end alone is not enough: ../../scip/x leads back into a tree that is named scip, until
+    the tree is copied or unpacked under another name.
+    """
+    root: Path = tree.resolve()
+    steps: list[Path] = [target, *target.parents]
+    return all((start / step).resolve().is_relative_to(root) for step in steps)
+
+
 def _check_destination(component: str, tree: Path, path: Path) -> None:
     if path == Path("manifest.json"):
         raise CollisionError(f"{component}: manifest.json is reserved for the distribution")
-    if path.parts[0] != "lib":
-        return
-
-    private: Path = Path("lib/minizinc", component)
     source: Path = tree / path
-    if path in private.parents and not source.is_symlink() and source.is_dir():
-        return
-    if not path.is_relative_to(private):
-        raise BuildError(f"{component}: {path} must stay under {private}")
+    area: Path = Path()  # a link must not point out of this part of the tree
+    rule: str = "stay inside the tree"
+    if path.parts[0] == "lib":
+        private: Path = Path("lib/minizinc", component)
+        if path in private.parents and not source.is_symlink() and source.is_dir():
+            return
+        rule = f"stay under {private}"
+        if not path.is_relative_to(private):
+            raise BuildError(f"{component}: {path} must {rule}")
+        area = private
     if source.is_symlink():
-        if source.readlink().is_absolute() or not source.resolve().is_relative_to(
-            tree.resolve() / private
-        ):
-            raise BuildError(f"{component}: link {path} must stay under {private}")
+        inside: bool = stays_inside(tree, source.parent, source.readlink())
+        if not inside or not source.resolve().is_relative_to(tree.resolve() / area):
+            raise BuildError(f"{component}: link {path} must {rule}")
 
 
 def _set_mode(path: Path) -> None:

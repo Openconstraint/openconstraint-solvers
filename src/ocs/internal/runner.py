@@ -47,16 +47,14 @@ def _probe_arguments(solver: str, args: tuple[str, ...], *files: str) -> list[st
 
 
 def _run(command: list[str], env: Mapping[str, str] | None = None) -> Result:
-    completed_process: subprocess.CompletedProcess[str] = subprocess.run(
-        command, env=env, stdin=subprocess.DEVNULL, capture_output=True, encoding="utf-8"
+    completed_process: subprocess.CompletedProcess[bytes] = subprocess.run(
+        command, env=env, stdin=subprocess.DEVNULL, capture_output=True
     )
-    reports: list[str] = [
-        line for line in completed_process.stderr.splitlines() if line.startswith("ocs-probe ")
-    ]
+    stderr: str = completed_process.stderr.decode(errors="backslashreplace")
+    reports: list[str] = [line for line in stderr.splitlines() if line.startswith("ocs-probe ")]
     if not reports:
         raise RuntimeError(
-            f"the probe did not report, exit code {completed_process.returncode}: "
-            f"{completed_process.stderr}"
+            f"the probe did not report, exit code {completed_process.returncode}: {stderr}"
         )
     code: str
     leftover: str

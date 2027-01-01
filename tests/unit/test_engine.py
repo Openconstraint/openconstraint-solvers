@@ -289,6 +289,27 @@ def test_export_removes_container_when_copy_fails(tmp_path: Path) -> None:
     assert run.called("rm") == [["docker", "rm", "c0ffee"]]
 
 
+def test_export_keeps_the_copy_error_when_removal_also_fails(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    run: FakeRun = FakeRun(
+        create="echo c0ffee",
+        cp="echo 'no such path' >&2; exit 1",
+        rm="echo 'container is busy' >&2; exit 1",
+    )
+    with pytest.raises(EngineError, match="no such path"):
+        ContainerEngine("docker", run=run).export("demo:1", "/tree", tmp_path)
+    warning: str = capsys.readouterr().err
+    assert warning.startswith("warning: docker rm failed")
+    assert "container is busy" in warning
+
+
+def test_export_fails_when_only_removal_fails(tmp_path: Path) -> None:
+    run: FakeRun = FakeRun(create="echo c0ffee", rm="echo 'container is busy' >&2; exit 1")
+    with pytest.raises(EngineError, match="container is busy"):
+        ContainerEngine("docker", run=run).export("demo:1", "/tree", tmp_path)
+
+
 def test_default_engine(monkeypatch: pytest.MonkeyPatch) -> None:
     installed: set[str] = {"docker", "podman"}
     monkeypatch.setattr(

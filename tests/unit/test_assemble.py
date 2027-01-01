@@ -85,7 +85,12 @@ def test_library_cannot_be_shared_or_installed_in_another_solver(
 
 
 @pytest.mark.parametrize(
-    ("link", "target"), [("lib/minizinc/a/libx.so", "../b/libx.so.1"), ("lib", "share")]
+    ("link", "target"),
+    [
+        ("lib/minizinc/a/libx.so", "../b/libx.so.1"),
+        ("lib/minizinc/a/libx.so", "../../../../a/lib/minizinc/a/libx.so.1"),
+        ("lib", "share"),
+    ],
 )
 def test_library_link_must_stay_under_its_solver(tmp_path: Path, link: str, target: str) -> None:
     a: Path = tree(tmp_path, "a", "share/libx.so.1")
@@ -93,6 +98,30 @@ def test_library_link_must_stay_under_its_solver(tmp_path: Path, link: str, targ
     (a / link).symlink_to(target)
     with pytest.raises(BuildError, match="must stay under lib/minizinc/a"):
         merge_trees({"a": a}, tmp_path / "out")
+
+
+@pytest.mark.parametrize(
+    "target",
+    [
+        "/etc/passwd",
+        "{a}/share/data",
+        "../../out/bin/x",
+        "../..",
+        "../../a/share/data",  # the merged tree is not named after the component
+    ],
+)
+def test_link_outside_lib_must_stay_inside_the_tree(tmp_path: Path, target: str) -> None:
+    a: Path = tree(tmp_path, "a", "bin/run", "share/data")
+    (a / "bin/x").symlink_to(target.replace("{a}", str(a)))
+    with pytest.raises(BuildError, match="a: link bin/x must stay inside the tree"):
+        merge_trees({"a": a}, tmp_path / "out")
+
+
+def test_link_to_another_directory_of_the_tree_is_kept(tmp_path: Path) -> None:
+    a: Path = tree(tmp_path, "a", "bin/run", "lib/minizinc/a/program")
+    (a / "bin/program").symlink_to("../lib/minizinc/a/program")
+    merge_trees({"a": a}, tmp_path / "out")
+    assert os.readlink(tmp_path / "out/bin/program") == "../lib/minizinc/a/program"
 
 
 def test_component_cannot_replace_the_distribution_manifest(tmp_path: Path) -> None:

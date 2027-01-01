@@ -9,6 +9,9 @@ from graphlib import CycleError, TopologicalSorter
 from pathlib import Path
 from typing import Literal, cast
 
+# The supported platforms, and for each the name that `uname -m` prints, used by the archive.
+ARCHIVE_PLATFORMS: dict[str, str] = {"linux-amd64": "linux-x86_64"}
+
 CAPABILITIES: frozenset[str] = frozenset(
     {"all_solutions", "num_solutions", "intermediate_solutions", "float_vars", "set_vars"}
 )
@@ -272,10 +275,16 @@ def load_toolchain(path: Path) -> Toolchain:
     raw: dict[str, object] = _read(path)
     images: set[str] = {"build_image", "base_image"}
     _check_keys(raw, images | {"platform", "cpu_baseline", "allowed_licenses"}, set(), where)
+    platform: str = _text(raw, "platform", where)
+    _check(
+        platform in ARCHIVE_PLATFORMS,
+        f"{where}: platform {platform!r} is not supported, "
+        f"use one of: {', '.join(ARCHIVE_PLATFORMS)}",
+    )
     return Toolchain(
         base_image=_image(raw, "base_image", where),
         build_image=_image(raw, "build_image", where),
-        platform=_text(raw, "platform", where, NAME),
+        platform=platform,
         cpu_baseline=_text(raw, "cpu_baseline", where),
         allowed_licenses=frozenset(_texts(raw, "allowed_licenses", where)),
     )

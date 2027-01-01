@@ -26,8 +26,9 @@ class FakeSolve(Protocol):
     ) -> Result: ...
 
 
-def lines(*messages: str | Mapping[str, object]) -> str:
-    return "".join((m if isinstance(m, str) else json.dumps(m)) + "\n" for m in messages)
+def lines(*messages: str | Mapping[str, object]) -> bytes:
+    text: str = "".join((m if isinstance(m, str) else json.dumps(m)) + "\n" for m in messages)
+    return text.encode()
 
 
 def test_parse_minizinc_output() -> None:
@@ -37,7 +38,7 @@ def test_parse_minizinc_output() -> None:
         "sections": ["json"],
     }
     error: dict[str, str] = {"type": "error", "what": "syntax error", "message": "oh no"}
-    output: str = lines(solution, {"type": "status", "status": "ALL_SOLUTIONS"}, error)
+    output: bytes = lines(solution, {"type": "status", "status": "ALL_SOLUTIONS"}, error)
     assert parse_minizinc_output(output) == (
         [{"x": [1, 2]}],
         "ALL_SOLUTIONS",
@@ -47,7 +48,7 @@ def test_parse_minizinc_output() -> None:
 
 
 def test_other_messages_are_fine() -> None:
-    output: str = lines(
+    output: bytes = lines(
         {"type": "statistics", "statistics": {}}, {"type": "warning", "message": "hm"}
     )
     assert parse_minizinc_output(output) == ([], None, [], [])
@@ -68,6 +69,13 @@ def test_other_messages_are_fine() -> None:
 )
 def test_unexpected_lines_are_kept(line: str) -> None:
     assert parse_minizinc_output(lines(line)) == ([], None, [], [line])
+
+
+@pytest.mark.parametrize("separator", ["\u2028", "\u2029", "\x85"])
+def test_only_a_newline_ends_a_line(separator: str) -> None:
+    # JSON allows these in a string as they are, and MiniZinc writes them so.
+    line: str = f'{{"type": "error", "what": "a", "message": "b{separator}c"}}'
+    assert parse_minizinc_output(lines(line)) == ([], None, [f"a: b{separator}c"], [])
 
 
 @pytest.mark.parametrize(
@@ -113,6 +121,14 @@ def fake(tmp_path: Path) -> FakeSolve:
     return solve
 
 
+@pytest.mark.parametrize(
+    "line", ["bad {} byte", '{{"type": "error", "what": "a", "message": "bad {} byte"}}']
+)
+def test_invalid_utf8_makes_a_bad_line(fake: FakeSolve, line: str) -> None:
+    result: Result = fake(f"printf '{line.format(r'\377')}\\n'")
+    assert (result.errors, result.bad_lines) == ([], [line.format(r"\xff")])
+
+
 def test_runner_loads_probe_outside_repository(tmp_path: Path) -> None:
     # A fresh interpreter loads the probe for the first time in tmp_path.
     subprocess.run(
@@ -130,7 +146,7 @@ def test_container_runs_the_packaged_probe_with_separate_arguments(
     argument: str = 'label = "$HOME; *";'
     target: ContainerTarget = ContainerTarget(ContainerEngine(engine), "image", tmp_path)
 
-    def capture(command: list[str], **options: object) -> subprocess.CompletedProcess[str]:
+    def capture(command: list[str], **options: object) -> subprocess.CompletedProcess[bytes]:
         assert command[0] == engine
         entrypoint: list[str] = command[command.index("--entrypoint") : command.index("-c")]
         assert entrypoint == ["--entrypoint", "sh", "image"]
@@ -139,7 +155,7 @@ def test_container_runs_the_packaged_probe_with_separate_arguments(
             *("--json-stream", "--output-mode", "json", "-D", argument),
             *("/models/a model.mzn", "/models/a file.json"),
         ]
-        return subprocess.CompletedProcess(command, 0, stdout="", stderr="ocs-probe 0 0 1 2\n")
+        return subprocess.CompletedProcess(command, 0, stdout=b"", stderr=b"ocs-probe 0 0 1 2\n")
 
     monkeypatch.setattr(subprocess, "run", capture)
     target.solve("org.example", "a model.mzn", "-D", argument, data="a file.json")

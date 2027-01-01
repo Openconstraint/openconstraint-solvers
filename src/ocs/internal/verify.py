@@ -6,8 +6,8 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from ocs.internal import sources, strategies
+from ocs.internal.manifest import Component, Source, Toolchain
 from ocs.internal.sources import SourceError
-from ocs.manifest import Component, Source, Toolchain
 
 
 @dataclass(frozen=True)

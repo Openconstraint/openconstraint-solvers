@@ -8,7 +8,7 @@ from pathlib import Path
 
 from ocs.internal.engine import ContainerEngine
 from ocs.internal.keys import component_keys, component_tag
-from ocs.manifest import Component, Toolchain, load_components, load_toolchain
+from ocs.internal.manifest import Component, Toolchain, load_components, load_toolchain
 
 
 class BuildError(RuntimeError):

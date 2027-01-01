@@ -8,7 +8,7 @@ import pytest
 from support import Changes, write, write_toolchain
 
 from ocs.internal.keys import KEY_FORMAT, component_files, component_keys, component_tag
-from ocs.manifest import Component, Toolchain, load_components, load_toolchain
+from ocs.internal.manifest import Component, Toolchain, load_components, load_toolchain
 
 
 class KeysOf(Protocol):

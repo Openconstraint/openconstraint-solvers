@@ -5,9 +5,9 @@ from support import LICENSE, ExactTagEngine, add_rust, sha256, use_engine
 
 from ocs.cli import main
 from ocs.internal.engine import EngineError
+from ocs.internal.manifest import build_order
 from ocs.internal.project import BuildError, Project, load_project
 from ocs.internal.sources import SourceError
-from ocs.manifest import build_order
 from ocs.publish import publish
 
 

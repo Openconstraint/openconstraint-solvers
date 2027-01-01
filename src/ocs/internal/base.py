@@ -9,7 +9,7 @@ from urllib.request import urlopen
 
 from ocs.internal.engine import ContainerEngine
 from ocs.internal.keys import IMAGE
-from ocs.manifest import load_toolchain
+from ocs.internal.manifest import load_toolchain
 
 # The upstream tag that `update` follows. A new Debian release is our decision, not an update.
 TAG: str = "13-slim"

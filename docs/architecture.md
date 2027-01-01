@@ -115,7 +115,7 @@ sha256 = "31cd6561f2f763b95245467edd081fec602dfcc2319cf7a0086d32b229da3c39"
 "gecode/third-party/boost/LICENSE_1_0.txt" = "c9bff75738922193e67fa726fa225535870d2aa1059f91452c411736284ad566"
 ```
 
-**[V]** Every `[[source]]` needs a [non-empty `[source.license_files]` table](../src/ocs/manifest.py).
+**[V]** Every `[[source]]` needs a [non-empty `[source.license_files]` table](../src/ocs/internal/manifest.py).
 Check the licence at the pinned commit and record each file's path and SHA-256.
 Without a licence file, we do not ship the source ([rule 2](../AGENTS.md)).
 

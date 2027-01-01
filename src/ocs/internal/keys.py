@@ -6,7 +6,7 @@ from collections.abc import Iterator
 from dataclasses import asdict
 from pathlib import Path
 
-from ocs.manifest import Component, Toolchain, build_order
+from ocs.internal.manifest import Component, Toolchain, build_order
 
 IMAGE: str = "ghcr.io/openconstraint/minizinc-solvers"
 

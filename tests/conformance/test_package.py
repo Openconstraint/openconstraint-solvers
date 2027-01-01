@@ -16,9 +16,9 @@ from conftest import MODELS, CreateTestTarget
 
 from ocs.internal.distribution import dist_image, runtime_image
 from ocs.internal.engine import ContainerEngine
+from ocs.internal.manifest import Component, Source
 from ocs.internal.project import Project
 from ocs.internal.runner import ContainerTarget, Result, TreeTarget
-from ocs.manifest import Component, Source
 
 GECODE: str = "org.gecode.gecode"
 

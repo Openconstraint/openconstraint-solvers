@@ -54,7 +54,9 @@ def parse_minizinc_output(stdout: str) -> ParsedOutput:
             elif kind == "status":
                 status = cast(str, message["status"])
             elif kind == "error":
-                errors.append(f"{message['what']}: {message.get('message', '')}")
+                what: str = cast(str, message["what"])
+                text: str = cast(str, message.get("message", ""))
+                errors.append(f"{what}: {text}")
         except (ValueError, KeyError, TypeError):
             bad_lines.append(line)
     return ParsedOutput(solutions, status, errors, bad_lines)

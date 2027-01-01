@@ -9,8 +9,8 @@ from io import BufferedWriter
 from pathlib import Path
 
 from ocs.internal.engine import ContainerEngine
+from ocs.internal.manifest import VERSION
 from ocs.internal.project import BuildError, Project
-from ocs.manifest import VERSION
 
 NAME: str = "minizinc-solvers"
 

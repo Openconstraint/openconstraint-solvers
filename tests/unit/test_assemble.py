@@ -13,8 +13,8 @@ from ocs.assemble import assemble
 from ocs.cli import main
 from ocs.internal.base import copy_of
 from ocs.internal.distribution import CollisionError, merge_trees, write_archive, write_manifest
+from ocs.internal.manifest import Source
 from ocs.internal.project import BuildError, Project, load_project
-from ocs.manifest import Source
 
 
 def tree(base: Path, name: str, *files: str) -> Path:

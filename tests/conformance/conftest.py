@@ -10,9 +10,9 @@ import pytest
 
 from ocs.internal.distribution import archive_path, runtime_image
 from ocs.internal.engine import NAMES, ContainerEngine, default_engine, open_engine
+from ocs.internal.manifest import Component, Solver
 from ocs.internal.project import Project, load_project
 from ocs.internal.runner import ContainerTarget, Result, TreeTarget
-from ocs.manifest import Component, Solver
 
 ROOT: Path = Path(__file__).parents[2]
 MODELS: Path = ROOT / "tests" / "models"

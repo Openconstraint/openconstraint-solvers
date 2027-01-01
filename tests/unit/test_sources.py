@@ -5,15 +5,15 @@ import pytest
 from support import LICENSE, Changes, Server, make_tar, sha256, write, write_toolchain
 
 from ocs.cli import main
-from ocs.internal.sources import SourceError, fetch
-from ocs.internal.verify import license_problems, source_statement, verify_component
-from ocs.manifest import (
+from ocs.internal.manifest import (
     Component,
     Source,
     Toolchain,
     load_component,
     load_toolchain,
 )
+from ocs.internal.sources import SourceError, fetch
+from ocs.internal.verify import license_problems, source_statement, verify_component
 
 ARCHIVE: bytes = make_tar(
     "demo-1.2.3", {"LICENSE": LICENSE, "third party/x/COPYING": b"Fine.\n", "main.c": b"int x;"}

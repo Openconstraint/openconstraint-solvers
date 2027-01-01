@@ -7,7 +7,7 @@ from support import FakeContainerEngine, write_toolchain
 
 from ocs.cli import main
 from ocs.internal.base import BaseImageError, copy_of, find, update
-from ocs.manifest import load_toolchain
+from ocs.internal.manifest import load_toolchain
 
 OLD: str = "sha256:" + "2" * 64  # the digest that write_toolchain pins
 NEW: str = "sha256:" + "3" * 64

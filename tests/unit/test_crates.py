@@ -21,9 +21,9 @@ from support import (
 )
 
 from ocs.cli import main
+from ocs.internal.manifest import Component, Source, Toolchain, load_component, load_toolchain
 from ocs.internal.sources import SourceError
 from ocs.internal.strategies.rust import Crate, Rust, allows, check_dependencies, locked_crates
-from ocs.manifest import Component, Source, Toolchain, load_component, load_toolchain
 
 ALLOWED: set[str] = {"MIT", "Apache-2.0", "MPL-2.0", "Zlib", "Unicode-3.0"}
 

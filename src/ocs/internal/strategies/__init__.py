@@ -2,8 +2,8 @@
 
 from pathlib import Path
 
+from ocs.internal.manifest import Component, Toolchain
 from ocs.internal.strategies import rust
-from ocs.manifest import Component, Toolchain
 
 
 class Native:

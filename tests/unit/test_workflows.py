@@ -8,7 +8,7 @@ from typing import Literal, Protocol, TypedDict, overload
 import pytest
 import yaml
 
-from ocs.manifest import load_components
+from ocs.internal.manifest import load_components
 
 # The parts of a workflow that these tests read. yaml.safe_load() checks none of them.
 With = TypedDict(

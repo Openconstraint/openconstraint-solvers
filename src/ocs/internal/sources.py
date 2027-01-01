@@ -13,7 +13,7 @@ from io import BufferedReader, BufferedWriter
 from pathlib import Path
 from typing import IO
 
-from ocs.manifest import Source
+from ocs.internal.manifest import Source
 
 
 class SourceError(RuntimeError):

@@ -16,8 +16,8 @@ from ocs.internal.distribution import (
 )
 from ocs.internal.elf import check_tree
 from ocs.internal.engine import ContainerEngine, open_engine
+from ocs.internal.manifest import build_order
 from ocs.internal.project import BuildError, Project
-from ocs.manifest import build_order
 
 
 def assemble(project: Project, engine_name: str, version: str) -> Path:

@@ -3,7 +3,7 @@ from pathlib import Path
 import pytest
 from support import Changes, write, write_toolchain
 
-from ocs.manifest import (
+from ocs.internal.manifest import (
     Component,
     ManifestError,
     Toolchain,

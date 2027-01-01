@@ -146,6 +146,15 @@ def write_archive(tree: Path, dest: Path, top: str) -> None:
             tar.add(path, name, recursive=False, filter=normalise)
 
 
+def runtime_image(version: str) -> str:
+    return f"{NAME}:{version}"
+
+
+def dist_image(version: str) -> str:
+    """Name the image that holds only the files, for `COPY --from`."""
+    return f"{NAME}:{version}-dist"
+
+
 def archive_path(project: Project, engine: str, version: str) -> Path:
     # One per engine: two builds of the same component need not be identical, and the archive
     # must hold the same files as the images it was made with.

@@ -10,6 +10,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import TypedDict, Unpack
 
+import pytest
+
 from ocs.internal.engine import ContainerEngine
 
 SOLVER_KEYS: set[str] = {"id", "capabilities", "time_limit_grace"}
@@ -237,6 +239,7 @@ class FakeContainerEngine(ContainerEngine):
         self.local: set[str] = {self._name(tag) for tag in local}
         self.registry: set[str] = {self._name(tag) for tag in registry}
         self.registry_answers: bool = True
+        self.verified: int = 0
         self.built: list[str] = []
         self.uncached: list[str] = []
         self.pulls: list[str] = []
@@ -249,7 +252,7 @@ class FakeContainerEngine(ContainerEngine):
         return tag.rpartition("/")[2].partition(":")[0]
 
     def verify(self) -> None:
-        pass
+        self.verified += 1
 
     def exists(self, tag: str) -> bool:
         return self._name(tag) in self.local
@@ -290,6 +293,19 @@ class FakeContainerEngine(ContainerEngine):
         assert self.exists(tag) and path == "/dev-files"
         (dest / "lib").mkdir(parents=True)
         (dest / "lib" / f"lib{self._name(tag)}.a").write_text("x")
+
+
+class ExactTagEngine(FakeContainerEngine):
+    """Compare whole tags, including the version and build key, and not only image names."""
+
+    @staticmethod
+    def _name(tag: str) -> str:
+        return tag
+
+
+def use_engine(monkeypatch: pytest.MonkeyPatch, engine: ContainerEngine) -> None:
+    """Make every command open this engine, whatever name it asks for."""
+    monkeypatch.setattr("ocs.internal.engine.ContainerEngine", lambda name: engine)
 
 
 def add_rust(root: Path, license: str = "MIT") -> None:

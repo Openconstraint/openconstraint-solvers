@@ -5,11 +5,11 @@ import shutil
 from collections.abc import Sequence
 from pathlib import Path
 
-from ocs.internal.engine import ContainerEngine
+from ocs.internal.engine import ContainerEngine, open_engine
 from ocs.internal.keys import component_files
-from ocs.internal.licenses import VerifiedComponent, verify_component, write_notices
 from ocs.internal.project import BuildError, Project
 from ocs.internal.sources import SourceError
+from ocs.internal.verify import VerifiedComponent, verify_component, write_notices
 from ocs.manifest import Component, build_order
 
 
@@ -86,8 +86,7 @@ def build_components(
     wanted: set[str] = set(names or project.components)
     # Rejects unknown names before the engine is touched.
     order: list[str] = build_order(project.components, wanted)
-    engine: ContainerEngine = ContainerEngine(engine_name)
-    engine.verify()
+    engine: ContainerEngine = open_engine(engine_name)
     # A dependency that was not named is built only if a named component needs a build.
     selected_names: list[str] = [name for name in order if name in wanted]
     name: str

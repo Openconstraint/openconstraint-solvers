@@ -10,7 +10,7 @@ from ocs.assemble import assemble
 from ocs.build import build_components
 from ocs.internal.base import BaseImageError, update
 from ocs.internal.distribution import CollisionError
-from ocs.internal.engine import NAMES, ContainerEngine, EngineError, default_engine
+from ocs.internal.engine import NAMES, EngineError, default_engine
 from ocs.internal.project import BuildError, Project, load_project
 from ocs.internal.sources import SourceError
 from ocs.licenses import check_licenses
@@ -69,17 +69,13 @@ def _build(args: argparse.Namespace) -> int:
 
 def _publish(args: argparse.Namespace) -> int:
     project: Project = load_project(_find_root())
-    engine: ContainerEngine = ContainerEngine(args.engine)
-    engine.verify()
-    publish(project, engine)
+    publish(project, args.engine)
     return 0
 
 
 def _assemble(args: argparse.Namespace) -> int:
     project: Project = load_project(_find_root())
-    engine: ContainerEngine = ContainerEngine(args.engine)
-    engine.verify()
-    assemble(project, engine, args.version)
+    assemble(project, args.engine, args.version)
     return 0
 
 

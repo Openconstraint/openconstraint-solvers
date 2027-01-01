@@ -1,12 +1,13 @@
 """Publish only the complete set of component images supplied by CI."""
 
-from ocs.internal.engine import ContainerEngine
-from ocs.internal.licenses import verify_component
+from ocs.internal.engine import ContainerEngine, open_engine
 from ocs.internal.project import Project
+from ocs.internal.verify import verify_component
 from ocs.manifest import build_order
 
 
-def publish(project: Project, engine: ContainerEngine) -> None:
+def publish(project: Project, engine_name: str) -> None:
+    engine: ContainerEngine = open_engine(engine_name)
     order: list[str] = build_order(project.components, project.components)
     tags: list[str] = [project.local_image(name, engine) for name in order]
     name: str

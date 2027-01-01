@@ -2,6 +2,7 @@ import hashlib
 import threading
 from collections.abc import Iterator
 from pathlib import Path
+from typing import NoReturn
 
 import pytest
 from support import ARCHIVE, LICENSE, Pins, Server, write, write_toolchain
@@ -49,3 +50,13 @@ def root(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     (cache / digest).write_bytes(ARCHIVE)
     monkeypatch.chdir(tmp_path)
     return tmp_path
+
+
+@pytest.fixture
+def no_engine(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Fail if the command creates a container engine."""
+
+    def forbid_engine(name: str) -> NoReturn:
+        raise AssertionError(f"engine {name!r} must not be instantiated")
+
+    monkeypatch.setattr("ocs.internal.engine.ContainerEngine", forbid_engine)

@@ -3,8 +3,8 @@
 import subprocess
 import sys
 
-from ocs.internal.distribution import NAME, archive_path, check_version
-from ocs.internal.engine import ContainerEngine
+from ocs.internal.distribution import archive_path, check_version, dist_image, runtime_image
+from ocs.internal.engine import ContainerEngine, open_engine
 from ocs.internal.project import BuildError, Project
 
 
@@ -28,10 +28,9 @@ def validate_solver(project: Project, solver: str | None) -> None:
 def _check_prepared(project: Project, engine_name: str, target: str, version: str) -> None:
     found: bool = archive_path(project, engine_name, version).is_file()
     if target == "image":
-        engine: ContainerEngine = ContainerEngine(engine_name)
-        engine.verify()
+        engine: ContainerEngine = open_engine(engine_name)
         found = (
-            found and engine.exists(f"{NAME}:{version}") and engine.exists(f"{NAME}:{version}-dist")
+            found and engine.exists(runtime_image(version)) and engine.exists(dist_image(version))
         )
     if not found:
         raise BuildError(
@@ -44,9 +43,9 @@ def run_tests(
     project: Project,
     engine_name: str,
     *,
-    target: str = "image",
-    solver: str | None = None,
-    version: str = "dev",
+    target: str,
+    solver: str | None,
+    version: str,
 ) -> int:
     validate_solver(project, solver)
     check_version(version)

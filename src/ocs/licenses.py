@@ -1,8 +1,8 @@
 """List licences and verify the source archives and licence files for every component."""
 
-from ocs.internal.licenses import verify_component
 from ocs.internal.project import Project
 from ocs.internal.sources import SourceError
+from ocs.internal.verify import verify_component
 from ocs.manifest import Component
 
 

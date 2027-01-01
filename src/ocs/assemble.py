@@ -6,21 +6,23 @@ from pathlib import Path
 
 from ocs.internal.base import find
 from ocs.internal.distribution import (
-    NAME,
     archive_path,
     check_version,
+    dist_image,
     export_installation,
+    runtime_image,
     write_archive,
     write_manifest,
 )
 from ocs.internal.elf import check_tree
-from ocs.internal.engine import ContainerEngine
+from ocs.internal.engine import ContainerEngine, open_engine
 from ocs.internal.project import BuildError, Project
 from ocs.manifest import build_order
 
 
-def assemble(project: Project, engine: ContainerEngine, version: str) -> Path:
+def assemble(project: Project, engine_name: str, version: str) -> Path:
     check_version(version)
+    engine: ContainerEngine = open_engine(engine_name)
     order: list[str] = build_order(project.components, project.components)
     try:
         tags: dict[str, str] = {name: project.local_image(name, engine) for name in order}
@@ -43,7 +45,7 @@ def assemble(project: Project, engine: ContainerEngine, version: str) -> Path:
     build_args: dict[str, str] = {"BASE_IMAGE": base_image}
     target: str
     tag: str
-    for target, tag in (("runtime", f"{NAME}:{version}"), ("dist", f"{NAME}:{version}-dist")):
+    for target, tag in (("runtime", runtime_image(version)), ("dist", dist_image(version))):
         engine.build(base, tag, target=target, build_args=build_args)
         print(f"image: {tag}", flush=True)
 

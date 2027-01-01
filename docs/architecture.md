@@ -139,7 +139,7 @@ Every crate needs an allowed licence expression. Only crates listed in `unlinked
 
 **[V]** In OCS 0.1.0 (2026-12-30), [licence inspection](../src/ocs/licenses.py),
 [compilation](../src/ocs/build.py) and [publication](../src/ocs/publish.py) use the same
-[input checks](../src/ocs/internal/licenses.py). They check the licence allowlist,
+[input checks](../src/ocs/internal/verify.py). They check the licence allowlist,
 [archive hashes](../src/ocs/internal/sources.py) and licence file hashes.
 Before compiling a component, OCS checks its entire dependency tree, including
 components whose images are already available. Each dependency contributes its

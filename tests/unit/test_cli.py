@@ -3,12 +3,10 @@ import shlex
 import shutil
 import subprocess
 import sys
-from collections.abc import Iterable
 from pathlib import Path
-from typing import NoReturn
 
 import pytest
-from support import FakeContainerEngine, write_script
+from support import ExactTagEngine, FakeContainerEngine, use_engine, write_script
 
 from ocs.cli import main
 from ocs.internal.engine import EngineError
@@ -19,22 +17,6 @@ JUSTFILE: Path = REPO_ROOT / "justfile"
 needs_just: pytest.MarkDecorator = pytest.mark.skipif(
     shutil.which("just") is None, reason="just is not installed"
 )
-
-
-class ExactTagEngine(FakeContainerEngine):
-    """Match exact image tags so missing runtime and -dist tags are tested separately."""
-
-    def __init__(self, name: str = "podman", local: Iterable[str] = ()) -> None:
-        super().__init__()
-        self.name = name
-        self.local = set(local)
-        self.verified: int = 0
-
-    def verify(self) -> None:
-        self.verified += 1
-
-    def exists(self, tag: str) -> bool:
-        return tag in self.local
 
 
 @pytest.fixture
@@ -76,17 +58,6 @@ def add_archive(root: Path, engine: str) -> None:
     path.write_bytes(b"")
 
 
-@pytest.fixture
-def no_engine(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Fail if the command creates a container engine."""
-
-    def forbid_engine(name: str) -> NoReturn:
-        raise AssertionError(f"engine {name!r} must not be instantiated")
-
-    monkeypatch.setattr("ocs.cli.ContainerEngine", forbid_engine)
-    monkeypatch.setattr("ocs.test.ContainerEngine", forbid_engine)
-
-
 @pytest.mark.parametrize("engine_name", ["docker", "podman"])
 @pytest.mark.parametrize(
     ("options", "target"),
@@ -107,14 +78,14 @@ def test_conformance_runs_on_existing_package(
 ) -> None:
     add_archive(root, engine_name)
     engine: ExactTagEngine = ExactTagEngine(
-        name=engine_name, local={"minizinc-solvers:dev", "minizinc-solvers:dev-dist"}
+        local={"minizinc-solvers:dev", "minizinc-solvers:dev-dist"}
     )
 
     def make_engine(name: str) -> ExactTagEngine:
         assert name == engine_name
         return engine
 
-    monkeypatch.setattr("ocs.test.ContainerEngine", make_engine)
+    monkeypatch.setattr("ocs.internal.engine.ContainerEngine", make_engine)
 
     assert main(["test", "alpha", "--engine", engine_name, *options]) == 5
     assert engine.verified == (1 if target == "image" else 0)
@@ -168,9 +139,7 @@ def test_missing_package_files_or_images_prevent_conformance_run(
 ) -> None:
     if with_archive:
         add_archive(root, "podman")
-    monkeypatch.setattr(
-        "ocs.test.ContainerEngine", lambda name: ExactTagEngine(name=name, local=local_tags)
-    )
+    use_engine(monkeypatch, ExactTagEngine(local=local_tags))
 
     assert main(["test", "--target", target, "--engine", "podman"]) == 1
     assert "ocs assemble --engine podman --version dev" in capsys.readouterr().err
@@ -187,7 +156,7 @@ def test_conformance_stops_when_docker_is_podman(
         def verify(self) -> None:
             raise EngineError("the docker command is connected to Podman")
 
-    monkeypatch.setattr("ocs.test.ContainerEngine", lambda name: Disguised())
+    use_engine(monkeypatch, Disguised())
 
     assert main(["test", "--engine", "docker"]) == 1
     assert "connected to Podman" in capsys.readouterr().err

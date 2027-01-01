@@ -8,8 +8,8 @@ from typing import Protocol, TypedDict, Unpack
 import brute_force
 import pytest
 
-from ocs.internal.distribution import NAME, archive_path
-from ocs.internal.engine import NAMES, ContainerEngine, default_engine
+from ocs.internal.distribution import archive_path, runtime_image
+from ocs.internal.engine import NAMES, ContainerEngine, default_engine, open_engine
 from ocs.internal.project import Project, load_project
 from ocs.internal.runner import ContainerTarget, Result, TreeTarget
 from ocs.manifest import Component, Solver
@@ -100,9 +100,7 @@ def engine(pytestconfig: pytest.Config) -> ContainerEngine | None:
     """The verified engine that runs the image, or None for the archive."""
     if pytestconfig.getoption("--target") == "archive":
         return None
-    engine: ContainerEngine = ContainerEngine(pytestconfig.getoption("--engine"))
-    engine.verify()
-    return engine
+    return open_engine(pytestconfig.getoption("--engine"))
 
 
 @pytest.fixture(scope="session")
@@ -134,7 +132,7 @@ def tree(
     if engine is None:
         return unpacked
     directory: Path = tmp_path_factory.mktemp("image")
-    engine.export(f"{NAME}:{version}", "/opt/minizinc", directory)
+    engine.export(runtime_image(version), "/opt/minizinc", directory)
     return directory
 
 
@@ -145,7 +143,7 @@ def create_test_target(
     def make(user: str | None = None) -> ContainerTarget | TreeTarget:
         if engine is None:
             return TreeTarget(request.getfixturevalue("unpacked") / "bin" / "minizinc", MODELS)
-        return ContainerTarget(engine, f"{NAME}:{version}", MODELS, user)
+        return ContainerTarget(engine, runtime_image(version), MODELS, user)
 
     return make
 

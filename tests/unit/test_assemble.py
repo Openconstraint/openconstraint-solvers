@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import TypedDict
 
 import pytest
-from support import FakeContainerEngine, files_in
+from support import FakeContainerEngine, files_in, use_engine
 
 from ocs.assemble import assemble
 from ocs.cli import main
@@ -221,10 +221,13 @@ class TreeEngine(FakeContainerEngine):
         (dest / "bin" / name).write_bytes(self.program if name == "minizinc" else b"text")
 
 
-def test_assemble_makes_images_and_archive_from_one_tree(root: Path) -> None:
+def test_assemble_makes_images_and_archive_from_one_tree(
+    root: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     project: Project = load_project(root)
     engine: TreeEngine = TreeEngine()
-    archive: Path = assemble(project, engine, "1.0")
+    use_engine(monkeypatch, engine)
+    archive: Path = assemble(project, "podman", "1.0")
     assert sorted(engine.exported) == sorted(project.tag(name) for name in project.components)
     assert engine.exported.index(project.tag("cbc")) < engine.exported.index(
         project.tag("minizinc")
@@ -245,31 +248,40 @@ def test_assemble_makes_images_and_archive_from_one_tree(root: Path) -> None:
         assert sorted(m.name for m in tar if m.isfile()) == [f"{top}/{file}" for file in files]
 
 
-def test_assemble_uses_our_copy_of_the_base_image(root: Path) -> None:
+def test_assemble_uses_our_copy_of_the_base_image(
+    root: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     project: Project = load_project(root)
     copy: str = copy_of(project.toolchain.base_image)
     engine: TreeEngine = TreeEngine()
     engine.registry = {engine._name(copy)}
-    assemble(project, engine, "1.0")
+    use_engine(monkeypatch, engine)
+    assemble(project, "podman", "1.0")
     assert engine.build_args["minizinc-solvers"] == {"BASE_IMAGE": copy}
 
 
-def test_assemble_refuses_a_binary_that_needs_a_newer_system(root: Path) -> None:
+def test_assemble_refuses_a_binary_that_needs_a_newer_system(
+    root: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     engine: TreeEngine = TreeEngine()
     engine.program = Path("/bin/sh").read_bytes()
+    use_engine(monkeypatch, engine)
     with pytest.raises(BuildError, match="bin/minizinc: .*GLIBC_"):
-        assemble(load_project(root), engine, "1.0")
+        assemble(load_project(root), "podman", "1.0")
     assert engine.targets == {}
 
 
-def test_assemble_requires_all_local_images_before_export(root: Path) -> None:
+def test_assemble_requires_all_local_images_before_export(
+    root: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     engine: TreeEngine = TreeEngine()
     engine.local.remove("minizinc")
     engine.registry = {"minizinc"}
+    use_engine(monkeypatch, engine)
     with pytest.raises(
         BuildError, match="minizinc.*no local image.*`uv run ocs build --engine podman` first"
     ):
-        assemble(load_project(root), engine, "1.0")
+        assemble(load_project(root), "podman", "1.0")
     assert engine.exported == []
     assert engine.built == []
     assert engine.pulls == []
@@ -281,7 +293,7 @@ def test_assemble_command_suggests_build_for_the_selected_engine(
     engine: TreeEngine = TreeEngine()
     engine.name = "docker"
     engine.local.remove("minizinc")
-    monkeypatch.setattr("ocs.cli.ContainerEngine", lambda name: engine)
+    use_engine(monkeypatch, engine)
     assert main(["assemble", "--engine", "docker"]) == 1
     error: str = capsys.readouterr().err
     assert load_project(root).tag("minizinc") in error
@@ -291,9 +303,9 @@ def test_assemble_command_suggests_build_for_the_selected_engine(
     assert engine.built == ["minizinc-solvers", "minizinc-solvers"]
 
 
-def test_assemble_command_checks_the_version(
-    root: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+@pytest.mark.usefixtures("no_engine")
+def test_assemble_command_checks_the_version_before_the_engine(
+    root: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    monkeypatch.setattr("ocs.cli.ContainerEngine", lambda name: TreeEngine())
     assert main(["assemble", "--version", "1.0 beta"]) == 1
     assert "1.0 beta" in capsys.readouterr().err

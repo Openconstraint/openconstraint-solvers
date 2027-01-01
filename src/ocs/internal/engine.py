@@ -119,7 +119,7 @@ class ContainerEngine:
             if completed_process.returncode == 0:
                 return True
             message: str = (completed_process.stdout + completed_process.stderr).strip()
-            if _pull_manifest_unknown(tag, message):
+            if "manifest unknown" in message.lower():
                 return False
             problem = f"could not pull {tag}: {message}"
         # Local builds can continue without registry access.
@@ -187,15 +187,11 @@ class ContainerEngine:
         return [*command, tag]
 
 
-def _pull_manifest_unknown(tag: str, message: str) -> bool:
-    """Ignore Docker and Podman progress and error prefixes only on a build."""
-    message = message.removeprefix("Error response from daemon: ")
-    message = message.removeprefix(f"manifest for {tag} not found: ")
-    message = message.removeprefix(f"Trying to pull {tag}...\n")
-    message = message.removeprefix("Error: ")
-    message = message.removeprefix(f"unable to copy from source docker://{tag}: ")
-    message = message.removeprefix(f"initializing source docker://{tag}: ")
-    return _manifest_unknown(tag, message)
+def open_engine(name: str) -> ContainerEngine:
+    """Every command gets its engine here, after checking its own arguments."""
+    engine: ContainerEngine = ContainerEngine(name)
+    engine.verify()
+    return engine
 
 
 def _skopeo_manifest_unknown(tag: str, message: str) -> bool:
@@ -208,10 +204,6 @@ def _skopeo_manifest_unknown(tag: str, message: str) -> bool:
     # Skopeo 1.25.2 prints "Error:" where older versions printed "Error".
     prefix: str = "Error:" if message.startswith("Error:") else "Error"
     message = message.removeprefix(f'{prefix} parsing image name "docker://{tag}": ')
-    return _manifest_unknown(tag, message)
-
-
-def _manifest_unknown(tag: str, message: str) -> bool:
     repository: str
     version: str
     _: str

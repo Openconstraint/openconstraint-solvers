@@ -120,12 +120,28 @@ def test_rejects_invalid_rust_metadata(tmp_path: Path, rust: object, message: st
         load_component(write(tmp_path, build_system="rust", rust=rust))
 
 
-def test_grace_must_not_be_nan(tmp_path: Path) -> None:
-    # TOML has nan, which is neither above zero nor at most zero.
-    path: Path = write(tmp_path, time_limit_grace=1) / "component.toml"
-    path.write_text(path.read_text().replace("time_limit_grace = 1", "time_limit_grace = nan"))
-    with pytest.raises(ManifestError, match="time_limit_grace must be"):
-        load_component(path.parent)
+@pytest.mark.parametrize("value, seconds", [("1", 1.0), ("2.5", 2.5)])
+def test_grace_may_be_an_integer_or_a_float(tmp_path: Path, value: str, seconds: float) -> None:
+    component: Component = load_component(_write_grace(tmp_path, value))
+    assert component.solver is not None
+    assert component.solver.time_limit_grace == seconds
+
+
+# TOML has nan, which is neither above zero nor at most zero. A float that is too large becomes
+# inf, and an integer that is too large cannot become a float.
+@pytest.mark.parametrize(
+    "value", ["0", "0.0", "nan", "inf", "-inf", "1e999", pytest.param("1" + "0" * 400, id="10^400")]
+)
+def test_grace_must_be_finite_and_positive(tmp_path: Path, value: str) -> None:
+    with pytest.raises(ManifestError, match="time_limit_grace must be a finite, positive number"):
+        load_component(_write_grace(tmp_path, value))
+
+
+def _write_grace(root: Path, value: str) -> Path:
+    """Write a component with this TOML text as its time_limit_grace."""
+    path: Path = write(root, time_limit_grace=1) / "component.toml"
+    path.write_text(path.read_text().replace("time_limit_grace = 1", f"time_limit_grace = {value}"))
+    return path.parent
 
 
 @pytest.mark.parametrize("value", ["false", '"org.example.demo"', "[]"])

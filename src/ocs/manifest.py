@@ -1,6 +1,7 @@
 """Loads and validates component manifests and the toolchain file."""
 
 import re
+import sys
 import tomllib
 from collections.abc import Iterable
 from dataclasses import dataclass
@@ -179,9 +180,15 @@ def _load_solver(table: object, where: str) -> Solver:
     unknown: list[str] = sorted(capabilities - CAPABILITIES)
     _check(not unknown, f"{where}: unknown capability {', '.join(unknown)}")
     grace: object = table.get("time_limit_grace", 5.0)
-    # "not grace > 0" rather than "grace <= 0": TOML has nan, which is neither.
-    if isinstance(grace, bool) or not isinstance(grace, int | float) or not grace > 0:
-        raise ManifestError(f"{where}: time_limit_grace must be a positive number of seconds")
+    # The range check is false for nan and inf, and for an integer too large for float() below.
+    if (
+        isinstance(grace, bool)
+        or not isinstance(grace, int | float)
+        or not 0 < grace <= sys.float_info.max
+    ):
+        raise ManifestError(
+            f"{where}: time_limit_grace must be a finite, positive number of seconds"
+        )
     return Solver(_text(table, "id", where), capabilities, float(grace))
 
 

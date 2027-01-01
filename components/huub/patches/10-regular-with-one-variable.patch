@@ -1,0 +1,27 @@
+Do not crash on regular over a single variable.
+
+It has no state between two variables. Restrict the variable to the values that lead from the initial
+state to an accepting one.
+
+Not fixed upstream at cf381aef, and not reported.
+
+--- a/crates/huub/src/model/deserialize/flatzinc.rs
++++ b/crates/huub/src/model/deserialize/flatzinc.rs
+@@ -1012,6 +1012,17 @@ impl<'a> FznModelBuilder<'a> {
+ 			}
+ 		}
+ 
++		// A single variable has to lead from the initial to an accepting state.
++		if let &[var] = vars.as_slice() {
++			let accepted: IntSet = start
++				.iter()
++				.filter(|row| accept_states.contains(&row[1]))
++				.map(|row| row[0]..=row[0])
++				.collect();
++			var.restrict_domain(&mut self.prb, &accepted, [])?;
++			return Ok(());
++		}
++
+ 		let state_vars = self
+ 			.prb
+ 			.new_int_decisions(vars.len() - 1, 1..=transitions.len() as IntVal)

@@ -1,0 +1,19 @@
+Explain conflicts of cumulative at negative times correctly.
+
+The middle of a time interval was rounded towards 0. Before time 0 that is the end of the interval,
+which is outside it. The explanation named no tasks then, and solutions were lost.
+
+Not fixed upstream at cf381aef, and not reported.
+
+--- a/crates/huub/src/constraints/cumulative.rs
++++ b/crates/huub/src/constraints/cumulative.rs
+@@ -130,7 +130,8 @@ impl<I1, I2, I3, I4> CumulativeTimeTable<I1, I2, I3, I4> {
+ 						timepoint = t,
+ 						capacity_lb, cur_height, "push capacity lower bound"
+ 					);
+-					let mid_point = last_time.map_or(t, |lt| (lt + t) / 2);
++					// `(lt + t) / 2` rounds towards zero, which is `t` for -2 and -1.
++					let mid_point = last_time.map_or(t, |lt| lt + (t - lt) / 2);
+ 					self.capacity.tighten_min(
+ 						ctx,
+ 						cur_height,

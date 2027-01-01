@@ -287,3 +287,11 @@ def pairs() -> Iterator[dict[str, object]]:
     s: tuple[int, int]
     for s in combinations((1, 2, 3), 2):
         yield {"s": set(s)}
+
+
+def chosen_member(numbers: set[int], members: set[int]) -> Iterator[dict[str, object]]:
+    group: set[int]
+    chosen: int
+    for group in subsets(members):
+        for chosen in numbers & group:
+            yield {"chosen": chosen, "group": group}

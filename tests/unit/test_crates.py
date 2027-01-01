@@ -12,10 +12,12 @@ from support import (
     REGISTRY,
     Server,
     files_in,
+    license_text,
     lock_entry,
     make_crate,
     make_tar,
     sha256,
+    vcs_info,
     write_rust,
     write_toolchain,
 )
@@ -35,6 +37,7 @@ def component(
     *,
     extra_lock: str = "",
     unlinked_crates: tuple[str, ...] = (),
+    license_texts: tuple[dict[str, str], ...] = (),
 ) -> Component:
     path: Path = write_rust(
         tmp_path / "components",
@@ -42,6 +45,7 @@ def component(
         crates,
         extra_lock=extra_lock,
         unlinked_crates=unlinked_crates,
+        license_texts=license_texts,
     )
     return load_component(path)
 
@@ -284,6 +288,68 @@ def test_unlinked_crate_needs_no_licence_text(tmp_path: Path, cache: Path) -> No
 def test_unlinked_crate_must_be_in_the_lock_file(tmp_path: Path, cache: Path) -> None:
     loaded: Component = component(tmp_path, cache, {}, unlinked_crates=("gone",))
     with pytest.raises(SourceError, match="unlinked_crates names gone"):
+        check_crates(tmp_path, cache, loaded)
+
+
+def test_pinned_text_is_downloaded_and_written(
+    tmp_path: Path, cache: Path, server: Server, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # The crate carries only the licence of code from others, as pindakaas-cadical does.
+    files: dict[str, bytes] = {"vendor/c/LICENSE": b"Theirs.\n", **vcs_info()}
+    loaded: Component = component(
+        tmp_path,
+        cache,
+        {"alpha": make_crate("alpha", files=files)},
+        license_texts=(license_text(path="doc/LICENSE"),),
+    )
+    monkeypatch.setattr(
+        "ocs.internal.strategies.rust.TEXT_URL", server.url + "/{repo}/{commit}/{path}"
+    )
+    server.files[f"/example/alpha/{'d' * 40}/doc/LICENSE"] = LICENSE
+    dest: Path = tmp_path / "licenses"
+    dest.mkdir()
+    statement: str = check_crates(tmp_path, cache, loaded).write_notices(dest)
+    directory: Path = dest / "crates/alpha-1.0.0"
+    assert files_in(directory) == ["doc__LICENSE", "vendor__c__LICENSE"]
+    assert (directory / "doc__LICENSE").read_bytes() == LICENSE
+    origin: str = f"https://github.com/example/alpha at {'d' * 40}"
+    assert f"The licence text of alpha 1.0.0 is doc/LICENSE from\n{origin}.\n" in statement
+
+
+@pytest.mark.parametrize("files", [vcs_info("e" * 40), {}], ids=["other", "unknown"])
+def test_text_from_another_commit_needs_a_reason(
+    tmp_path: Path, cache: Path, files: dict[str, bytes]
+) -> None:
+    crates: dict[str, bytes] = {"alpha": make_crate("alpha", files=files)}
+    loaded: Component = component(tmp_path, cache, crates, license_texts=(license_text(),))
+    (cache / sha256(LICENSE)).write_bytes(LICENSE)
+    with pytest.raises(SourceError, match="alpha-1.0.0.*not from the crate's commit.*reason"):
+        check_crates(tmp_path, cache, loaded)
+
+    reason: str = "The file was lost when the crate moved."
+    loaded = component(tmp_path, cache, crates, license_texts=(license_text(reason=reason),))
+    dest: Path = tmp_path / "licenses"
+    dest.mkdir()
+    assert reason in check_crates(tmp_path, cache, loaded).write_notices(dest)
+
+
+@pytest.mark.parametrize(
+    ("version", "files", "unlinked"),
+    [("1.0.1", {}, ()), ("1.0.0", {"LICENSE": LICENSE}, ()), ("1.0.0", {}, ("alpha",))],
+    ids=["other-version", "crate-has-text", "unlinked"],
+)
+def test_unused_text_is_a_problem(
+    tmp_path: Path, cache: Path, version: str, files: dict[str, bytes], unlinked: tuple[str, ...]
+) -> None:
+    loaded: Component = component(
+        tmp_path,
+        cache,
+        {"alpha": make_crate("alpha", files=files | vcs_info())},
+        unlinked_crates=unlinked,
+        license_texts=(license_text(version=version),),
+    )
+    (cache / sha256(LICENSE)).write_bytes(LICENSE)
+    with pytest.raises(SourceError, match=f"license_texts has alpha-{version}, which needs none"):
         check_crates(tmp_path, cache, loaded)
 
 

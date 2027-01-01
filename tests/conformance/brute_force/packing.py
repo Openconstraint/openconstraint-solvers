@@ -444,6 +444,51 @@ def optional_meetings(
     return meetings_in(starts, meetings, range(low_length, high_length + 1))
 
 
+def interview_slots(
+    interviews: int, hours: list[set[int]], length_of: list[int], strict: bool
+) -> Iterator[dict[str, object]]:
+    considered: list[int] = [i for i in range(interviews) if strict or length_of[i]]
+    start: tuple[int, ...]
+    for start in product(*hours):
+        if all(
+            start[i] + length_of[i] <= start[j] or start[j] + length_of[j] <= start[i]
+            for i, j in combinations(considered, 2)
+        ):
+            yield {"start": start}
+
+
+def diagonal_stalls(
+    stalls: int, places: list[set[int]], width: list[int], depth: list[int]
+) -> Iterator[dict[str, object]]:
+    place: tuple[int, ...]
+    for place in product(*places):
+        boxes: list[list[tuple[int, int]]] = [
+            [(p, w), (p, d)] for p, w, d in zip(place, width, depth, strict=True)
+        ]
+        if packed(boxes)["strict"]:
+            yield {"place": place}
+
+
+def team_starts(
+    teams: int,
+    tasks: int,
+    hours: list[set[int]],
+    team: list[int],
+    length_of: list[int],
+    workers: list[int],
+    staff: int,
+) -> Iterator[dict[str, object]]:
+    start: tuple[int, ...]
+    for start in product(*hours):
+        busy: list[tuple[int, int, int]] = [
+            (start[t - 1], start[t - 1] + length, count)
+            for t, length, count in zip(team, length_of, workers, strict=True)
+        ]
+        # The number of busy workers rises only when a task starts.
+        if all(sum(n for a, b, n in busy if a <= s < b) <= staff for s, _, _ in busy):
+            yield {"start": start}
+
+
 def project_phase(
     tasks: int, first_day: int, last_day: int, high_length: int
 ) -> Iterator[dict[str, object]]:

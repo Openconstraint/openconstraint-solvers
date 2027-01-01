@@ -1,0 +1,129 @@
+Fix value_precede_chain and seq_precede_chain.
+
+The propagators stored their state so that backtracking undoes it, but not the note that the state
+was computed. After backtracking they used an empty state and accepted wrong solutions.
+
+seq_precede_chain looked for an earlier value than 0 and crashed if a variable can be negative.
+
+value_precede_chain went on with a fixed variable whose value was already removed, with the conflict
+still waiting, and could crash.
+
+Not fixed upstream at cf381aef, and not reported.
+
+--- a/crates/huub/src/constraints/int_value_precede.rs
++++ b/crates/huub/src/constraints/int_value_precede.rs
+@@ -23,8 +23,9 @@ pub struct IntSeqPrecedeChainBounds<I> {
+ 	/// List of integer variables where first occurrences of all i>0 must be
+ 	/// ordered.
+ 	vars: Vec<I>,
+-	/// True if initial pass is completed.
+-	initialized: bool,
++	/// True if initial pass is completed. Trailed, because backtracking also undoes
++	/// what that pass stored in the other trailed values.
++	initialized: Trailed<bool>,
+ 	/// First possible occurrence of i.
+ 	first: Vec<Trailed<IntVal>>,
+ 	/// Last possible occurrence of i.
+@@ -44,8 +45,9 @@ pub struct IntValuePrecedeChainValue<I> {
+ 	/// List of integer variables where first occurrences of specified values
+ 	/// must be ordered.
+ 	vars: Vec<I>,
+-	/// True if initial pass is completed.
+-	initialized: bool,
++	/// True if initial pass is completed. Trailed, because backtracking also undoes
++	/// what that pass stored in the other trailed values.
++	initialized: Trailed<bool>,
+ 	/// First possible occurrence of `values[i]`.
+ 	first: Vec<Trailed<IntVal>>,
+ 	/// Last possible occurrence of `values[i]`.
+@@ -195,7 +197,7 @@ impl<I> IntSeqPrecedeChainBounds<I> {
+ 			}
+ 		}
+ 
+-		self.initialized = true;
++		ctx.set_trailed(self.initialized, true);
+ 		Ok(())
+ 	}
+ 
+@@ -220,7 +222,7 @@ impl<I> IntSeqPrecedeChainBounds<I> {
+ 
+ 		Self {
+ 			vars: vars.clone(),
+-			initialized: false,
++			initialized: engine.new_trailed(false),
+ 			first,
+ 			last,
+ 			first_val,
+@@ -346,7 +348,7 @@ where
+ 		&mut self,
+ 		ctx: &mut E::PropagationContext<'_>,
+ 	) -> Result<SimplificationStatus, E::Conflict> {
+-		if !self.initialized {
++		if !ctx.trailed(self.initialized) {
+ 			// Variables that do not allow positive values are irrelevant.
+ 			self.vars.retain(|v| v.max(ctx) > 0);
+ 			self.vars.shrink_to_fit();
+@@ -392,13 +394,13 @@ where
+ 		skip(self, ctx)
+ 	)]
+ 	fn propagate(&mut self, ctx: &mut E::PropagationContext<'_>) -> Result<(), E::Conflict> {
+-		if !self.initialized {
++		if !ctx.trailed(self.initialized) {
+ 			return self.initial_propagation(ctx);
+ 		}
+ 
+ 		// Check upper bound updates, only necessary for all elements in first,
+-		// not all variables.
+-		for (k, &t) in self.first.iter().enumerate() {
++		// not all variables. The value 0 does not need an earlier occurrence.
++		for (k, &t) in self.first.iter().enumerate().skip(1) {
+ 			let i = ctx.trailed(t);
+ 			if ctx.trailed(self.first_val[i as usize]) == k as IntVal
+ 				&& self.vars[i as usize].max(ctx) < k as IntVal
+@@ -577,7 +579,7 @@ impl<I> IntValuePrecedeChainValue<I> {
+ 			}
+ 		}
+ 
+-		self.initialized = true;
++		ctx.set_trailed(self.initialized, true);
+ 		Ok(())
+ 	}
+ 
+@@ -596,6 +598,10 @@ impl<I> IntValuePrecedeChainValue<I> {
+ 		}
+ 		// Shortcut for fixed variables.
+ 		if lb == ub {
++			// The value can be removed already, with the conflict still waiting.
++			if !self.vars[i].in_domain(ctx, lb) {
++				return Err(());
++			}
+ 			return Ok(self.mapping[(lb - self.min_val) as usize]);
+ 		}
+ 		// Iteration over holes (via next_hole for efficiency).
+@@ -663,7 +669,7 @@ impl<I> IntValuePrecedeChainValue<I> {
+ 		Self {
+ 			values,
+ 			vars,
+-			initialized: false,
++			initialized: engine.new_trailed(false),
+ 			first,
+ 			last,
+ 			first_val,
+@@ -869,7 +875,7 @@ where
+ 			return Ok(SimplificationStatus::Subsumed);
+ 		}
+ 
+-		if !self.initialized {
++		if !ctx.trailed(self.initialized) {
+ 			// Variables that do not allow any tracked values are irrelevant.
+ 			self.vars
+ 				.retain(|var| self.values.iter().any(|&val| var.in_domain(ctx, val)));
+@@ -915,7 +921,7 @@ where
+ 		skip(self, ctx)
+ 	)]
+ 	fn propagate(&mut self, ctx: &mut E::PropagationContext<'_>) -> Result<(), E::Conflict> {
+-		if !self.initialized {
++		if !ctx.trailed(self.initialized) {
+ 			return self.initial_propagation(ctx);
+ 		}
+ 

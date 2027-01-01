@@ -1,0 +1,23 @@
+Ask for the reasons of propagations at once.
+
+CaDiCaL 2.1.3, which is in pindakaas-cadical 0.2.1, can read past the start of its trail in the
+conflict analysis if it asks for reasons only when it needs them. Huub then stopped with a
+segmentation fault. Asking at once is CaDiCaL's own default, and costs up to about 10 % of the time.
+
+Upstream has CaDiCaL 3.0.0 since af683050a4dd04764e2f7fc6a278906c6816bc85,
+which handles this case. Drop this patch with the next release.
+
+--- a/crates/huub/src/lower.rs
++++ b/crates/huub/src/lower.rs
+@@ -252,7 +252,10 @@ impl Lowerer {
+ 	pub const DEFAULT_PROBING: bool = false;
+ 	/// The default value when [`reason_eager`](Lowerer::reason_eager) is not
+ 	/// explicitly set.
+-	pub const DEFAULT_REASON_EAGER: bool = false;
++	///
++	/// Asking for reasons only when they are needed makes the conflict analysis of
++	/// CaDiCaL 2.1.3 crash. CaDiCaL 3.0.0 fixes that.
++	pub const DEFAULT_REASON_EAGER: bool = true;
+ 	/// The default value when [`restart`](Lowerer::restart) is not explicitly
+ 	/// set.
+ 	pub const DEFAULT_RESTART: bool = false;

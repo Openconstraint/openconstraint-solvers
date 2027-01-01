@@ -248,6 +248,17 @@ def evaluate_signed_choice_solution(
     return step_weight * step + value_weight * value
 
 
+def evaluate_unbounded_profit_solution(solution: Mapping[str, object]) -> int | None:
+    x: object = solution["x"]
+    if (
+        not _is_integer_sequence_in_domain(x, 2, range(-2, 5))
+        or x[0] not in (-2, -1, 1)
+        or x[1] < 0
+    ):
+        return None
+    return x[0] - x[1]
+
+
 def evaluate_search_strategy_solution(solution: Mapping[str, object]) -> int | None:
     x: object = solution["x"]
     if not _is_integer_sequence_in_domain(x, 3, range(-1, 3)) or sum(x) != 1 or x[0] == x[1]:
@@ -304,6 +315,7 @@ OBJECTIVES: dict[str, Callable[..., float | None]] = {
     "knapsack": evaluate_knapsack_solution,
     "negative_optimum": evaluate_negative_optimum_solution,
     "signed_choice": evaluate_signed_choice_solution,
+    "unbounded_profit": evaluate_unbounded_profit_solution,
     "search_strategy_opt": evaluate_search_strategy_solution,
     "float_bound_opt": evaluate_float_bound_solution,
     "float_objective": evaluate_float_objective_solution,
@@ -350,6 +362,8 @@ OPTIMA: dict[str, tuple[CaseData, float | None]] = {
         CaseData(values=[0, 1, -5, 25, -125], step_weight=3, value_weight=1),
         28,
     ),
+    # Huub 100.1.0 crashed on the unbounded objective.
+    "unbounded_profit": (CaseData(), -6),
     # The strategy is the data, and test_search_strategy_optimisation gives it.
     "search_strategy_opt": (CaseData(), 4),
     # CP-SAT must refuse the float variable, not take it for the objective and drop its bounds.

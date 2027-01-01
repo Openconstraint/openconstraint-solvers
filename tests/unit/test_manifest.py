@@ -1,11 +1,13 @@
 from pathlib import Path
 
 import pytest
-from support import Changes, write, write_toolchain
+from support import Changes, license_text, write, write_toolchain
 
 from ocs.internal.manifest import (
     Component,
+    LicenseText,
     ManifestError,
+    Source,
     Toolchain,
     build_order,
     load_component,
@@ -110,6 +112,44 @@ def test_rejects_bad_component(tmp_path: Path, change: Changes, message: str) ->
 def test_rejects_invalid_rust_metadata(tmp_path: Path, rust: object, message: str) -> None:
     with pytest.raises(ManifestError, match=message):
         load_component(write(tmp_path, build_system="rust", rust=rust))
+
+
+def _write_texts(root: Path, *texts: dict[str, str]) -> Path:
+    rust: dict[str, object] = {"cargo_locks": {"demo": "Cargo.lock"}, "license_texts": list(texts)}
+    return write(root, build_system="rust", rust=rust)
+
+
+def test_loads_licence_texts(tmp_path: Path) -> None:
+    other: dict[str, str] = license_text(version="2.0.0", reason="It moved.")
+    texts: tuple[LicenseText, ...] = load_component(
+        _write_texts(tmp_path, license_text(), other)
+    ).license_texts
+    assert [(text.directory, text.reason) for text in texts] == [
+        ("alpha-1.0.0", None),
+        ("alpha-2.0.0", "It moved."),
+    ]
+
+
+@pytest.mark.parametrize(
+    "change, message",
+    [
+        ({"commit": "main"}, "commit is not valid"),
+        ({"sha256": "abc"}, "sha256 is not valid"),
+        ({"repo": "https://example.org/alpha"}, "repo is not valid"),
+        ({"path": "../LICENSE"}, "invalid path"),
+        ({"path": "LICENSE?raw"}, "path is not valid"),
+        ({"reason": " "}, "reason is not valid"),
+        ({"typo": "x"}, "unknown key typo"),
+    ],
+)
+def test_rejects_invalid_licence_text(tmp_path: Path, change: dict[str, str], message: str) -> None:
+    with pytest.raises(ManifestError, match=message):
+        load_component(_write_texts(tmp_path, license_text() | change))
+
+
+def test_rejects_two_texts_for_one_crate(tmp_path: Path) -> None:
+    with pytest.raises(ManifestError, match="alpha-1.0.0 is there twice"):
+        load_component(_write_texts(tmp_path, license_text(), license_text(path="COPYING")))
 
 
 @pytest.mark.parametrize("value, seconds", [("1", 1.0), ("2.5", 2.5)])
@@ -230,3 +270,14 @@ def test_repository_manifests_load() -> None:
     assert pumpkin.cargo_locks == {"pumpkin": "Cargo.lock"}
     assert pumpkin.unlinked_crates == ("defmt-parser", "difflib", "r-efi")
     assert components["picat-cp"].sources[0].name == "picat37"
+
+
+def test_rust_solvers_use_the_same_rust() -> None:
+    pins: list[Source] = [
+        source
+        for component in load_components(ROOT / "components").values()
+        for source in component.sources
+        if source.name == "rust"
+    ]
+    assert len(pins) >= 2
+    assert all(pin == pins[0] for pin in pins)

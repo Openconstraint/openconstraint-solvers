@@ -10,8 +10,8 @@ from pathlib import Path
 
 ROOT: Path = Path(__file__).parents[2]
 
-# We saw each of these tests fail on 2026-12-25 or 2026-12-26 on a build without the patch,
-# or without one of its changes where a comment says so.
+# We saw each of these tests fail on a build without the patch, or without one of its changes where
+# a comment says so: on 2027-01-01 for Huub, and on 2026-12-25 or 2026-12-26 for the others.
 DETECTED_BY: dict[str, tuple[str, ...]] = {
     # Which of these limits ends during pre-processing depends on the machine and its load, so
     # usually only some of them fail. No test reaches the lines that keep an earlier solution.
@@ -264,6 +264,58 @@ DETECTED_BY: dict[str, tuple[str, ...]] = {
     "minizinc/patches/variable-without-occurrences.patch": (
         "test_solution_set[chuffed-parcel_price/light.json]",
         "test_solution_set[chuffed-unit_factor/one.json]",
+    ),
+    # We saw these fail on 2027-01-01. Without any patch, the test of 03 passes: only 05 needs it.
+    "huub/patches/01-no-overlap.patch": ("test_solution_set[huub-picture_wall/line.json]",),
+    "huub/patches/02-disjunctive.patch": (
+        "test_solution_set[huub-interview_slots/gap_unsat.json]",
+        "test_solution_set[huub-interview_slots/strict_empty.json]",
+        "test_solution_set[huub-meeting_room/both_empty.json]",
+    ),
+    "huub/patches/03-integer-comparisons.patch": (
+        "test_solution_set[huub-absent_number/three_players.json]",
+    ),
+    "huub/patches/04-unification-and-element-index.patch": (
+        "test_solution_set[huub-chosen_member/outside_unsat.json]",
+        "test_solution_set[huub-number_rules/element_unsat.json]",
+    ),
+    "huub/patches/05-linear-without-terms.patch": (
+        "test_solution_set[huub-number_rules/absolute_unsat.json]",
+    ),
+    "huub/patches/06-all-different.patch": (
+        "test_solution_set[huub-locker_numbers/six.json]",
+        "test_solution_set[huub-locker_numbers/seven_by_domain.json]",
+    ),
+    "huub/patches/07-precede-chains.patch": (
+        "test_solution_set[huub-guest_numbers/mixed.json]",
+        "test_solution_set[huub-team_partition/five_in_three.json]",
+    ),
+    "huub/patches/08-minimum-over-a-gap.patch": (
+        "test_solution_set[huub-number_rules/maximum_unsat.json]",
+    ),
+    "huub/patches/09-cumulative-before-time-zero.patch": (
+        "test_solution_set[huub-kitchen_power/before_midnight.json]",
+    ),
+    "huub/patches/10-regular-with-one-variable.patch": (
+        "test_solution_set[huub-last_shift/one_day.json]",
+    ),
+    "huub/patches/11-linear-limits.patch": (
+        "test_solution_set[huub-unbounded_balance/negative.json]",
+        "test_optimum[huub-unbounded_profit]",
+    ),
+    "huub/patches/12-alias-of-itself.patch": (
+        "test_solution_set[huub-number_rules/count_unsat.json]",
+    ),
+    "huub/patches/13-division-and-power.patch": (
+        "test_solution_set[huub-number_rules/division_unsat.json]",
+        "test_solution_set[huub-number_rules/power_unsat.json]",
+    ),
+    "huub/patches/14-eager-reasons.patch": (
+        "test_solution_set[huub-ticket_numbers/no_repeats_unsat.json]",
+    ),
+    "huub/patches/15-cumulative-and-no-overlap.patch": (
+        "test_solution_set[huub-diagonal_stalls/crowded_unsat.json]",
+        "test_solution_set[huub-team_starts/understaffed_unsat.json]",
     ),
     "or-tools/patches/01-inverse.patch": (
         "test_solution_set[or-tools-first_index/negative.json]",

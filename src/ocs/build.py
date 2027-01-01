@@ -1,73 +1,82 @@
-"""Build component images in dependency order, reusing checked inputs within one command."""
+"""Build component images in dependency order, reusing existing images."""
 
+import os
+import shutil
 from collections.abc import Sequence
-from dataclasses import dataclass, field
 from pathlib import Path
 
-from ocs.internal.context import build_arguments, stage_recipe_and_sources, temporary_context
 from ocs.internal.engine import ContainerEngine
+from ocs.internal.keys import component_files
 from ocs.internal.licenses import VerifiedComponent, verify_component, write_notices
 from ocs.internal.project import BuildError, Project
 from ocs.internal.sources import SourceError
-from ocs.manifest import build_order
+from ocs.manifest import Component, build_order
 
 
-@dataclass
-class Build:
-    project: Project
-    engine: ContainerEngine
-    checked: dict[str, VerifiedComponent] = field(default_factory=dict, init=False)
-    ready: set[str] = field(default_factory=set, init=False)
-
-    def build_component(self, name: str, *, rebuild: bool = False) -> str:
-        tag: str = self.project.tag(name)
-        if name in self.ready:
-            return tag
-
-        if not rebuild and self.engine.exists(tag):
-            print(f"{name}: using existing image {tag}", flush=True)
-        elif not rebuild and self.engine.pull_if_possible(tag):
-            print(f"{name}: pulled {tag}", flush=True)
-        else:
-            inputs: dict[str, VerifiedComponent] = self.verify_inputs(name)
-            context: Path
-            with temporary_context(self.project.work, name) as context:
-                need: str
-                for need in self.project.components[name].needs:
-                    need_tag: str = self.build_component(need)
-                    self.engine.export(need_tag, "/dev-files", context / "deps" / need)
-
-                stage_recipe_and_sources(inputs[name], context)
-                inputs[name].dependencies.prepare_dependencies(context / "vendor")
-                write_notices(name, inputs, context / "licenses" / name)
-
-                print(f"{name}: building {tag}", flush=True)
-                self.engine.build(
-                    context,
-                    tag,
-                    build_args=build_arguments(self.project.toolchain),
-                    no_cache=rebuild,
-                )
-                self.project.local_image(name, self.engine)
-
-        self.ready.add(name)
+def build_component(
+    project: Project, engine: ContainerEngine, name: str, *, rebuild: bool = False
+) -> str:
+    """Return the tag of the component's image, and build the image unless it can be reused."""
+    tag: str = project.tag(name)
+    if not rebuild and engine.exists(tag):
+        print(f"{name}: using existing image {tag}", flush=True)
+        return tag
+    if not rebuild and engine.pull_if_possible(tag):
+        print(f"{name}: pulled {tag}", flush=True)
         return tag
 
-    def verify_inputs(self, name: str) -> dict[str, VerifiedComponent]:
-        """Check the whole dependency tree before starting a dependency build."""
-        project: Project = self.project
-        order: list[str] = build_order(project.components, [name])
-        part: str
-        for part in order:
-            if part in self.checked:
-                continue
-            try:
-                self.checked[part] = verify_component(
-                    project.components[part], project.toolchain, project.work / "sources"
+    # Check the whole dependency tree before starting a dependency build.
+    order: list[str] = build_order(project.components, [name])
+    try:
+        inputs: dict[str, VerifiedComponent] = {
+            part: verify_component(
+                project.components[part], project.toolchain, project.work / "sources"
+            )
+            for part in order
+        }
+    except SourceError as error:
+        raise BuildError(f"Cannot prepare {name}:\n{error}") from error
+
+    component: Component = project.components[name]
+    context: Path
+    with project.temporary_directory(name) as context:
+        need: str
+        for need in component.needs:
+            need_tag: str = build_component(project, engine, need)
+            engine.export(need_tag, "/dev-files", context / "deps" / need)
+
+        path: Path
+        for path in component_files(component):
+            if path.parts[0] in ("deps", "vendor"):
+                raise BuildError(
+                    f"{name}: {path.as_posix()} is not allowed, {path.parts[0]}/ is reserved"
                 )
-            except SourceError as error:
-                raise BuildError(f"Cannot prepare {name}:\n{error}") from error
-        return {part: self.checked[part] for part in order}
+            target: Path = context / path
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(component.dir / path, target)
+
+        (context / "sources").mkdir()
+        source: str
+        archive: Path
+        for source, archive in inputs[name].archives.items():
+            shutil.copyfile(archive, context / "sources" / f"{source}.tar.gz")
+
+        inputs[name].dependencies.prepare_dependencies(context / "vendor")
+        write_notices(name, inputs, context / "licenses" / name)
+
+        print(f"{name}: building {tag}", flush=True)
+        engine.build(
+            context,
+            tag,
+            build_args={
+                "BUILD_IMAGE": project.toolchain.build_image,
+                "JOBS": str(os.cpu_count() or 1),
+            },
+            no_cache=rebuild,
+        )
+        project.local_image(name, engine)
+
+    return tag
 
 
 def build_components(
@@ -79,9 +88,8 @@ def build_components(
     order: list[str] = build_order(project.components, wanted)
     engine: ContainerEngine = ContainerEngine(engine_name)
     engine.verify()
-    build: Build = Build(project, engine)
     # A dependency that was not named is built only if a named component needs a build.
     selected_names: list[str] = [name for name in order if name in wanted]
     name: str
     for name in selected_names:
-        build.build_component(name, rebuild=rebuild)
+        build_component(project, engine, name, rebuild=rebuild)

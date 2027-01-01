@@ -4,10 +4,10 @@ import gzip
 import json
 import shutil
 import tarfile
+from collections.abc import Mapping, Sequence
 from io import BufferedWriter
 from pathlib import Path
 
-from ocs.internal.context import temporary_context
 from ocs.internal.engine import ContainerEngine
 from ocs.internal.project import BuildError, Project
 from ocs.manifest import VERSION
@@ -30,7 +30,7 @@ def check_version(version: str) -> None:
 def export_installation(project: Project, engine: ContainerEngine, tags: dict[str, str]) -> Path:
     tree: Path = project.work / "trees" / engine.name / "tree"
     directory: Path
-    with temporary_context(project.work, "assemble") as directory:
+    with project.temporary_directory("assemble") as directory:
         trees: dict[str, Path] = {}
         name: str
         tag: str
@@ -98,7 +98,7 @@ def merge_trees(trees: dict[str, Path], dest: Path) -> None:
 
 
 def write_manifest(project: Project, tree: Path, version: str) -> None:
-    components: list[dict[str, object]] = [
+    components: Sequence[Mapping[str, object]] = [
         {
             "name": component.name,
             "version": component.version,

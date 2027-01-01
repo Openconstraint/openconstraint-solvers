@@ -1,5 +1,8 @@
 """The checked-out project and its expected component images."""
 
+import tempfile
+from collections.abc import Generator
+from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -29,6 +32,15 @@ class Project:
         if not engine.exists(tag):
             raise BuildError(f"{name}: there is no local image {tag}")
         return tag
+
+    @contextmanager
+    def temporary_directory(self, name: str) -> Generator[Path]:
+        """Yield a new directory under work/, and remove it afterwards."""
+        parent: Path = self.work / "work"
+        parent.mkdir(parents=True, exist_ok=True)
+        directory: str
+        with tempfile.TemporaryDirectory(dir=parent, prefix=f"{name}-") as directory:
+            yield Path(directory)
 
 
 def load_project(root: Path) -> Project:

@@ -19,42 +19,6 @@ from ocs.publish import publish
 from ocs.test import run_tests
 
 
-class _RejectRepeatedOption(argparse.Action):
-    """Store an option's value, but refuse the option when it is given twice.
-
-    The justfile recipes pass options before the user's own arguments: `just test` runs
-    `ocs test --engine podman --target image "$@"`. By default argparse keeps the last value, so
-    `just test --engine docker` would silently override the recipe.
-    """
-
-    # The namespace of the last parse that gave this option. Comparing the value with the default
-    # is not enough, because the user may give the default value explicitly.
-    _last_namespace: argparse.Namespace | None = None
-
-    def __call__(
-        self,
-        parser: argparse.ArgumentParser,
-        namespace: argparse.Namespace,
-        values: str | Sequence[object] | None,
-        option_string: str | None = None,
-    ) -> None:
-        if namespace is self._last_namespace:
-            raise argparse.ArgumentError(
-                self, "may be given only once; a just recipe may give it already"
-            )
-        self._last_namespace = namespace
-        setattr(namespace, self.dest, values)
-
-
-def _find_root() -> Path:
-    here: Path = Path.cwd()
-    path: Path
-    for path in (here, *here.parents):
-        if (path / "toolchains.toml").is_file():
-            return path
-    raise ManifestError(f"no toolchains.toml in {here} or above it")
-
-
 def _licenses(args: argparse.Namespace) -> int:
     project: Project = load_project(_find_root())
     check_licenses(project)
@@ -96,6 +60,42 @@ def _update_base_image(args: argparse.Namespace) -> int:
     image: str = load_toolchain(path).base_image
     print(f"updated to {image}" if changed else f"already the newest: {image}")
     return 0
+
+
+def _find_root() -> Path:
+    here: Path = Path.cwd()
+    path: Path
+    for path in (here, *here.parents):
+        if (path / "toolchains.toml").is_file():
+            return path
+    raise ManifestError(f"no toolchains.toml in {here} or above it")
+
+
+class _RejectRepeatedOption(argparse.Action):
+    """Store an option's value, but refuse the option when it is given twice.
+
+    The justfile recipes pass options before the user's own arguments: `just test` runs
+    `ocs test --engine podman --target image "$@"`. By default argparse keeps the last value, so
+    `just test --engine docker` would silently override the recipe.
+    """
+
+    # The namespace of the last parse that gave this option. Comparing the value with the default
+    # is not enough, because the user may give the default value explicitly.
+    _last_namespace: argparse.Namespace | None = None
+
+    def __call__(
+        self,
+        parser: argparse.ArgumentParser,
+        namespace: argparse.Namespace,
+        values: str | Sequence[object] | None,
+        option_string: str | None = None,
+    ) -> None:
+        if namespace is self._last_namespace:
+            raise argparse.ArgumentError(
+                self, "may be given only once; a just recipe may give it already"
+            )
+        self._last_namespace = namespace
+        setattr(namespace, self.dest, values)
 
 
 def _add_engine(parser: argparse.ArgumentParser) -> None:
@@ -183,7 +183,7 @@ ERRORS: tuple[type[Exception], ...] = (
 def main(argv: list[str] | None = None) -> int:
     parser: argparse.ArgumentParser = _parser()
     args: argparse.Namespace = parser.parse_args(argv)
-    # argparse checks `choices` only on the command line, not on the default from $OCS_ENGINE.
+    # argparse skips `choices` for the default from $OCS_ENGINE.
     if "engine" in args and args.engine not in NAMES:
         parser.error(f"OCS_ENGINE is {args.engine!r}, use one of: {', '.join(NAMES)}")
     try:

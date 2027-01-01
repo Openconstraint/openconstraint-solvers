@@ -192,10 +192,10 @@ def _load_solver(table: object, where: str) -> Solver:
     return Solver(_text(table, "id", where), capabilities, float(grace))
 
 
-def load_component(dir: Path) -> Component:
-    path: Path = dir / "component.toml"
+def load_component(component_dir: Path) -> Component:
+    path: Path = component_dir / "component.toml"
     where: str = str(path)
-    _check(bool(NAME.fullmatch(dir.name)), f"{where}: invalid component directory name")
+    _check(bool(NAME.fullmatch(component_dir.name)), f"{where}: invalid component directory name")
     raw: dict[str, object] = _read(path)
     _check_keys(raw, {"version", "licenses"}, {"needs", "solver", "build_system"}, where)
     build_system: str = _text(raw, "build_system", where) if "build_system" in raw else "native"
@@ -204,7 +204,7 @@ def load_component(dir: Path) -> Component:
     licenses: tuple[str, ...] = _texts(raw, "licenses", where)
     _check(bool(licenses), f"{where}: licenses must not be empty")
 
-    lock_path: Path = dir / "sources.lock.toml"
+    lock_path: Path = component_dir / "sources.lock.toml"
     lock: dict[str, object] = _read(lock_path)
     required: set[str] = {"source", "rust"} if build_system == "rust" else {"source"}
     _check_keys(lock, required, set(), str(lock_path))
@@ -215,7 +215,7 @@ def load_component(dir: Path) -> Component:
         cargo_locks, unlinked = _load_rust(lock["rust"], sources, str(lock_path))
 
     return Component(
-        name=dir.name,
+        name=component_dir.name,
         version=_text(raw, "version", where, VERSION),
         build_system=build_system,
         licenses=licenses,
@@ -224,7 +224,7 @@ def load_component(dir: Path) -> Component:
         cargo_locks=cargo_locks,
         unlinked_crates=unlinked,
         solver=_load_solver(raw["solver"], f"{where}: solver") if "solver" in raw else None,
-        dir=dir,
+        dir=component_dir,
     )
 
 

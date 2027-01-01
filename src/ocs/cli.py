@@ -3,22 +3,63 @@
 import argparse
 import subprocess
 import sys
-import tempfile
+from collections.abc import Sequence
 from pathlib import Path
 
-from ocs import crates, sources
-from ocs.assemble import NAME, CollisionError, archive_path, assemble
-from ocs.base import BaseImageError, update
-from ocs.build import BuildError, Project, build_component, load_project
-from ocs.containerengine import NAMES, ContainerEngine, EngineError, default_engine
-from ocs.manifest import (
-    Component,
-    ManifestError,
-    Toolchain,
-    build_order,
-    load_components,
-    load_toolchain,
-)
+from ocs.assemble import assemble
+from ocs.build import build_components
+from ocs.internal.base import BaseImageError, update
+from ocs.internal.distribution import CollisionError
+from ocs.internal.engine import NAMES, EngineError, default_engine
+from ocs.internal.manifest import ManifestError, load_toolchain
+from ocs.internal.project import BuildError, Project, load_project
+from ocs.internal.sources import SourceError
+from ocs.licenses import check_licenses
+from ocs.publish import publish
+from ocs.test import run_tests
+
+
+def _licenses(args: argparse.Namespace) -> int:
+    project: Project = load_project(_find_root())
+    check_licenses(project)
+    return 0
+
+
+def _build(args: argparse.Namespace) -> int:
+    project: Project = load_project(_find_root())
+    build_components(project, args.engine, args.names, rebuild=args.rebuild)
+    return 0
+
+
+def _publish(args: argparse.Namespace) -> int:
+    project: Project = load_project(_find_root())
+    publish(project, args.engine)
+    return 0
+
+
+def _assemble(args: argparse.Namespace) -> int:
+    project: Project = load_project(_find_root())
+    assemble(project, args.engine, args.version)
+    return 0
+
+
+def _test(args: argparse.Namespace) -> int:
+    project: Project = load_project(_find_root())
+    return run_tests(
+        project,
+        args.engine,
+        target=args.target,
+        solver=args.solver,
+        version=args.version,
+    )
+
+
+def _update_base_image(args: argparse.Namespace) -> int:
+    path: Path = _find_root() / "toolchains.toml"
+    changed: bool = update(path, subprocess.run)
+    image: str = load_toolchain(path).base_image
+    print(f"updated to {image}" if changed else f"already the newest: {image}")
+    return 0
 
 
 def _find_root() -> Path:
@@ -30,82 +71,37 @@ def _find_root() -> Path:
     raise ManifestError(f"no toolchains.toml in {here} or above it")
 
 
-def _licenses(args: argparse.Namespace) -> int:
-    root: Path = _find_root()
-    toolchain: Toolchain = load_toolchain(root / "toolchains.toml")
-    cache: Path = root / ".ocs" / "sources"
-    problems: list[str] = []
-    component: Component
-    for component in load_components(root / "components").values():
-        print(f"{component.name} {component.version}: {', '.join(component.licenses)}")
-        problems += sources.license_problems(component, toolchain)
-        directory: str
-        with tempfile.TemporaryDirectory() as directory:
-            try:
-                sources.extract_licenses(component, cache, Path(directory))
-                problems += crates.crate_problems(component, toolchain, cache)
-            except sources.SourceError as error:
-                problems.append(str(error))
-    problem: str
-    for problem in problems:
-        print(f"error: {problem}", file=sys.stderr)
-    return 1 if problems else 0
+class _RejectRepeatedOption(argparse.Action):
+    """Store an option's value, but refuse the option when it is given twice.
 
+    The justfile recipes pass options before the user's own arguments: `just test` runs
+    `ocs test --engine podman --target image "$@"`. By default argparse keeps the last value, so
+    `just test --engine docker` would silently override the recipe.
+    """
 
-def _build(args: argparse.Namespace) -> int:
-    project: Project = load_project(_find_root())
-    wanted: list[str] | dict[str, Component] = args.names or project.components
-    order: list[str] = build_order(project.components, wanted)
-    engine: ContainerEngine = ContainerEngine(args.engine)
-    engine.verify()
-    name: str
-    for name in order:
-        if name in wanted:
-            build_component(project, name, engine, push=args.push)
-    return 0
+    # The namespace of the last parse that gave this option. Comparing the value with the default
+    # is not enough, because the user may give the default value explicitly.
+    _last_namespace: argparse.Namespace | None = None
 
-
-def _assemble(args: argparse.Namespace) -> int:
-    project: Project = load_project(_find_root())
-    engine: ContainerEngine = ContainerEngine(args.engine)
-    engine.verify()
-    assemble(project, engine, args.version, build_missing=not args.no_build)
-    return 0
-
-
-def _test(args: argparse.Namespace) -> int:
-    project: Project = load_project(_find_root())
-    target: str = args.target or args.engine
-    built_by: str = args.engine if target == "archive" else target
-    found: bool = archive_path(project, built_by, args.version).is_file()
-    if target != "archive":
-        engine: ContainerEngine = ContainerEngine(target)
-        engine.verify()
-        found = found and engine.exists(f"{NAME}:{args.version}")
-    if not found:
-        raise BuildError(
-            f"nothing to test, run this first: "
-            f"ocs assemble --engine {built_by} --version {args.version}"
-        )
-    command: list[str] = [sys.executable, "-m", "pytest", "tests/conformance", "-n", "4"]
-    command += ["--dist", "loadgroup", "--target", target, "--archive-engine", built_by]
-    command += ["--package-version", args.version]
-    if args.solver:
-        command += ["--solver", args.solver]
-    return subprocess.run(command, cwd=project.root).returncode
-
-
-def _update_base_image(args: argparse.Namespace) -> int:
-    path: Path = _find_root() / "toolchains.toml"
-    changed: bool = update(path, subprocess.run)
-    image: str = load_toolchain(path).base_image
-    print(f"updated to {image}" if changed else f"already the newest: {image}")
-    return 0
+    def __call__(
+        self,
+        parser: argparse.ArgumentParser,
+        namespace: argparse.Namespace,
+        values: str | Sequence[object] | None,
+        option_string: str | None = None,
+    ) -> None:
+        if namespace is self._last_namespace:
+            raise argparse.ArgumentError(
+                self, "may be given only once; a just recipe may give it already"
+            )
+        self._last_namespace = namespace
+        setattr(namespace, self.dest, values)
 
 
 def _add_engine(parser: argparse.ArgumentParser) -> None:
     parser.add_argument(
         "--engine",
+        action=_RejectRepeatedOption,
         choices=NAMES,
         default=default_engine(),
         help="container tool (default: $OCS_ENGINE, else podman if it is installed)",
@@ -128,23 +124,40 @@ def _parser() -> argparse.ArgumentParser:
         "build", help="build components, or reuse existing images"
     )
     build.add_argument("names", nargs="*", metavar="name", help="default: all components")
-    build.add_argument("--push", action="store_true", help="publish the images")
+    build.add_argument(
+        "--rebuild",
+        action="store_true",
+        help="rebuild selected components without image or layer caches",
+    )
     _add_engine(build)
     build.set_defaults(run=_build)
 
+    publish_: argparse.ArgumentParser = commands.add_parser(
+        "publish", help="publish the complete set of tested local components (needs skopeo)"
+    )
+    _add_engine(publish_)
+    publish_.set_defaults(run=_publish)
+
     assemble_: argparse.ArgumentParser = commands.add_parser(
-        "assemble", help="make the images and the archive"
+        "assemble", help="make the images and archive from local component images"
     )
     assemble_.add_argument("--version", default="dev", help="default: dev")
-    assemble_.add_argument(
-        "--no-build", action="store_true", help="stop if a component has no local image"
-    )
     _add_engine(assemble_)
     assemble_.set_defaults(run=_assemble)
 
-    test: argparse.ArgumentParser = commands.add_parser("test", help="run the conformance tests")
-    test.add_argument("--target", choices=(*NAMES, "archive"), help="default: the engine")
-    test.add_argument("--solver", help="test this component only")
+    test: argparse.ArgumentParser = commands.add_parser(
+        "test", help="run conformance tests on an existing package"
+    )
+    test.add_argument(
+        "solver", nargs="?", help="test this solver component only (default: all solvers)"
+    )
+    test.add_argument(
+        "--target",
+        action=_RejectRepeatedOption,
+        choices=("image", "archive"),
+        default="image",
+        help="package format to test (default: image)",
+    )
     test.add_argument("--version", default="dev", help="default: dev")
     _add_engine(test)
     test.set_defaults(run=_test)
@@ -159,7 +172,7 @@ def _parser() -> argparse.ArgumentParser:
 
 ERRORS: tuple[type[Exception], ...] = (
     ManifestError,
-    sources.SourceError,
+    SourceError,
     EngineError,
     BuildError,
     CollisionError,
@@ -168,7 +181,11 @@ ERRORS: tuple[type[Exception], ...] = (
 
 
 def main(argv: list[str] | None = None) -> int:
-    args: argparse.Namespace = _parser().parse_args(argv)
+    parser: argparse.ArgumentParser = _parser()
+    args: argparse.Namespace = parser.parse_args(argv)
+    # argparse skips `choices` for the default from $OCS_ENGINE.
+    if "engine" in args and args.engine not in NAMES:
+        parser.error(f"OCS_ENGINE is {args.engine!r}, use one of: {', '.join(NAMES)}")
     try:
         return args.run(args)
     except ERRORS as error:

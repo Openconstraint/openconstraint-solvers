@@ -8,7 +8,7 @@ from typing import Literal, Protocol, TypedDict, overload
 import pytest
 import yaml
 
-from ocs.manifest import load_components
+from ocs.internal.manifest import load_components
 
 # The parts of a workflow that these tests read. yaml.safe_load() checks none of them.
 With = TypedDict(
@@ -32,8 +32,8 @@ Step = TypedDict(
 
 class Matrix(TypedDict, total=False):
     engine: list[str]
-    target: list[str]
     group: list[dict[str, str]]
+    include: list[dict[str, str]]
 
 
 Job = TypedDict(
@@ -44,6 +44,8 @@ Job = TypedDict(
         "needs": str,
         "with": With,
         "permissions": dict[str, str],
+        "concurrency": dict[str, str | bool],
+        "env": dict[str, str],
         "strategy": dict[str, Matrix],
         "steps": list[Step],
     },
@@ -179,7 +181,7 @@ def test_the_base_image_is_pulled_with_a_login() -> None:
     commands: list[str] = [str(step.get("run")) for step in steps]
     login: int
     (login,) = [i for i, command in enumerate(commands) if " login ghcr.io " in command]
-    assert login < commands.index("uv run ocs assemble --no-build")
+    assert login < commands.index("uv run ocs assemble")
     assert steps[login]["continue-on-error"] is True
 
 
@@ -216,6 +218,11 @@ def test_only_the_publish_job_on_master_can_write() -> None:
     assert permissions == {"publish": {"contents": "read", "packages": "write"}}
 
 
+def test_queue_master_publications_without_cancelling_other_runs() -> None:
+    publish: Job = WORKFLOWS["master.yml"]["jobs"]["publish"]
+    assert publish["concurrency"] == {"group": "publish-components", "queue": "max"}
+
+
 def test_nothing_is_published_before_every_check_has_passed() -> None:
     # A published image is never replaced, so a bad one would stay.
     workflow: Workflow = WORKFLOWS["master.yml"]
@@ -225,7 +232,7 @@ def test_nothing_is_published_before_every_check_has_passed() -> None:
         str(s.get("run")) for j in WORKFLOWS["build-test.yml"]["jobs"].values() for s in j["steps"]
     ]
     assert "uv run ocs build ${{ matrix.group.components }}" in commands
-    assert not [command for command in commands if "--push" in command]
+    assert not [command for command in commands if "ocs publish" in command or "--push" in command]
 
 
 def test_what_is_published_is_what_was_tested() -> None:
@@ -244,6 +251,11 @@ def test_what_is_published_is_what_was_tested() -> None:
     # All artifacts are unpacked into one directory, where equal names would replace each other.
     assert tested["merge-multiple"] is published["merge-multiple"] is True
     assert "${{ matrix.group.name }}" in built["path"]
+    commands: list[str] = [step["run"] for step in publish["steps"] if "run" in step]
+    assert commands == [
+        'for file in component-images/*.tar; do docker load --input "$file"; done',
+        "uv run ocs publish --engine docker",
+    ]
 
 
 def test_every_component_is_built_by_exactly_one_group() -> None:
@@ -264,15 +276,19 @@ def test_published_components_are_not_built_again() -> None:
     assert steps[login]["continue-on-error"] is True
 
 
-def test_every_target_is_tested() -> None:
+def test_every_target_is_tested_with_only_built_images() -> None:
     test: Job = WORKFLOWS["build-test.yml"]["jobs"]["test"]
-    assert test["strategy"]["matrix"]["target"] == ["docker", "podman", "archive"]
-    assert "uv run ocs test --target ${{ matrix.target }}" in [s.get("run") for s in test["steps"]]
-
-
-def test_only_built_images_are_tested() -> None:
-    runs: list[str] = [
-        str(s.get("run")) for s in WORKFLOWS["build-test.yml"]["jobs"]["test"]["steps"]
+    assert test["strategy"]["matrix"]["include"] == [
+        {"engine": "docker", "target": "image"},
+        {"engine": "podman", "target": "image"},
+        {"engine": "docker", "target": "archive"},
     ]
-    assert "uv run ocs assemble --no-build" in runs
+    # With a fixed engine, the job for the other one would test the wrong images and still pass.
+    assert test["env"] == {"OCS_ENGINE": "${{ matrix.engine }}"}
+    runs: list[str] = [str(s.get("run")) for s in test["steps"]]
+    load: int = runs.index(
+        'for file in component-images/*.tar; do "$OCS_ENGINE" load --input "$file"; done'
+    )
+    assemble: int = runs.index("uv run ocs assemble")
+    assert load < assemble < runs.index("uv run ocs test --target ${{ matrix.target }}")
     assert not [run for run in runs if "ocs build" in run]

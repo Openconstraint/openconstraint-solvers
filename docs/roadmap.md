@@ -35,7 +35,7 @@ Prove the whole pipeline with the fewest parts: MiniZinc, CBC, Gecode and Chuffe
 | Criterion | Proof |
 |---|---|
 | Declared cases pass | `ocs test`: `tests/conformance/` |
-| Docker, Podman, archive | `ocs test --target docker`, `podman` and `archive`. The archive is unpacked to a new directory with a space in its name |
+| Docker, Podman, archive | `ocs test --engine docker`, `ocs test --engine podman` and `ocs test --target archive`. The archive is unpacked to a new directory with a space in its name |
 | Restricted settings | `test_restrictions_are_in_force` looks from inside the container, and every container test runs with these settings |
 | Rebuilds | `test_recipe_change_rebuilds_component_and_dependents_only` |
 | Libraries and glibc | `check_tree`, which `ocs assemble` runs on every file |
@@ -52,7 +52,7 @@ Add CP-SAT, HiGHS, SCIP, Pumpkin, Huub, Picat SAT and Picat CP. Also package fin
 - [ ] All ten native solvers pass their declared conformance cases
 - [x] HiGHS and SCIP load together and each reports its pinned version
 - [x] SCIP works without `--scip-dll` or `LD_LIBRARY_PATH`
-- [x] Picat SAT uses the current front end, with a recorded [licence exception](solver-matrix.md#picat-sat)
+- [x] Picat SAT pins the front end with its [licence file](solver-matrix.md#picat-sat)
 - [x] Picat SAT passes both upstream "wrong UNSAT" models, and never gives a wrong answer on set models
 - [x] Picat CP finds all solutions of set models. In Phase 0 it [lost some](solver-matrix.md#picat-cp)
 - [ ] Rust crate notices are generated from the lock files
@@ -125,7 +125,7 @@ podman run --rm "ghcr.io/openconstraint/minizinc-solvers:<version>" --solvers
 
 ### Picat SAT redistribution
 
-The pinned `fzn_picat` front end has no licence file and uses the maintainer's 2026-12-23 packaging exception. The [solver matrix](solver-matrix.md#picat-sat) records that upstream added a licence file in a later revision on 2026-12-24. Before including the front end in a public release, confirm and record the licence or written redistribution permission for the exact revision being shipped **[O]**. This question concerns the `fzn_picat` front end used by Picat SAT. The Picat engine and Picat CP have their own [licence evidence](solver-matrix.md#picat-cp).
+**[V]** The [Picat source lock](../components/picat/sources.lock.toml) pins the `fzn_picat` commit that added `LICENSE` on 2026-12-24 and records its SHA-256. See the [front end](solver-matrix.md#picat-sat) and [engine and Picat CP](solver-matrix.md#picat-cp) licence evidence.
 
 ### Acceptance criteria
 

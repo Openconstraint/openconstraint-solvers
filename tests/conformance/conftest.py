@@ -1,4 +1,4 @@
-"""Chooses what to test: an image on Docker or Podman, or the archive unpacked on this machine."""
+"""Chooses what to test: the image on Docker or Podman, or the archive unpacked on this machine."""
 
 import tarfile
 from collections.abc import Callable
@@ -8,11 +8,11 @@ from typing import Protocol, TypedDict, Unpack
 import brute_force
 import pytest
 
-from ocs.assemble import NAME, archive_path
-from ocs.build import Project, load_project
-from ocs.containerengine import ContainerEngine, default_engine
-from ocs.manifest import Component, Solver
-from ocs.runner import ContainerTarget, Result, TreeTarget
+from ocs.internal.distribution import archive_path, runtime_image
+from ocs.internal.engine import NAMES, ContainerEngine, default_engine, open_engine
+from ocs.internal.manifest import Component, Solver
+from ocs.internal.project import Project, load_project
+from ocs.internal.runner import ContainerTarget, Result, TreeTarget
 
 ROOT: Path = Path(__file__).parents[2]
 MODELS: Path = ROOT / "tests" / "models"
@@ -49,8 +49,8 @@ def declares_capability(component: Component, capability: str) -> bool:
 
 def pytest_addoption(parser: pytest.Parser) -> None:
     group: pytest.OptionGroup = parser.getgroup("ocs")
-    group.addoption("--target", choices=("docker", "podman", "archive"), default=default_engine())
-    group.addoption("--archive-engine", default=default_engine(), help="engine that built it")
+    group.addoption("--engine", choices=NAMES, default=default_engine(), help="made the package")
+    group.addoption("--target", choices=("image", "archive"), default="image")
     group.addoption("--solver", help="test this component only")
     group.addoption("--package-version", default="dev")
 
@@ -97,13 +97,10 @@ def version(pytestconfig: pytest.Config) -> str:
 
 @pytest.fixture(scope="session")
 def engine(pytestconfig: pytest.Config) -> ContainerEngine | None:
-    """The verified engine of a container target, or None for the archive."""
-    name: str = pytestconfig.getoption("--target")
-    if name == "archive":
+    """The verified engine that runs the image, or None for the archive."""
+    if pytestconfig.getoption("--target") == "archive":
         return None
-    engine: ContainerEngine = ContainerEngine(name)
-    engine.verify()
-    return engine
+    return open_engine(pytestconfig.getoption("--engine"))
 
 
 @pytest.fixture(scope="session")
@@ -114,9 +111,7 @@ def unpacked(
     tmp_path_factory: pytest.TempPathFactory,
 ) -> Path:
     """The archive, unpacked to a new directory with a space in its name."""
-    target: str = pytestconfig.getoption("--target")
-    built_by: str = pytestconfig.getoption("--archive-engine") if target == "archive" else target
-    archive: Path = archive_path(project, built_by, version)
+    archive: Path = archive_path(project, pytestconfig.getoption("--engine"), version)
     directory: Path = tmp_path_factory.mktemp("open constraint")
     tar: tarfile.TarFile
     with tarfile.open(archive) as tar:
@@ -137,7 +132,7 @@ def tree(
     if engine is None:
         return unpacked
     directory: Path = tmp_path_factory.mktemp("image")
-    engine.export(f"{NAME}:{version}", "/opt/minizinc", directory)
+    engine.export(runtime_image(version), "/opt/minizinc", directory)
     return directory
 
 
@@ -148,7 +143,7 @@ def create_test_target(
     def make(user: str | None = None) -> ContainerTarget | TreeTarget:
         if engine is None:
             return TreeTarget(request.getfixturevalue("unpacked") / "bin" / "minizinc", MODELS)
-        return ContainerTarget(engine, f"{NAME}:{version}", MODELS, user)
+        return ContainerTarget(engine, runtime_image(version), MODELS, user)
 
     return make
 

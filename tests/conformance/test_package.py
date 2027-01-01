@@ -14,11 +14,11 @@ import checkers
 import pytest
 from conftest import MODELS, CreateTestTarget
 
-from ocs.assemble import NAME
-from ocs.build import Project
-from ocs.containerengine import ContainerEngine
-from ocs.manifest import Component, Source
-from ocs.runner import ContainerTarget, Result, TreeTarget
+from ocs.internal.distribution import dist_image, runtime_image
+from ocs.internal.engine import ContainerEngine
+from ocs.internal.manifest import Component, Source
+from ocs.internal.project import Project
+from ocs.internal.runner import ContainerTarget, Result, TreeTarget
 
 GECODE: str = "org.gecode.gecode"
 
@@ -73,7 +73,7 @@ def test_version_matches_pin(
     if engine is None:
         minizinc = [tree / "bin" / "minizinc"]
     else:
-        minizinc = engine.run_command(f"{NAME}:{version}")  # with the image's own entrypoint
+        minizinc = engine.run_command(runtime_image(version))  # with the image's own entrypoint
     done: subprocess.CompletedProcess[bytes] = subprocess.run(
         [*minizinc, "--solvers-json"], capture_output=True, check=True
     )
@@ -96,7 +96,7 @@ def test_every_component_has_licence_files(project: Project, tree: Path) -> None
     for component in project.components.values():
         directory: Path = tree / "licenses" / component.name
         for source in component.sources:
-            assert source.license_files or source.license_exception
+            assert source.license_files
             for path, expected in source.license_files.items():
                 text: bytes = (directory / source.name / path.replace("/", "__")).read_bytes()
                 assert hashlib.sha256(text).hexdigest() == expected
@@ -116,7 +116,7 @@ def test_every_linked_crate_has_a_notice(project: Project, tree: Path) -> None:
     component: Component
     line: str
     for component in project.components.values():
-        if not any(source.cargo_lock for source in component.sources):
+        if component.build_system != "rust":
             continue
         directory: Path = tree / "licenses" / component.name
         linked: list[str] = (directory / "LINKED").read_text().splitlines()
@@ -146,16 +146,17 @@ def test_every_global_library_has_an_instance(tree: Path) -> None:
     assert libraries - covered == set()
 
 
-def test_no_python_in_tree(tree: Path) -> None:
+def test_no_python_or_probe_in_tree(tree: Path) -> None:
     names: list[str] = [path.name for path in tree.rglob("*")]
     assert "minizinc" in names
+    assert "probe.sh" not in names
     assert not [name for name in names if name.endswith(".py") or name.startswith("python")]
 
 
 def test_no_python_in_image(engine: ContainerEngine | None, version: str) -> None:
     if engine is None:
         pytest.skip("only images have more than the tree")
-    command: list[str] = engine.run_command(f"{NAME}:{version}", entrypoint="sh")
+    command: list[str] = engine.run_command(runtime_image(version), entrypoint="sh")
     search: str = "command -v sh && ! command -v python && ! command -v python3"
     assert subprocess.run([*command, "-c", search], capture_output=True).returncode == 0
 
@@ -171,7 +172,7 @@ def test_restrictions_are_in_force(engine: ContainerEngine | None, version: str)
         touch /opt/minizinc/x 2>/dev/null || touch /x 2>/dev/null || echo read-only
         touch /tmp/x && echo writable /tmp
     """
-    command: list[str] = engine.run_command(f"{NAME}:{version}", entrypoint="sh")
+    command: list[str] = engine.run_command(runtime_image(version), entrypoint="sh")
     done: subprocess.CompletedProcess[str] = subprocess.run(
         [*command, "-c", look], capture_output=True, text=True, check=True
     )
@@ -289,7 +290,7 @@ def test_scip_program_starts(
     if engine is None:
         scip = [unpacked / "bin" / "scip"]
     else:
-        scip = engine.run_command(f"{NAME}:{version}", entrypoint="scip")
+        scip = engine.run_command(runtime_image(version), entrypoint="scip")
     done: subprocess.CompletedProcess[str] = subprocess.run(
         [*scip, "--version"], capture_output=True, text=True
     )
@@ -311,7 +312,7 @@ def test_picat_command(
         shell = ["sh"]
         env = {"PATH": f"{unpacked / 'bin'}:/usr/bin:/bin", "TMPDIR": str(tmp_path)}
     else:
-        shell = engine.run_command(f"{NAME}:{version}", entrypoint="sh")
+        shell = engine.run_command(runtime_image(version), entrypoint="sh")
         env = None
     command: list[str] = [*shell, "-c", script, "sh", f"import {module}.\n{program}"]
     done: subprocess.CompletedProcess[str] = subprocess.run(
@@ -325,7 +326,7 @@ def test_same_tree_everywhere(
 ) -> None:
     if engine is None:
         pytest.skip("the container targets compare their images with the archive")
-    engine.export(f"{NAME}:{version}-dist", "/opt/minizinc", tmp_path)
+    engine.export(dist_image(version), "/opt/minizinc", tmp_path)
     expected: dict[str, tuple[str, bool]] = contents(unpacked)
     assert "bin/minizinc" in expected
     assert contents(tree) == expected

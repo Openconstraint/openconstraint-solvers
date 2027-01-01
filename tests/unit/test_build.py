@@ -1,23 +1,25 @@
 from pathlib import Path
+from typing import NoReturn
 
 import pytest
-from support import ARCHIVE, FakeContainerEngine, files_in, make_crate, write_rust
+from support import ARCHIVE, FakeContainerEngine, add_rust, use_engine
 
-from ocs.build import BuildError, Project, build_component, load_project, prepare_context
+from ocs.build import build_component
 from ocs.cli import main
-from ocs.containerengine import EngineError
+from ocs.internal.project import BuildError, Project, load_project
 
 
-def test_context_contents(root: Path, tmp_path: Path) -> None:
+def test_context_contents(root: Path) -> None:
     minizinc: Path = root / "components/minizinc"
     (minizinc / "NOTICE").write_text("Thanks.\n")
     (minizinc / "Containerfile~").write_text("old")
-    dest: Path = tmp_path / "context"
-    prepare_context(load_project(root), "minizinc", dest)
-    assert files_in(dest) == [
+    engine: FakeContainerEngine = FakeContainerEngine(local=["cbc"])
+    build_component(load_project(root), engine, "minizinc")
+    files: dict[str, bytes] = engine.contexts["minizinc"]
+    assert sorted(files) == [
         "Containerfile",
         "NOTICE",
-        "component.toml",
+        "deps/cbc/lib/libcbc.a",
         "licenses/minizinc/NOTICE",
         "licenses/minizinc/SOURCE",
         "licenses/minizinc/contains/cbc/SOURCE",
@@ -25,26 +27,64 @@ def test_context_contents(root: Path, tmp_path: Path) -> None:
         "licenses/minizinc/demo/LICENSE",
         "sources/demo.tar.gz",
     ]
-    assert (dest / "sources/demo.tar.gz").read_bytes() == ARCHIVE
+    assert files["sources/demo.tar.gz"] == ARCHIVE
 
 
-def test_existing_image_is_not_built(root: Path) -> None:
+def test_existing_image_is_not_built(root: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    def forbid_verification(*arguments: object) -> NoReturn:
+        raise AssertionError("a reused image must not need its sources")
+
+    monkeypatch.setattr("ocs.build.verify_component", forbid_verification)
     engine: FakeContainerEngine = FakeContainerEngine(local=["minizinc"])
     project: Project = load_project(root)
-    tag: str = build_component(project, "minizinc", engine)
+    tag: str = build_component(project, engine, "minizinc")
     assert engine.built == []
     assert tag.endswith(project.keys["minizinc"][:16])
 
 
 def test_pulled_image_is_not_built(root: Path) -> None:
     engine: FakeContainerEngine = FakeContainerEngine(registry=["minizinc"])
-    build_component(load_project(root), "minizinc", engine)
+    build_component(load_project(root), engine, "minizinc")
     assert engine.built == []
+    assert engine.pulls == ["minizinc"]
+
+
+def test_rebuild_skips_both_caches_in_dependency_order(
+    root: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    engine: FakeContainerEngine = FakeContainerEngine(local=["cbc"], registry=["minizinc"])
+    use_engine(monkeypatch, engine)
+    assert main(["build", "minizinc", "cbc", "cbc", "--rebuild"]) == 0
+    assert engine.pulls == []
+    assert engine.built == engine.uncached == ["cbc", "minizinc"]
+    assert "deps/cbc/lib/libcbc.a" in engine.contexts["minizinc"]
+    assert main(["build", "minizinc"]) == 0
+    assert engine.built == ["cbc", "minizinc"]
+
+
+def test_rebuild_reuses_unselected_dependencies(
+    root: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    engine: FakeContainerEngine = FakeContainerEngine(registry=["cbc", "minizinc"])
+    use_engine(monkeypatch, engine)
+    assert main(["build", "minizinc", "--rebuild"]) == 0
+    assert engine.pulls == ["cbc"]
+    assert engine.built == engine.uncached == ["minizinc"]
+
+
+def test_rebuild_without_names_selects_every_component(
+    root: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    engine: FakeContainerEngine = FakeContainerEngine(local=load_project(root).components)
+    use_engine(monkeypatch, engine)
+    assert main(["build", "--rebuild"]) == 0
+    assert sorted(engine.uncached) == ["alpha", "cbc", "minizinc"]
+    assert engine.uncached == engine.built
 
 
 def test_needs_are_built_first(root: Path) -> None:
     engine: FakeContainerEngine = FakeContainerEngine()
-    build_component(load_project(root), "minizinc", engine)
+    build_component(load_project(root), engine, "minizinc")
     assert engine.built == ["cbc", "minizinc"]
     assert "deps/cbc/lib/libcbc.a" in engine.contexts["minizinc"]
     assert engine.build_args["minizinc"] is not None
@@ -62,136 +102,110 @@ def test_component_files_cannot_be_under_deps_or_vendor(root: Path, path: str) -
     file.write_text("mine")
     engine: FakeContainerEngine = FakeContainerEngine()
     with pytest.raises(BuildError, match=f"minizinc: {path} .*reserved"):
-        build_component(load_project(root), "minizinc", engine)
+        build_component(load_project(root), engine, "minizinc")
     assert engine.built == ["cbc"]
+    assert not list((root / ".ocs/work").iterdir())
 
 
 def test_only_missing_needs_are_built(root: Path) -> None:
     engine: FakeContainerEngine = FakeContainerEngine(registry=["cbc"])
-    build_component(load_project(root), "minizinc", engine)
+    build_component(load_project(root), engine, "minizinc")
     assert engine.built == ["minizinc"]
 
 
 def test_contexts_are_removed_after_the_build(root: Path) -> None:
-    build_component(load_project(root), "minizinc", FakeContainerEngine())
-    assert files_in(root / ".ocs" / "work") == []
+    build_component(load_project(root), FakeContainerEngine(), "minizinc")
+    assert not list((root / ".ocs/work").iterdir())
 
 
-def test_nothing_is_pushed_by_default(root: Path) -> None:
+def test_build_requires_the_expected_output_tag(
+    root: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     engine: FakeContainerEngine = FakeContainerEngine()
-    build_component(load_project(root), "minizinc", engine)
-    assert engine.pushed == []
-
-
-def test_push_publishes_what_was_built(root: Path) -> None:
-    engine: FakeContainerEngine = FakeContainerEngine()
-    build_component(load_project(root), "minizinc", engine, push=True)
-    assert engine.pushed == ["cbc", "minizinc"]
-
-
-def test_push_publishes_an_image_that_was_built_earlier(root: Path) -> None:
-    engine: FakeContainerEngine = FakeContainerEngine(local=["cbc"])
-    build_component(load_project(root), "cbc", engine, push=True)
-    assert (engine.built, engine.pushed) == ([], ["cbc"])
-
-
-def test_push_never_replaces_a_published_image(root: Path) -> None:
-    engine: FakeContainerEngine = FakeContainerEngine(local=["cbc"], registry=["cbc"])
-    build_component(load_project(root), "cbc", engine, push=True)
-    assert (engine.built, engine.pushed) == ([], [])
-
-
-def test_push_stops_when_the_registry_does_not_answer(root: Path) -> None:
-    # The image may be published already, and a second build of it need not be identical.
-    engine: FakeContainerEngine = FakeContainerEngine(local=["cbc"])
-    engine.registry_answers = False
-    with pytest.raises(EngineError, match="503"):
-        build_component(load_project(root), "cbc", engine, push=True)
-    assert engine.pushed == []
+    monkeypatch.setattr(engine, "exists", lambda tag: False)
+    with pytest.raises(BuildError, match="alpha.*no local image"):
+        build_component(load_project(root), engine, "alpha")
+    assert not list((root / ".ocs/work").iterdir())
 
 
 def test_build_works_without_the_registry(root: Path, capsys: pytest.CaptureFixture[str]) -> None:
     engine: FakeContainerEngine = FakeContainerEngine()
     engine.registry_answers = False
-    build_component(load_project(root), "minizinc", engine)
+    build_component(load_project(root), engine, "minizinc")
     assert engine.built == ["cbc", "minizinc"]
     assert "503" in capsys.readouterr().err
 
 
-def test_push_refuses_unlicensed_component(root: Path) -> None:
-    engine: FakeContainerEngine = FakeContainerEngine(local=["bad"])
+def test_rebuild_refuses_unlicensed_component(root: Path) -> None:
+    path: Path = root / "components/alpha/component.toml"
+    path.write_text(path.read_text().replace("MIT", "AGPL-3.0-only"))
+    engine: FakeContainerEngine = FakeContainerEngine(local=["alpha"])
     with pytest.raises(BuildError, match="AGPL-3.0-only"):
-        build_component(load_project(root), "bad", engine, push=True)
-    assert engine.pushed == []
+        build_component(load_project(root), engine, "alpha", rebuild=True)
+    assert engine.built == []
 
 
-def test_push_refuses_component_that_contains_an_unlicensed_one(root: Path) -> None:
-    path: Path = root / "components/minizinc/component.toml"
-    path.write_text(path.read_text().replace('["cbc"]', '["bad"]'))
-    engine: FakeContainerEngine = FakeContainerEngine(local=["minizinc"])
-    with pytest.raises(BuildError, match="AGPL-3.0-only"):
-        build_component(load_project(root), "minizinc", engine, push=True)
-    assert engine.pushed == []
+def test_missing_licence_stops_the_build_before_dependencies(root: Path) -> None:
+    lock: Path = root / "components/minizinc/sources.lock.toml"
+    lock.write_text(lock.read_text().replace("LICENSE", "MISSING"))
+    engine: FakeContainerEngine = FakeContainerEngine()
+    with pytest.raises(BuildError, match="MISSING.*not in the archive"):
+        build_component(load_project(root), engine, "minizinc")
+    assert engine.built == []
 
 
 def test_build_command(
     root: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     engine: FakeContainerEngine = FakeContainerEngine(local=["cbc"])
-    monkeypatch.setattr("ocs.cli.ContainerEngine", lambda name: engine)
+    use_engine(monkeypatch, engine)
     assert main(["build", "minizinc", "--engine", "podman"]) == 0
     assert engine.built == ["minizinc"]
     engine.local.clear()
     engine.built.clear()
     assert main(["build"]) == 0
-    assert sorted(engine.built) == ["bad", "cbc", "minizinc"]
+    assert sorted(engine.built) == ["alpha", "cbc", "minizinc"]
+
+
+@pytest.mark.usefixtures("no_engine")
+def test_unknown_component_fails_before_the_engine(
+    root: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
     assert main(["build", "gecoed"]) == 1
     assert "gecoed" in capsys.readouterr().err
 
 
-def add_rust(root: Path, license: str = "MIT") -> None:
-    """A component "rusty" with one crate, "alpha"."""
-    cache: Path = root / ".ocs" / "sources"
-    path: Path = write_rust(
-        root / "components",
-        cache,
-        {"alpha": make_crate("alpha", license=license)},
-        directory="rusty",
-    )
-    (path / "Containerfile").write_text("FROM scratch\n")
-
-
-def test_context_has_the_crates_and_their_notices(root: Path, tmp_path: Path) -> None:
+def test_context_has_the_crates_and_their_notices(root: Path) -> None:
     add_rust(root)
-    dest: Path = tmp_path / "context"
-    prepare_context(load_project(root), "rusty", dest)
+    engine: FakeContainerEngine = FakeContainerEngine(local=["cbc"])
+    build_component(load_project(root), engine, "rusty")
+    files: dict[str, bytes] = engine.contexts["rusty"]
     assert {
         "vendor/alpha-1.0.0/.cargo-checksum.json",
         "licenses/rusty/CRATES",
         "licenses/rusty/crates/alpha-1.0.0/LICENSE",
-    } <= set(files_in(dest))
+    } <= files.keys()
 
 
-def test_contained_rust_component_keeps_its_crate_notices(root: Path, tmp_path: Path) -> None:
+def test_contained_rust_component_keeps_its_crate_notices(root: Path) -> None:
     add_rust(root)
-    path: Path = root / "components/minizinc/component.toml"
-    path.write_text(path.read_text().replace('["cbc"]', '["rusty"]'))
-    dest: Path = tmp_path / "context"
-    prepare_context(load_project(root), "minizinc", dest)
-    assert "licenses/minizinc/contains/rusty/CRATES" in files_in(dest)
+    path: Path = root / "components/cbc/component.toml"
+    path.write_text('needs = ["rusty"]\n' + path.read_text())
+    engine: FakeContainerEngine = FakeContainerEngine(local=["cbc"])
+    build_component(load_project(root), engine, "minizinc")
+    files: dict[str, bytes] = engine.contexts["minizinc"]
+    assert files["licenses/minizinc/contains/rusty/CRATES"].decode() == "alpha 1.0.0 MIT\n"
+    assert "licenses/minizinc/contains/rusty/crates/alpha-1.0.0/LICENSE" in files
+    assert "Rust crates" in files["licenses/minizinc/contains/rusty/SOURCE"].decode()
+    assert "Rust crates" not in files["licenses/minizinc/SOURCE"].decode()
+    assert not any(file.startswith("vendor/") for file in files)
 
 
 def test_build_stops_before_the_container(root: Path) -> None:
     add_rust(root, license="GPL-3.0-only")
+    path: Path = root / "components/rusty/component.toml"
+    path.write_text('needs = ["cbc"]\n' + path.read_text())
     engine: FakeContainerEngine = FakeContainerEngine()
     with pytest.raises(BuildError, match="crate alpha-1.0.0 has licence GPL-3.0-only"):
-        build_component(load_project(root), "rusty", engine)
+        build_component(load_project(root), engine, "rusty")
     assert engine.built == []
-
-
-def test_push_refuses_a_forbidden_crate(root: Path) -> None:
-    add_rust(root, license="GPL-3.0-only")
-    engine: FakeContainerEngine = FakeContainerEngine(local=["rusty"])
-    with pytest.raises(BuildError, match="GPL-3.0-only"):
-        build_component(load_project(root), "rusty", engine, push=True)
-    assert engine.pushed == []

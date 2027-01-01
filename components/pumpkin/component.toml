@@ -1,48 +1,6 @@
-name     = "pumpkin"
-version  = "0.5.0"
+version = "0.5.0"
+build_system = "rust"
 licenses = ["MIT", "Apache-2.0"]
-needs    = []
-# In Cargo.lock, but not in the solver: they are only for other targets, tests or optional features.
-# Their crates carry no licence text. tests/conformance checks that none of them is linked.
-unlinked_crates = ["defmt-parser", "difflib", "r-efi"]
-
-[[source]]
-name   = "pumpkin"
-repo   = "https://github.com/ConSol-Lab/Pumpkin"
-ref    = "pumpkin-solver-v0.5.0"
-commit = "b2574d46f8d5b64665f289e7f94e542994a73750"
-url    = "https://codeload.github.com/ConSol-Lab/Pumpkin/tar.gz/b2574d46f8d5b64665f289e7f94e542994a73750"
-sha256 = "ad62afca10ea44f5a30431dea0e0cfb03c8fb9dc09e4de8e6289a18971e3c7ac"
-cargo_lock = "Cargo.lock"
-[source.license_files]
-"LICENSE-MIT" = "0669a75cca8750c91f8130b83f63023e7b44a2b95219e16eb993b361a3d83cba"
-"LICENSE-APACHE" = "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4"
-
-# Pumpkin takes fnv from the branch main of its repository, at this commit in Cargo.lock.
-[[source]]
-name   = "rust-fnv"
-repo   = "https://github.com/servo/rust-fnv"
-ref    = "main"
-commit = "4e55052a343a4372c191141f29a17ab829cf1dbc"
-url    = "https://codeload.github.com/servo/rust-fnv/tar.gz/4e55052a343a4372c191141f29a17ab829cf1dbc"
-sha256 = "da34c4cf5892560fef4c61bf96305ed51443cf0da7a6fcc6ebcc7bf880c1e931"
-[source.license_files]
-"LICENSE-MIT" = "65fdb6c76cd61612070c066eec9ecdb30ee74fb27859d0d9af58b9f499fd0c3e"
-"LICENSE-APACHE" = "a60eea817514531668d7e00765731449fe14d059d3249e0bc93b36de45f759f2"
-
-# The compiler and the standard library, whose code is linked into the solver.
-[[source]]
-name   = "rust"
-repo   = "https://github.com/rust-lang/rust"
-ref    = "1.100.1"
-commit = "20ddd01716a87c0fcf06ae4752d85a4abc15bcdf"
-url    = "https://static.rust-lang.org/dist/2026-11-27/rust-1.100.1-x86_64-unknown-linux-gnu.tar.gz"
-sha256 = "0b9af2dbe8d25733adcaac2da452fbe3e43cf4300255102d20d4d1c2e386935d"
-[source.license_files]
-"COPYRIGHT" = "172020dbfd5b53a226dfde77616190a48dcff519b0bc0e6deb91a8450782c4af"
-"LICENSE-MIT" = "b71bd43a069ca0641a9ecfe585ca7b3c53b5cc1608f8b68321168698e28b5ea1"
-"LICENSE-APACHE" = "62c7a1e35f56406896d7aa7ca52d0cc0d272ac022b5d2796e7d6905db8a3636a"
-"rustc/share/doc/rust/COPYRIGHT-library.html" = "626556344c12679d7cab2c1aa2ce80de01937b62c2c88c62f0650a469be18799"
 
 [solver]
 id = "nl.tudelft.algorithmics.pumpkin"

@@ -22,33 +22,58 @@ format:
     uv run ruff format .
 
 # Run any ocs command, e.g. `just ocs build gecode --engine docker`
+[positional-arguments]
 ocs *args:
-    uv run ocs {{ args }}
+    uv run ocs "$@"
 
 # Start the Base image workflow on GitHub using master
 run-base-image:
     gh workflow run base-image.yml --repo Openconstraint/openconstraint-solvers --ref master
 
-# Build what changed, then make the images and the archive with Podman
+# Build Podman components, e.g. `just build gecode`
+[positional-arguments]
+build *args:
+    uv run ocs build --engine podman "$@"
+
+# Build components with the real Docker daemon
+[positional-arguments]
+build-docker *args:
+    {{ docker }} uv run ocs build --engine docker "$@"
+
+# Make the images and archive from local Podman components
 assemble:
     uv run ocs assemble --engine podman
 
-# Assemble, then test the Podman image, e.g. `just test --solver gecode`
-test *args: assemble
-    uv run ocs test --engine podman {{ args }}
-
-# Assemble, then test on Podman, on Docker and from the archive, all at once
-[parallel]
-test-all: test test-docker test-archive
-
-# Assemble, then test the Docker image
-test-docker:
+# Make the images and archive from components on the real Docker daemon
+assemble-docker:
     {{ docker }} uv run ocs assemble --engine docker
-    {{ docker }} uv run ocs test --engine docker
 
-# Assemble with Podman, then test the unpacked archive
-test-archive: assemble
-    uv run ocs test --engine podman --target archive
+# The test recipes pick the engine and target; ocs refuses a second --engine or --target
+
+# Test the existing Podman image, e.g. `just test gecode`
+[positional-arguments]
+test *args:
+    uv run ocs test --engine podman --target image "$@"
+
+# Build and assemble once per engine, then test both images and the Podman archive in parallel
+[parallel]
+test-all: _test-podman-prepared _test-docker-prepared _test-archive-prepared
+
+# Test the existing Docker image, e.g. `just test-docker gecode`
+[positional-arguments]
+test-docker *args:
+    {{ docker }} uv run ocs test --engine docker --target image "$@"
+
+# Test the existing Podman archive, e.g. `just test-archive gecode`
+[positional-arguments]
+test-archive *args:
+    uv run ocs test --engine podman --target archive "$@"
+
+_test-podman-prepared: build assemble test
+
+_test-docker-prepared: build-docker assemble-docker test-docker
+
+_test-archive-prepared: build assemble test-archive
 
 # Delete the tool caches; .ocs and .venv stay
 clean:

@@ -2,15 +2,13 @@
 
 import re
 import subprocess
-from collections.abc import Callable
 from http.client import HTTPException, HTTPResponse
 from pathlib import Path
 from urllib.request import urlopen
 
-from ocs.build import pull_if_possible
-from ocs.containerengine import ContainerEngine
-from ocs.keys import IMAGE
-from ocs.manifest import load_toolchain
+from ocs.internal.engine import ContainerEngine, Run, run_program
+from ocs.internal.keys import IMAGE
+from ocs.internal.manifest import load_toolchain
 
 # The upstream tag that `update` follows. A new Debian release is our decision, not an update.
 TAG: str = "13-slim"
@@ -24,8 +22,6 @@ OFFICIAL_METADATA: str = (
 )
 
 DIGEST: re.Pattern[str] = re.compile(r"sha256:[0-9a-f]{64}")
-
-type Run = Callable[..., subprocess.CompletedProcess[str]]
 
 
 class BaseImageError(RuntimeError):
@@ -48,20 +44,7 @@ def find(image: str, engine: ContainerEngine) -> str:
     for name in (copy, image):
         if engine.exists(name):
             return name
-    return copy if pull_if_possible(engine, copy) else image
-
-
-def _skopeo(run: Run, *arguments: str) -> subprocess.CompletedProcess[str]:
-    try:
-        return run(["skopeo", *arguments], capture_output=True, encoding="utf-8", errors="replace")
-    except FileNotFoundError as error:
-        raise BaseImageError("skopeo is not installed") from error
-
-
-def _checked(done: subprocess.CompletedProcess[str], action: str) -> str:
-    if done.returncode != 0:
-        raise BaseImageError(f"could not {action}: {done.stderr.strip()}")
-    return done.stdout.strip()
+    return copy if engine.pull_if_possible(copy) else image
 
 
 def _official_digest() -> str:
@@ -88,23 +71,29 @@ def _resolve(run: Run, source: str) -> tuple[str, str]:
     Only AWS has fallbacks: Google, then the Docker Official Images metadata with Vultr.
     """
     options: tuple[str, ...] = ("--retry-times", "3", "--no-tags", "--format", "{{.Digest}}")
-    lookups: tuple[str, ...] = (AWS_DEBIAN, GOOGLE_DEBIAN) if source == AWS_DEBIAN else (source,)
+    has_fallbacks: bool = source == AWS_DEBIAN
+    lookups: tuple[str, ...] = (AWS_DEBIAN, GOOGLE_DEBIAN) if has_fallbacks else (source,)
     registry: str
     for registry in lookups:
         tag: str = f"docker://{registry}:{TAG}"
         if registry != source:
             print(f"falling back to {tag} for the digest lookup", flush=True)
-        answer: subprocess.CompletedProcess[str] = _skopeo(run, "inspect", *options, tag)
-        if answer.returncode != 0 and source == AWS_DEBIAN:
-            print(f"could not look up {tag}: {answer.stderr.strip()}", flush=True)
+        answer: subprocess.CompletedProcess[str] = run_program(
+            run, "skopeo", "inspect", *options, tag
+        )
+        if answer.returncode != 0:
+            failure: str = f"could not look up {tag}: {answer.stderr.strip()}"
+            if not has_fallbacks:
+                raise BaseImageError(failure)
+            print(failure, flush=True)
             continue
-        digest: str = _checked(answer, f"look up {tag}")
+        digest: str = answer.stdout.strip()
         if not DIGEST.fullmatch(digest):
             raise BaseImageError(f"{tag}: {digest!r} is not a digest")
         print(f"resolved {tag} to {digest}", flush=True)
         return registry, digest
 
-    # Only AWS gets here: any other source has returned or raised.
+    # Only a source with fallbacks gets here: any other has returned or raised.
     print(f"falling back to Docker Official Images metadata: {OFFICIAL_METADATA}", flush=True)
     official: str = _official_digest()
     print(f"resolved Debian {TAG} to {official} for download from {VULTR_DEBIAN}", flush=True)
@@ -124,7 +113,9 @@ def _copy(run: Run, source: str, digest: str, destination: str) -> None:
         image: str = f"docker://{registry}@{digest}"
         if failures:
             print(f"falling back to {image} for the image copy", flush=True)
-        done: subprocess.CompletedProcess[str] = _skopeo(run, "copy", *options, image, target)
+        done: subprocess.CompletedProcess[str] = run_program(
+            run, "skopeo", "copy", *options, image, target
+        )
         if done.returncode == 0:
             print(f"copied {image} to {destination}", flush=True)
             return
@@ -152,7 +143,7 @@ def update(path: Path, run: Run) -> bool:
 
     image: str = f"{name}@{new}"
     copy: str = copy_of(image)
-    if _skopeo(run, "inspect", "--raw", f"docker://{copy}").returncode == 0:
+    if run_program(run, "skopeo", "inspect", "--raw", f"docker://{copy}").returncode == 0:
         print(f"already available at {copy}", flush=True)
     else:
         _copy(run, source, new, copy)

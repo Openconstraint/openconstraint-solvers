@@ -13,7 +13,7 @@ from typing import TypedDict, TypeGuard, cast
 
 from brute_force import normalize_solution
 
-from ocs.runner import Result
+from ocs.internal.runner import Result
 
 LINEAR01: Path = Path(__file__).parents[1] / "models" / "linear01" / "model.mzn"
 

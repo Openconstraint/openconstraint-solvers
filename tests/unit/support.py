@@ -3,13 +3,16 @@
 import hashlib
 import io
 import json
+import subprocess
 import tarfile
 from collections.abc import Iterable, Mapping, Sequence
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from typing import NoReturn, TypedDict, Unpack
+from typing import TypedDict, Unpack
 
-from ocs.containerengine import ContainerEngine, EngineError
+import pytest
+
+from ocs.internal.engine import ContainerEngine
 
 SOLVER_KEYS: set[str] = {"id", "capabilities", "time_limit_grace"}
 SOURCE_KEYS: set[str] = {
@@ -19,16 +22,15 @@ SOURCE_KEYS: set[str] = {
     "url",
     "sha256",
     "license_files",
-    "license_exception",
-    "cargo_lock",
 }
 
 
 class Changes(TypedDict, total=False):
-    """Keys of component.toml to replace. Tests give wrong values too."""
+    """Fields to replace in the component or its source lock, including invalid values."""
 
-    name: object
     version: object
+    build_system: object
+    rust: object
     licenses: object
     needs: object
     repo: object
@@ -37,9 +39,6 @@ class Changes(TypedDict, total=False):
     url: object
     sha256: object
     license_files: object
-    license_exception: object
-    cargo_lock: object
-    unlinked_crates: object
     id: object
     capabilities: object
     time_limit_grace: object
@@ -67,12 +66,7 @@ def write(
     root: Path, directory: str = "demo", *, solver: bool = True, **changes: Unpack[Changes]
 ) -> Path:
     """Write a valid component with one source to root/directory, then apply the changes."""
-    top: dict[str, object] = {
-        "name": directory,
-        "version": "1.2.3",
-        "licenses": ["MIT"],
-        "needs": [],
-    }
+    top: dict[str, object] = {"version": "1.2.3", "licenses": ["MIT"]}
     source: dict[str, object] = {
         "name": "demo",
         "repo": "https://example.org/demo",
@@ -83,6 +77,7 @@ def write(
         "license_files": {"LICENSE": "c" * 64},
     }
     table: dict[str, object] = {"id": "org.example.demo", "capabilities": ["all_solutions"]}
+    lock: dict[str, object] = {}
     key: str
     value: object
     for key, value in changes.items():
@@ -90,14 +85,17 @@ def write(
             source[key] = value
         elif key in SOLVER_KEYS:
             table[key] = value
+        elif key == "rust":
+            lock[key] = value
         else:
             top[key] = value
-    text: str = _lines(top) + "\n[[source]]\n" + _lines(source)
+    text: str = _lines(top)
     if solver:
         text += "\n[solver]\n" + _lines(table)
     path: Path = root / directory
     path.mkdir(parents=True, exist_ok=True)
     (path / "component.toml").write_text(text)
+    (path / "sources.lock.toml").write_text(_lines(lock) + "[[source]]\n" + _lines(source))
     return path
 
 
@@ -157,6 +155,14 @@ def make_crate(
     return make_tar(f"{name}-1.0.0", content)
 
 
+def lock_entry(name: str, source: str, *, version: str = "1.0.0", checksum: object = None) -> str:
+    """A package of a Cargo.lock. The checksum is written as the TOML value that it is."""
+    entry: str = f'\n[[package]]\nname = "{name}"\nversion = "{version}"\nsource = "{source}"\n'
+    if checksum is not None:
+        entry += f"checksum = {_toml(checksum)}\n"
+    return entry
+
+
 def write_rust(
     root: Path,
     cache: Path,
@@ -171,8 +177,7 @@ def write_rust(
     name: str
     data: bytes
     for name, data in crates.items():
-        lock += f'\n[[package]]\nname = "{name}"\nversion = "1.0.0"\n'
-        lock += f'source = "{REGISTRY}"\nchecksum = "{sha256(data)}"\n'
+        lock += lock_entry(name, REGISTRY, checksum=sha256(data))
     archive: bytes = make_tar(
         "demo-1.2.3", {"LICENSE": LICENSE, "Cargo.lock": (lock + extra_lock).encode()}
     )
@@ -184,8 +189,8 @@ def write_rust(
         directory,
         sha256=sha256(archive),
         license_files={"LICENSE": sha256(LICENSE)},
-        cargo_lock="Cargo.lock",
-        unlinked_crates=list(unlinked_crates),
+        build_system="rust",
+        rust={"cargo_locks": {"demo": "Cargo.lock"}, "unlinked_crates": list(unlinked_crates)},
     )
 
 
@@ -218,21 +223,28 @@ def files_in(directory: Path) -> list[str]:
     return sorted(p.relative_to(directory).as_posix() for p in directory.rglob("*") if p.is_file())
 
 
-def _refuse(*arguments: object, **options: object) -> NoReturn:
-    raise AssertionError("a test double must not run a command")
+def write_script(path: Path, body: str) -> Path:
+    """Write an executable shell script, for a test to run in place of a program."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("#!/bin/sh\n" + body)
+    path.chmod(0o755)
+    return path
 
 
 class FakeContainerEngine(ContainerEngine):
     """An engine whose images are entries in `local` and `registry`."""
 
     def __init__(self, local: Iterable[str] = (), registry: Iterable[str] = ()) -> None:
-        super().__init__("podman", run=_refuse)
+        super().__init__("podman", run=self._pull)
         self.local: set[str] = {self._name(tag) for tag in local}
         self.registry: set[str] = {self._name(tag) for tag in registry}
         self.registry_answers: bool = True
+        self.verified: int = 0
         self.built: list[str] = []
+        self.uncached: list[str] = []
+        self.pulls: list[str] = []
         self.pushed: list[str] = []
-        self.contexts: dict[str, list[str]] = {}
+        self.contexts: dict[str, dict[str, bytes]] = {}
         self.build_args: dict[str, Mapping[str, str] | None] = {}
 
     @staticmethod
@@ -240,18 +252,22 @@ class FakeContainerEngine(ContainerEngine):
         return tag.rpartition("/")[2].partition(":")[0]
 
     def verify(self) -> None:
-        pass
+        self.verified += 1
 
     def exists(self, tag: str) -> bool:
         return self._name(tag) in self.local
 
-    def pull(self, tag: str) -> bool:
+    def _pull(self, command: list[str], **options: object) -> subprocess.CompletedProcess[str]:
+        """Answer `pull`, the only command that is not replaced by a method here."""
+        assert command[1] == "pull", "a test double must not run a command"
+        name: str = self._name(command[2])
+        self.pulls.append(name)
         if not self.registry_answers:
-            raise EngineError("503 Service Unavailable")
-        if self._name(tag) not in self.registry:
-            return False
-        self.local.add(self._name(tag))
-        return True
+            return subprocess.CompletedProcess(command, 1, "", "503 Service Unavailable")
+        if name not in self.registry:
+            return subprocess.CompletedProcess(command, 1, "", "manifest unknown")
+        self.local.add(name)
+        return subprocess.CompletedProcess(command, 0, "", "")
 
     def build(
         self,
@@ -260,17 +276,45 @@ class FakeContainerEngine(ContainerEngine):
         *,
         target: str | None = None,
         build_args: Mapping[str, str] | None = None,
+        no_cache: bool = False,
     ) -> None:
         name: str = self._name(tag)
         self.built.append(name)
-        self.contexts[name] = files_in(context)
+        if no_cache:
+            self.uncached.append(name)
+        self.contexts[name] = {file: (context / file).read_bytes() for file in files_in(context)}
         self.build_args[name] = build_args
         self.local.add(name)
 
     def push(self, tag: str) -> None:
-        self.pushed.append(self._name(tag))
+        self.pushed.append(tag)
 
     def export(self, tag: str, path: str, dest: Path) -> None:
         assert self.exists(tag) and path == "/dev-files"
         (dest / "lib").mkdir(parents=True)
         (dest / "lib" / f"lib{self._name(tag)}.a").write_text("x")
+
+
+class ExactTagEngine(FakeContainerEngine):
+    """Compare whole tags, including the version and build key, and not only image names."""
+
+    @staticmethod
+    def _name(tag: str) -> str:
+        return tag
+
+
+def use_engine(monkeypatch: pytest.MonkeyPatch, engine: ContainerEngine) -> None:
+    """Make every command open this engine, whatever name it asks for."""
+    monkeypatch.setattr("ocs.internal.engine.ContainerEngine", lambda name: engine)
+
+
+def add_rust(root: Path, license: str = "MIT") -> None:
+    """A component "rusty" with one crate, "alpha"."""
+    cache: Path = root / ".ocs" / "sources"
+    path: Path = write_rust(
+        root / "components",
+        cache,
+        {"alpha": make_crate("alpha", license=license)},
+        directory="rusty",
+    )
+    (path / "Containerfile").write_text("FROM scratch\n")

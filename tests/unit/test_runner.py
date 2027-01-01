@@ -1,12 +1,18 @@
 import json
+import subprocess
+import sys
 import time
 from collections.abc import Mapping
+from importlib import resources
 from pathlib import Path
 from typing import Protocol, TypedDict, Unpack
 
 import pytest
+from support import write_script
 
-from ocs.runner import Result, TreeTarget, decode_minizinc_value, parse_minizinc_output
+from ocs.internal.engine import ContainerEngine
+from ocs.internal.output import decode_minizinc_value, parse_minizinc_output
+from ocs.internal.runner import ContainerTarget, Result, TreeTarget
 
 
 class SolveOptions(TypedDict, total=False):
@@ -20,8 +26,9 @@ class FakeSolve(Protocol):
     ) -> Result: ...
 
 
-def lines(*messages: str | Mapping[str, object]) -> str:
-    return "".join((m if isinstance(m, str) else json.dumps(m)) + "\n" for m in messages)
+def lines(*messages: str | Mapping[str, object]) -> bytes:
+    text: str = "".join((m if isinstance(m, str) else json.dumps(m)) + "\n" for m in messages)
+    return text.encode()
 
 
 def test_parse_minizinc_output() -> None:
@@ -31,7 +38,7 @@ def test_parse_minizinc_output() -> None:
         "sections": ["json"],
     }
     error: dict[str, str] = {"type": "error", "what": "syntax error", "message": "oh no"}
-    output: str = lines(solution, {"type": "status", "status": "ALL_SOLUTIONS"}, error)
+    output: bytes = lines(solution, {"type": "status", "status": "ALL_SOLUTIONS"}, error)
     assert parse_minizinc_output(output) == (
         [{"x": [1, 2]}],
         "ALL_SOLUTIONS",
@@ -41,7 +48,7 @@ def test_parse_minizinc_output() -> None:
 
 
 def test_other_messages_are_fine() -> None:
-    output: str = lines(
+    output: bytes = lines(
         {"type": "statistics", "statistics": {}}, {"type": "warning", "message": "hm"}
     )
     assert parse_minizinc_output(output) == ([], None, [], [])
@@ -64,6 +71,13 @@ def test_unexpected_lines_are_kept(line: str) -> None:
     assert parse_minizinc_output(lines(line)) == ([], None, [], [line])
 
 
+@pytest.mark.parametrize("separator", ["\u2028", "\u2029", "\x85"])
+def test_only_a_newline_ends_a_line(separator: str) -> None:
+    # JSON allows these in a string as they are, and MiniZinc writes them so.
+    line: str = f'{{"type": "error", "what": "a", "message": "b{separator}c"}}'
+    assert parse_minizinc_output(lines(line)) == ([], None, [f"a: b{separator}c"], [])
+
+
 @pytest.mark.parametrize(
     "value, expected",
     [
@@ -71,13 +85,27 @@ def test_unexpected_lines_are_kept(line: str) -> None:
         ({"set": [1, 3]}, {1, 3}),
         ({"set": [[4, 5], 7]}, {4, 5, 7}),
         ({"set": []}, set()),
+        # enum values: a name, a constructor call, and a member of an anonymous enum
+        ({"set": [{"e": "A"}, {"e": "B"}]}, {'{"e": "A"}', '{"e": "B"}'}),
+        (
+            {"set": [{"c": "X", "e": {"e": "A"}}, {"c": "Y", "e": {"e": "A"}}]},
+            {'{"c": "X", "e": {"e": "A"}}', '{"c": "Y", "e": {"e": "A"}}'},
+        ),
+        (
+            {"set": [{"i": 1, "e": "N"}, {"e": "N", "i": 2}]},
+            {'{"e": "N", "i": 1}', '{"e": "N", "i": 2}'},
+        ),
         ({"s": [{"set": [1]}, {"set": [[2, 4]]}], "x": 1.5}, {"s": [{1}, {2, 3, 4}], "x": 1.5}),
     ],
 )
 def test_decode_minizinc_value(
-    value: dict[str, object], expected: set[int] | dict[str, object]
+    value: dict[str, object], expected: set[int] | set[str] | dict[str, object]
 ) -> None:
     assert decode_minizinc_value(value) == expected
+
+
+def make_fake_minizinc(tmp_path: Path, script: str) -> Path:
+    return write_script(tmp_path / "my programs" / "minizinc", script)
 
 
 @pytest.fixture
@@ -87,23 +115,83 @@ def fake(tmp_path: Path) -> FakeSolve:
     models.mkdir()
 
     def solve(script: str, **options: Unpack[SolveOptions]) -> Result:
-        program: Path = tmp_path / "my programs" / "minizinc"
-        program.parent.mkdir(exist_ok=True)
-        program.write_text("#!/bin/sh\n" + script)
-        program.chmod(0o755)
+        program: Path = make_fake_minizinc(tmp_path, script)
         return TreeTarget(program, models).solve("org.example", "a.mzn", "-a", **options)
 
     return solve
+
+
+@pytest.mark.parametrize(
+    "line", ["bad {} byte", '{{"type": "error", "what": "a", "message": "bad {} byte"}}']
+)
+def test_invalid_utf8_makes_a_bad_line(fake: FakeSolve, line: str) -> None:
+    result: Result = fake(f"printf '{line.format(r'\377')}\\n'")
+    assert (result.errors, result.bad_lines) == ([], [line.format(r"\xff")])
+
+
+def test_runner_loads_probe_outside_repository(tmp_path: Path) -> None:
+    # A fresh interpreter loads the probe for the first time in tmp_path.
+    subprocess.run(
+        [sys.executable, "-c", "from ocs.internal.runner import PROBE"],
+        cwd=tmp_path,
+        check=True,
+    )
+
+
+@pytest.mark.parametrize("engine", ["docker", "podman"])
+def test_container_runs_the_packaged_probe_with_separate_arguments(
+    engine: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    probe: str = resources.files("ocs.internal").joinpath("probe.sh").read_text(encoding="utf-8")
+    argument: str = 'label = "$HOME; *";'
+    target: ContainerTarget = ContainerTarget(ContainerEngine(engine), "image", tmp_path)
+
+    def capture(command: list[str], **options: object) -> subprocess.CompletedProcess[bytes]:
+        assert command[0] == engine
+        entrypoint: list[str] = command[command.index("--entrypoint") : command.index("-c")]
+        assert entrypoint == ["--entrypoint", "sh", "image"]
+        assert command[command.index("-c") :] == [
+            *("-c", probe, "sh", "--solver", "org.example"),
+            *("--json-stream", "--output-mode", "json", "-D", argument),
+            *("/models/a model.mzn", "/models/a file.json"),
+        ]
+        return subprocess.CompletedProcess(command, 0, stdout=b"", stderr=b"ocs-probe 0 0 1 2\n")
+
+    monkeypatch.setattr(subprocess, "run", capture)
+    target.solve("org.example", "a model.mzn", "-D", argument, data="a file.json")
+
+
+def test_probe_preserves_arguments(tmp_path: Path) -> None:
+    program: Path = make_fake_minizinc(tmp_path, """printf '%s\\n' "$@"\n""")
+    models: Path = tmp_path / "my models"
+    models.mkdir()
+    argument: str = 'label = "$HOME; *";'
+    result: Result = TreeTarget(program, models).solve(
+        "org.example", "a model.mzn", "-D", argument, data="a file.json"
+    )
+    assert result.exit_code == 0
+    assert result.bad_lines == [
+        "--solver",
+        "org.example",
+        "--json-stream",
+        "--output-mode",
+        "json",
+        "-D",
+        argument,
+        str(models / "a model.mzn"),
+        str(models / "a file.json"),
+    ]
 
 
 def test_command_line_and_environment(
     fake: FakeSolve, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setenv("MZN_SOLVER_PATH", "/somewhere")
+    monkeypatch.setenv("MZN_STDLIB_DIR", "/another/share/minizinc")
     monkeypatch.setenv("LD_LIBRARY_PATH", "/elsewhere")
     result: Result = fake("""
         printf '%s\\n' "$@"
-        echo "path=$MZN_SOLVER_PATH$LD_LIBRARY_PATH"
+        echo "path=$MZN_SOLVER_PATH$MZN_STDLIB_DIR$LD_LIBRARY_PATH"
         echo "home has $(ls -A "$HOME" | wc -l) files"
     """)
     assert result.bad_lines == [
@@ -155,7 +243,7 @@ def test_terminate(fake: FakeSolve) -> None:
 def test_program_that_never_ends_is_stopped(
     fake: FakeSolve, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr("ocs.runner.DEADLINE", 0.5)
+    monkeypatch.setattr("ocs.internal.runner.DEADLINE", 0.5)
     result: Result = fake("setsid sleep 30 & wait")
     assert (result.exit_code, result.leftover) == (137, 1)
 
@@ -163,7 +251,7 @@ def test_program_that_never_ends_is_stopped(
 def test_program_that_takes_too_much_memory_is_stopped(
     fake: FakeSolve, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr("ocs.runner.ADDRESS_SPACE_KB", 200_000)
+    monkeypatch.setattr("ocs.internal.runner.ADDRESS_SPACE_KB", 200_000)
     # tail keeps the whole line, because it has no end.
     result: Result = fake("head -c 400000000 /dev/zero | tail -n 1 > /dev/null")
     assert result.exit_code != 0

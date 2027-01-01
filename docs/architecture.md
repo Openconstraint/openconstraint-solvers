@@ -66,7 +66,8 @@ Approach B still has a use: upstream binaries are a good reference to test and b
 ```
 components/
   gecode/
-    component.toml       pin, source, licence, update rule, dependencies
+    component.toml       version, licences, dependencies, build system and solver settings
+    sources.lock.toml    source pins, licence file hashes and any Rust lock files
     Containerfile        build recipe; last stage is FROM scratch
     NOTICE               optional, notices that upstream keeps only inside source files, and our changes
     patches/             optional, fixes for upstream bugs that no release has yet
@@ -86,12 +87,21 @@ docs/
 
 ### Component manifest
 
+The directory names the component. Its [component.toml](../components/gecode/component.toml) describes what to build and test. By default, `needs` is empty and `build_system` is `"native"`. [MiniZinc](../components/minizinc/component.toml) sets `needs = ["cbc"]`.
+
 ```toml
-name     = "gecode"
 version  = "6.6.3"
 licenses = ["MIT", "BSL-1.0"]        # SPDX ids, each must be on the allowlist
-needs    = []                        # other components, e.g. minizinc needs cbc
 
+[solver]
+id           = "org.gecode.gecode"
+capabilities = ["all_solutions", "num_solutions", "intermediate_solutions", "float_vars", "set_vars"]
+# time_limit_grace = 15.0           # seconds a time limit may be overrun in tests, default 5
+```
+
+Every component also needs a [sources.lock.toml](../components/gecode/sources.lock.toml). Each source has a unique name within the component. For example, [Picat CP](../components/picat-cp/sources.lock.toml) uses the source `picat37`.
+
+```toml
 [[source]]                           # one block per source archive
 name   = "gecode"
 repo   = "https://github.com/Gecode/gecode"
@@ -103,24 +113,44 @@ sha256 = "31cd6561f2f763b95245467edd081fec602dfcc2319cf7a0086d32b229da3c39"
 [source.license_files]               # path in the archive = SHA-256
 "LICENSE" = "1ef29b58075f55a63000f35cc4a9f9610d44ebede930f51f920080c1dcfe38e6"
 "gecode/third-party/boost/LICENSE_1_0.txt" = "c9bff75738922193e67fa726fa225535870d2aa1059f91452c411736284ad566"
-
-[solver]
-id           = "org.gecode.gecode"
-capabilities = ["all_solutions", "num_solutions", "intermediate_solutions", "float_vars", "set_vars"]
-# time_limit_grace = 15.0           # seconds a time limit may be overrun in tests, default 5
-
-[update]                             # added in Phase 3
-kind    = "git-tag"                  # or github-release, http-page, commit
-pattern = '^release-(\d+\.\d+\.\d+)$'
 ```
 
-A source without a licence file needs `license_exception = "reason"` instead of `[source.license_files]`. It counts for that source only, and `SOURCE` repeats the reason. Only the maintainer decides on an exception. There is none now. [`fzn_picat`](solver-matrix.md#picat-sat) was one until it got a licence on 2026-12-24.
+**[V]** Every `[[source]]` needs a [non-empty `[source.license_files]` table](../src/ocs/internal/manifest.py).
+Check the licence at the pinned commit and record each file's path and SHA-256.
+Without a licence file, we do not ship the source ([rule 2](../AGENTS.md)).
 
 A component often needs several sources. CBC needs five. MiniZinc's own build downloads mimalloc, tree-sitter and tree-feller unless told otherwise **[T]**, so those are pinned here too.
 
 `deps/` is reserved in a component's directory. The build puts what each needed component provides into `deps/<name>/`, and refuses a component that has files of its own under `deps/`.
 
-A source with `cargo_lock = "Cargo.lock"` is a Rust program. `ocs` downloads every crate of that file from crates.io and checks it against the checksum in the file, so the manifest does not repeat them. It refuses a crate whose licence expression the allowlist does not permit, or which has no licence text. `unlinked_crates` names crates that are in the lock file but not in the program, such as those for another platform: they need no text, and a test checks that none is linked. A git dependency needs a `[[source]]` block of its own, with the commit that the lock file names. The build gets the unpacked crates in `vendor/`, which is reserved like `deps/`.
+For Rust, set `build_system = "rust"` in [component.toml](../components/pumpkin/component.toml). After the sources in [sources.lock.toml](../components/pumpkin/sources.lock.toml), map each source that provides a Cargo lock file to its path inside the archive.
+
+```toml
+[rust]
+unlinked_crates = ["defmt-parser", "difflib", "r-efi"]
+
+[rust.cargo_locks]
+pumpkin = "Cargo.lock"
+```
+
+`ocs` checks each crates.io download against the checksum in the Cargo lock file. For a Git dependency, the repository URL (without `git+` or the query string) and the full commit after `#` must match the same `[[source]]` entry. The build gets the unpacked crates in `vendor/`, which is reserved like `deps/`.
+
+Every crate needs an allowed licence expression. Only crates listed in `unlinked_crates` may lack licence text. A package test checks that none of them is linked.
+
+**[V]** In OCS 0.1.0 (2026-12-30), [licence inspection](../src/ocs/licenses.py),
+[compilation](../src/ocs/build.py) and [publication](../src/ocs/publish.py) use the same
+[input checks](../src/ocs/internal/verify.py). They check the licence allowlist,
+[archive hashes](../src/ocs/internal/sources.py) and licence file hashes.
+Before compiling a component, OCS checks its entire dependency tree, including
+components whose images are already available. Each dependency contributes its
+own notices under `licenses/<component>/contains/<dependency>/`.
+
+**[V]** The [Rust strategy](../src/ocs/internal/strategies/rust.py) reads pinned
+Cargo locks and verifies Git pins, crate checksums and licences.
+It stages the checked crates in `vendor/` for offline builds and adds the crate
+texts, `CRATES` and a line in `SOURCE`. The [native strategy](../src/ocs/internal/strategies/__init__.py)
+needs no extra files. The [Pumpkin recipe](../components/pumpkin/Containerfile)
+still generates `LINKED` for the [package test](../tests/conformance/test_package.py).
 
 `capabilities` is a claim that the tests check. It is also published for consumers (see [Capability file](#capability-file)).
 
@@ -136,23 +166,85 @@ A source with `cargo_lock = "Cargo.lock"` is a Rust program. `ocs` downloads eve
 
 ### Component caching
 
-A component's key is a SHA-256 of:
+**[V]** [Key format 4](../src/ocs/internal/keys.py) (OCS 0.1.0, 2026-12-29) hashes the following inputs with SHA-256.
 
-- the files in its directory, except the `[solver]` and `[update]` tables, which do not affect the build
-- the toolchain digest
+- the component name, version, build system and licences
+- the validated source entries and Rust settings from `sources.lock.toml`
+- the names, contents and executable bits of the recipe files, including patches and notices
+- the pinned build image with its digest
 - the target platform and CPU baseline
-- the keys of the components it needs
+- the names and keys of the components it needs
 
-If an image with that key exists in GHCR, the build is skipped. No other cache is needed for correctness.
+OCS reads both TOML files on the host and leaves them out of the build context. Changes to `[solver]`, TOML comments and TOML formatting do not change the key. Bump the format when a change to OCS can change a component's contents for the same inputs.
+
+**[V]** An ordinary [build](../src/ocs/build.py) first checks for a local
+image, then tries GHCR. A hit skips source preparation and compilation.
+`--rebuild` skips both lookups for the selected components and passes
+`--no-cache` to [Docker or Podman](../src/ocs/internal/engine.py).
+OCS still verifies and reuses downloaded sources. It builds each selected
+component once in dependency order. Name affected dependants explicitly,
+or omit all names to rebuild the whole project.
 
 We use GHCR instead of the GitHub Actions cache because the latter is [limited to 10 GB per repository and evicts entries](https://docs.github.com/en/actions/reference/workflows-and-actions/dependency-caching) **[V]**. [Container storage for public packages is free](https://docs.github.com/en/billing/concepts/product-billing/github-packages) today; GitHub promises a month's notice of changes **[V]**.
 
-Only one job, on `master`, pushes component images. It runs after every check has passed on both engines, and pushes the images that were tested. An image that is already published is never replaced. Pull requests build and push no images, so forks never need write access.
+### Component publication
+
+**[V]** In OCS 0.1.0 (2026-12-29), the [master workflow](../.github/workflows/master.yml)
+loads the tested Docker images after the checks on both engines pass. It runs
+[`ocs publish --engine docker`](../src/ocs/publish.py). Before the first push,
+OCS requires every local tag derived from the checkout, verifies all component
+inputs and licences, then checks every remote tag. Publication never builds
+or pulls a replacement.
+
+**[V]** The [publish job](../.github/workflows/master.yml) uses one
+[concurrency group](https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/control-workflow-concurrency)
+with `queue: max` so master runs publish one at a time. OCS checks each missing
+tag again immediately before pushing and skips tags that have appeared.
+An uncertain result during the initial checks prevents all pushes. During a
+recheck it stops the remaining pushes. The check and push are separate
+operations, so a writer outside this group could still publish between them.
+
+**[V]** The [registry lookup](../src/ocs/internal/engine.py) uses
+`skopeo inspect --raw` to leave the tested local images in place. OCS skips
+existing tags and pushes only those with a clear `manifest unknown` response.
+Access errors, generic `not found` messages, timeouts and other uncertain
+responses stop publication. An ordinary build handles Docker and Podman
+pull errors separately. It builds locally without a warning for a missing
+manifest and warns when the registry cannot answer.
+
+**[T]** On 2026-12-29, Skopeo 1.25.2 received `403 Forbidden` when querying
+`components/huub` anonymously. **[O]** How does GHCR respond with the publish
+job's credentials before a package's first push? A 403 does not establish
+that a tag is absent. Check the full package path in the error, the GHCR
+login used by Skopeo and the workflow's package read and write access.
+Retry only after resolving the access problem or confirming that the same
+lookup with CI credentials returns a definite result.
 
 ### Files inside a component image
 
 - `/tree/` is merged into the install tree.
 - `/dev-files/` holds headers and static libraries that only other components need. `ocs` copies them into the build context of those components.
+
+**[V]** In OCS 0.1.0 (2026-12-30), [assembly](../src/ocs/assemble.py) checks
+the [local image tags](../src/ocs/internal/project.py) for the current
+component keys in dependency order. If any tag is missing, assembly stops
+before the first export and names the `ocs build` command for that engine.
+The [CI test jobs](../.github/workflows/build-test.yml) load their engine's
+component images from the preceding build jobs before running `ocs assemble`.
+The [runtime base image](#base-image) is resolved separately.
+
+**[V]** The [distribution code](../src/ocs/internal/distribution.py)
+merges directories, rejects file collisions, keeps libraries under each
+component's `lib/minizinc/<component>/`, and normalises permissions. After
+writing `manifest.json` and checking the [ELF files](../src/ocs/internal/elf.py),
+OCS uses one tree for the runtime image, dist image and deterministic archive.
+Each engine has its own tree and archive.
+
+The tree can be unpacked anywhere, so no link and no run path entry may leave
+it, not even to come back. Each library must find what it needs on its own run
+path, even if the program that opens it has loaded that already. This is
+stricter than the loader: MiniZinc opens HiGHS and SCIP at run time, so the
+files do not show what is loaded by then.
 
 A `Containerfile` never names another local image in `FROM`. That fails when the user's default Docker builder uses the `docker-container` driver, which cannot see local images **[T]**.
 
@@ -363,6 +455,14 @@ $ podman run --rm --read-only --tmpfs /tmp -v "$PWD:/work:ro,Z" \
 | Runtime | Conformance subset under Docker **and** Podman with restricted settings; archive unpacked to a random path | Merge queue, `master` and on demand |
 | Benchmark | Speed against upstream binaries and the previous release | On demand and before release |
 
+**[V]** In OCS 0.1.0 (2026-12-29), the [test runner](../src/ocs/internal/runner.py)
+reads [probe.sh](../src/ocs/internal/probe.sh) from the installed OCS package.
+Docker, Podman and the host run the same text with `sh -c` and pass solver
+arguments separately. The probe reports MiniZinc's exit code, leftover process
+count and timestamps on stderr, leaving stdout for the [JSON stream](../src/ocs/internal/output.py).
+The [package tests](../tests/conformance/test_package.py) check that the probe
+stays out of the solver installation.
+
 Conformance cases for each solver, filtered by its declared capabilities:
 
 1. Satisfaction, with the solution checked against the model
@@ -383,7 +483,7 @@ Docker 28 and Podman 4.9 are both [preinstalled on the `ubuntu-24.04` runner](ht
 
 ## Updates
 
-A daily workflow runs `ocs update`, which checks each `[update]` rule and opens one pull request per component. A maintainer adds it to the merge queue, which tests it. Nothing merges automatically.
+In [Phase 3](roadmap.md#phase-3-updates), a daily workflow will run `ocs update` to check upstream releases and open one pull request per component. A maintainer adds it to the merge queue, which tests it. Nothing merges automatically.
 
 - **Stable only.** Pre-releases are skipped by pattern and by GitHub's pre-release flag. OR-Tools 10.0-rc.1 is a live example.
 - **Commit exceptions.** `kind = "commit"` is allowed only with a written reason. Picat's front end is the one current case, because it has no releases.
@@ -442,21 +542,33 @@ First measurement, on 2026-12-23: Docker and Podman built the same recipes on th
 Python with uv drives builds. It is never included in the runtime image.
 
 ```
+uv run pytest                   run unit tests
+uv run ocs licenses             list all licences and verify source archives and licence files
+uv run ocs build                build or reuse all component images
 uv run ocs build gecode         build one component, or reuse it if the key exists
-uv run ocs assemble             build the images and archive
-uv run ocs test --solver gecode run conformance tests on the images
-uv run ocs test --target archive  run them on the unpacked archive
+uv run ocs build cbc minizinc --rebuild  compile both again, CBC first
+uv run ocs assemble             make the images and archive from local component images
+uv run ocs test                 run conformance tests on the existing image
+uv run ocs test gecode          test one solver only
+uv run ocs test --target archive  run the tests on the unpacked archive
 uv run ocs update               check for new upstream versions (from Phase 3 on)
-uv run ocs licenses             list licences and check their hashes
 ```
 
 `--engine docker|podman` selects the container tool. The CLI calls it as a subprocess and does not depend on a daemon API.
+
+**[V]** In OCS 0.1.0 (2026-12-30), [`ocs test`](../src/ocs/test.py) checks
+the solver name and version before looking for the existing package. For
+the default image target it needs both images and the archive. With
+`--target archive`, `--engine docker|podman` selects the archive directory
+without starting the engine. [`just test-all`](../justfile) builds and
+assembles once per engine. It tests both images and the archive in parallel,
+sharing the Podman package between the image and archive tests.
 
 ## Risks
 
 | Risk | Response |
 |---|---|
-| A component's licence is unclear | CI refuses to publish it, unless the maintainer has recorded an exception. The rest of the release goes ahead |
+| A component's licence is unclear | Do not ship it until the licence has been verified at the pinned commit ([rule 2](../AGENTS.md)) |
 | A solver returns wrong answers | Independent solution checks, regression models, and the option to drop a solver from a release |
 | An upstream project goes quiet | The matrix records activity, and sources are mirrored |
 | A new MiniZinc breaks a solver's library, as happened to JaCoP | Conformance tests run every solver on each MiniZinc update |

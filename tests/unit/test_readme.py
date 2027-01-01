@@ -2,7 +2,7 @@
 
 from pathlib import Path
 
-from ocs.manifest import Component, load_components
+from ocs.internal.manifest import Component, load_components
 
 ROOT: Path = Path(__file__).parents[2]
 README: str = (ROOT / "README.md").read_text(encoding="utf-8")

@@ -15,7 +15,7 @@ from inspect import isfunction, signature
 from pathlib import Path
 from typing import cast
 
-from ocs.runner import decode_minizinc_value
+from ocs.internal.output import decode_minizinc_value
 
 from . import arithmetic, counting, graphs, logic, ordering, packing, sets
 

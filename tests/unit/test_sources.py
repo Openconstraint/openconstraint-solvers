@@ -1,53 +1,25 @@
-import hashlib
-import io
-import tarfile
-from collections.abc import Callable
-from io import TextIOWrapper
 from pathlib import Path
 from typing import Unpack
 
 import pytest
-from support import Changes, Server, write, write_toolchain
+from support import LICENSE, Changes, Server, make_tar, sha256, write, write_toolchain
 
 from ocs.cli import main
-from ocs.manifest import (
+from ocs.internal.manifest import (
     Component,
     Source,
     Toolchain,
     load_component,
     load_toolchain,
 )
-from ocs.sources import (
-    SourceError,
-    extract_licenses,
-    fetch,
-    license_problems,
-    source_statement,
+from ocs.internal.sources import SourceError, fetch
+from ocs.internal.verify import license_problems, source_statement, verify_component
+
+ARCHIVE: bytes = make_tar(
+    "demo-1.2.3", {"LICENSE": LICENSE, "third party/x/COPYING": b"Fine.\n", "main.c": b"int x;"}
 )
-
-LICENSE: bytes = b"Do what you like.\n"
-
-
-def sha256(data: bytes) -> str:
-    return hashlib.sha256(data).hexdigest()
-
-
-def archive(files: dict[str, bytes]) -> bytes:
-    buffer: io.BytesIO = io.BytesIO()
-    tar: tarfile.TarFile
-    with tarfile.open(fileobj=buffer, mode="w:gz") as tar:
-        name: str
-        data: bytes
-        for name, data in files.items():
-            info: tarfile.TarInfo = tarfile.TarInfo(f"demo-1.2.3/{name}")
-            info.size = len(data)
-            tar.addfile(info, io.BytesIO(data))
-    return buffer.getvalue()
-
-
-ARCHIVE: bytes = archive(
-    {"LICENSE": LICENSE, "third party/x/COPYING": b"Fine.\n", "main.c": b"int x;"}
-)
+# What a component needs so that its source is this archive.
+PINS: Changes = {"sha256": sha256(ARCHIVE), "license_files": {"LICENSE": sha256(LICENSE)}}
 
 
 @pytest.fixture
@@ -60,30 +32,11 @@ def component(
     tmp_path: Path, server: Server, monkeypatch: pytest.MonkeyPatch, **changes: Unpack[Changes]
 ) -> Component:
     """A component whose one source is the test archive on the local server."""
-    changes = {"sha256": sha256(ARCHIVE), "license_files": {"LICENSE": sha256(LICENSE)}} | changes
-    loaded: Component = load_component(write(tmp_path / "components", **changes))
+    merged: Changes = {**PINS, **changes}
+    loaded: Component = load_component(write(tmp_path / "components", **merged))
     # The loader insists on https, which the local server does not speak.
     object.__setattr__(loaded.sources[0], "url", f"{server.url}/demo.tar.gz")
     return loaded
-
-
-def add_unlicensed_source(path: Path, exception: str | None = None) -> Path:
-    """Give the component at path a second source, which has no licence file."""
-    text: str = f"""
-[[source]]
-name = "extra"
-repo = "https://example.org/extra"
-ref = "main"
-commit = "{"d" * 40}"
-url = "https://example.org/extra.tar.gz"
-sha256 = "{"e" * 64}"
-"""
-    if exception:
-        text += f'license_exception = "{exception}"\n'
-    manifest: TextIOWrapper
-    with (path / "component.toml").open("a") as manifest:
-        manifest.write(text)
-    return path
 
 
 def test_https_is_required(cache: Path, tmp_path: Path) -> None:
@@ -150,13 +103,6 @@ def test_missing_download_is_reported(
     assert not any(cache.iterdir())
 
 
-@pytest.mark.parametrize("lock", [None, "Cargo.lock"])
-def test_source_statement_names_the_crates(tmp_path: Path, lock: str | None) -> None:
-    changes: Changes = {} if lock is None else {"cargo_lock": lock}
-    text: str = source_statement(load_component(write(tmp_path, **changes)))
-    assert ("Rust crates" in text) == (lock is not None)
-
-
 def test_licence_files_are_extracted(
     tmp_path: Path, server: Server, cache: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -166,7 +112,8 @@ def test_licence_files_are_extracted(
     }
     demo: Component = component(tmp_path, server, monkeypatch, license_files=files)
     (demo.dir / "NOTICE").write_text("Thanks.\n")
-    extract_licenses(demo, cache, tmp_path / "licenses")
+    toolchain: Toolchain = load_toolchain(write_toolchain(tmp_path))
+    verify_component(demo, toolchain, cache).write_notices(tmp_path / "licenses/demo")
     found: dict[str, bytes] = {p.relative_to(tmp_path / "licenses").as_posix(): p.read_bytes()
              for p in (tmp_path / "licenses").rglob("*") if p.is_file()}  # fmt: skip
     source: str = found.pop("demo/SOURCE").decode()
@@ -194,36 +141,13 @@ demo v1.2.3
     assert source_statement(demo) == expected
 
 
-def test_source_statement_names_the_exception(tmp_path: Path) -> None:
-    demo: Component = load_component(add_unlicensed_source(write(tmp_path), "nobody answered"))
-    expected: str = f"""\
-demo 1.2.3 was built from the source code listed here. The source code is available
-under the same licences: MIT. Their texts are next to this file.
-This does not apply to sources marked "licence: none".
-
-demo v1.2.3
-  project: https://example.org/demo
-  commit:  {"a" * 40}
-  archive: https://example.org/demo.tar.gz
-  sha256:  {"b" * 64}
-
-extra main
-  project: https://example.org/extra
-  commit:  {"d" * 40}
-  archive: https://example.org/extra.tar.gz
-  sha256:  {"e" * 64}
-  licence: none (nobody answered)
-"""
-    assert source_statement(demo) == expected
-
-
 def test_changed_licence_file_is_reported(
     tmp_path: Path, server: Server, cache: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     demo: Component = component(tmp_path, server, monkeypatch, license_files={"LICENSE": "0" * 64})
     caught: pytest.ExceptionInfo[SourceError]
     with pytest.raises(SourceError) as caught:
-        extract_licenses(demo, cache, tmp_path / "licenses")
+        verify_component(demo, load_toolchain(write_toolchain(tmp_path)), cache)
     part: str
     for part in ("demo", "LICENSE", "0" * 64, sha256(LICENSE)):
         assert part in str(caught.value)
@@ -236,60 +160,32 @@ def test_missing_licence_file_is_reported(
         tmp_path, server, monkeypatch, license_files={"COPYING.txt": "0" * 64}
     )
     with pytest.raises(SourceError, match=r"COPYING\.txt.*not in the archive"):
-        extract_licenses(demo, cache, tmp_path / "licenses")
+        verify_component(demo, load_toolchain(write_toolchain(tmp_path)), cache)
 
 
 def test_license_problems(tmp_path: Path) -> None:
     toolchain: Toolchain = load_toolchain(write_toolchain(tmp_path))
     good: Component = load_component(write(tmp_path, "good"))
     agpl: Component = load_component(write(tmp_path, "agpl", licenses=["MIT", "AGPL-3.0-only"]))
-    unlicensed: Component = load_component(write(tmp_path, "unlicensed", license_files={}))
     assert license_problems(good, toolchain) == []
     assert len(license_problems(agpl, toolchain)) == 1
     assert "AGPL-3.0-only" in license_problems(agpl, toolchain)[0]
-    assert "no licence file" in license_problems(unlicensed, toolchain)[0]
-
-
-def test_exception_replaces_a_licence_file(tmp_path: Path) -> None:
-    toolchain: Toolchain = load_toolchain(write_toolchain(tmp_path))
-    demo: Component = load_component(add_unlicensed_source(write(tmp_path), "nobody answered"))
-    assert license_problems(demo, toolchain) == []
-
-
-def test_other_sources_still_need_a_licence_file(tmp_path: Path) -> None:
-    toolchain: Toolchain = load_toolchain(write_toolchain(tmp_path))
-    path: Path = write(tmp_path, license_files={}, license_exception="nobody answered")
-    demo: Component = load_component(add_unlicensed_source(path))
-    assert license_problems(demo, toolchain) == ["demo: source extra has no licence file"]
 
 
 @pytest.fixture
-def project(tmp_path: Path, server: Server, monkeypatch: pytest.MonkeyPatch) -> Path:
-    """A project in the current directory, whose downloads come from the local server."""
+def project(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """A project whose source is already cached."""
     write_toolchain(tmp_path)
-    real: Callable[[Source, Path], Path] = fetch
-
-    def local_fetch(source: Source, cache: Path) -> Path:
-        object.__setattr__(source, "url", f"{server.url}/demo.tar.gz")
-        return real(source, cache)
-
-    monkeypatch.setattr("ocs.sources.fetch", local_fetch)
+    cache: Path = tmp_path / ".ocs/sources"
+    cache.mkdir(parents=True)
+    (cache / sha256(ARCHIVE)).write_bytes(ARCHIVE)
     monkeypatch.chdir(tmp_path)
     return tmp_path / "components"
 
 
 def add(project: Path, directory: str, **changes: Unpack[Changes]) -> None:
-    good: Changes = {
-        "sha256": sha256(ARCHIVE),
-        "license_files": {"LICENSE": sha256(LICENSE)},
-    }
-    write(project, directory, **(good | changes))
-
-
-def test_licenses_command_lists_licences(project: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    add(project, "alpha", licenses=["MIT", "EPL-2.0"])
-    assert main(["licenses"]) == 0
-    assert "alpha 1.2.3: MIT, EPL-2.0" in capsys.readouterr().out
+    merged: Changes = {**PINS, **changes}
+    write(project, directory, **merged)
 
 
 def test_licenses_command_reports_every_problem(

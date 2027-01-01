@@ -18,6 +18,9 @@ jobs:
   # Runs only if every job above has passed, on both engines.
   publish:
     needs: build-test
+    concurrency:
+      group: publish-components
+      queue: max
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
@@ -44,6 +47,5 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ github.token }}
-      # Refuses a component whose licence is missing or not on the allowlist, and never replaces an
-      # image that is already published.
-      - run: uv run ocs build --push --engine docker
+      # Check all loaded tags, licences and remote manifests before pushing any image.
+      - run: uv run ocs publish --engine docker

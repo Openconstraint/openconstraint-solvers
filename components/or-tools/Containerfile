@@ -5,50 +5,80 @@ ARG JOBS=4
 COPY sources/ /sources/
 COPY files/ /files/
 COPY patches/ /patches/
-# OR-Tools downloads its dependencies, patches them and links them as shared libraries. With our own
-# copies CMake skips the patches, so they are applied here. The two options that ask for shared
-# libraries cannot be set from outside. Without the grep, sed would not notice a changed name.
-# Only parsers of other file formats use RE2. The program does not need them, so both are left out.
-# Without CMAKE_SKIP_RPATH the program would look for libraries in lib/, which solvers do not share.
-# A patch changes parser.yy, so bison generates the parser again.
-RUN for name in or-tools abseil bzip2 protobuf zlib; do \
-      mkdir -p "/src/${name}" \
-      && tar -xzf "/sources/${name}.tar.gz" -C "/src/${name}" --strip-components=1 || exit 1; \
-    done \
- && for patch in abseil:abseil-cpp-20250814.1 bzip2:bzip2 protobuf:protobuf-v33.1 \
-      zlib:ZLIB-v1.3.1; do \
-      patch -d "/src/${patch%%:*}" -p1 --fuzz=0 \
-        < "/src/or-tools/patches/${patch#*:}.patch" || exit 1; \
-    done \
- && for patch in /patches/*.patch; do \
-      patch -d /src/or-tools -p1 --fuzz=0 < "${patch}" || exit 1; \
-    done \
- && (cd /src/or-tools/ortools/flatzinc && bison -t -o parser.tab.cc -d parser.yy) \
- && for option in BUILD_SHARED_LIBS protobuf_BUILD_SHARED_LIBS; do \
-      grep -q "set(${option} ON)" /src/or-tools/cmake/dependencies/CMakeLists.txt \
-      && sed -i "s/set(${option} ON)/set(${option} OFF)/" \
-           /src/or-tools/cmake/dependencies/CMakeLists.txt || exit 1; \
-    done \
- && rm $(grep -rl --include='*.cc' 're2/re2.h' /src/or-tools/ortools) \
- && OR_TOOLS_PATCH=0 cmake -S /src/or-tools -B /build -DCMAKE_BUILD_TYPE=Release \
-      -DCMAKE_INSTALL_PREFIX=/install -DCMAKE_INSTALL_LIBDIR=lib -DCMAKE_SKIP_RPATH=ON \
-      -DCMAKE_EXE_LINKER_FLAGS="-static-libstdc++ -static-libgcc -Wl,--as-needed" \
-      -DBUILD_SHARED_LIBS=OFF -DENABLE_SHARED_LIB=OFF -DENABLE_STATIC_LIB=ON \
-      -DBUILD_CXX=ON -DBUILD_FLATZINC=ON -DBUILD_MATH_OPT=OFF \
-      -DBUILD_SAMPLES=OFF -DBUILD_EXAMPLES=OFF -DBUILD_TESTING=OFF \
-      -DUSE_COINOR=OFF -DUSE_CPLEX=OFF -DUSE_GLPK=OFF -DUSE_GUROBI=OFF -DUSE_HIGHS=OFF \
-      -DUSE_PDLP=OFF -DUSE_SCIP=OFF -DUSE_XPRESS=OFF \
-      -DBUILD_DEPS=ON -DFETCHCONTENT_FULLY_DISCONNECTED=ON \
-      -DFETCHCONTENT_SOURCE_DIR_ABSL=/src/abseil \
-      -DFETCHCONTENT_SOURCE_DIR_BZIP2=/src/bzip2 \
-      -DFETCHCONTENT_SOURCE_DIR_EIGEN3=/files/eigen \
-      -DFETCHCONTENT_SOURCE_DIR_PROTOBUF=/src/protobuf \
-      -DFETCHCONTENT_SOURCE_DIR_RE2=/files/re2 \
-      -DFETCHCONTENT_SOURCE_DIR_ZLIB=/src/zlib \
- && cmake --build /build -j "${JOBS}" --target fzn \
- && install -D -t /tree/bin /build/bin/fzn-cp-sat && strip /tree/bin/fzn-cp-sat \
- && install -D -m 644 -t /tree/share/minizinc/solvers /build/cp-sat.msc \
- && install -D -m 644 -t /tree/share/minizinc/cp-sat /src/or-tools/ortools/flatzinc/mznlib/*.mzn
+
+# Extract, build and install in one layer so the source and build trees stay out of the cache.
+RUN set -eux; \
+    extract_sources() { \
+        for name in or-tools abseil bzip2 protobuf zlib; do \
+            mkdir -p "/src/$name"; \
+            tar -xzf "/sources/$name.tar.gz" -C "/src/$name" --strip-components=1; \
+        done; \
+    }; \
+    apply_patch() { \
+        patch -d "$1" -p1 --fuzz=0 < "$2"; \
+    }; \
+    # CMake skips OR-Tools' dependency patches when we supply local sources.
+    patch_dependencies() { \
+        apply_patch /src/abseil /src/or-tools/patches/abseil-cpp-20250814.1.patch; \
+        apply_patch /src/bzip2 /src/or-tools/patches/bzip2.patch; \
+        apply_patch /src/protobuf /src/or-tools/patches/protobuf-v33.1.patch; \
+        apply_patch /src/zlib /src/or-tools/patches/ZLIB-v1.3.1.patch; \
+    }; \
+    patch_or_tools() { \
+        for file in /patches/*.patch; do \
+            apply_patch /src/or-tools "$file"; \
+        done; \
+        # Patch 05 changes parser.yy. Regenerate the FlatZinc parser before compiling.
+        (cd /src/or-tools/ortools/flatzinc && bison -t -o parser.tab.cc -d parser.yy); \
+    }; \
+    # OR-Tools forces both settings on. Check each before editing it.
+    use_static_dependencies() { \
+        settings=/src/or-tools/cmake/dependencies/CMakeLists.txt; \
+        for option in BUILD_SHARED_LIBS protobuf_BUILD_SHARED_LIBS; do \
+            grep -q "set($option ON)" "$settings"; \
+            sed -i "s/set($option ON)/set($option OFF)/" "$settings"; \
+        done; \
+    }; \
+    # Only parsers for formats other than FlatZinc need RE2.
+    remove_re2_parsers() { \
+        grep -rl --include='*.cc' 're2/re2.h' /src/or-tools/ortools > /src/re2-files; \
+        while IFS= read -r file; do \
+            rm -- "$file"; \
+        done < /src/re2-files; \
+    }; \
+    # CMAKE_SKIP_RPATH keeps the solver from looking for libraries in a shared lib/ directory.
+    configure_build() { \
+        OR_TOOLS_PATCH=0 cmake -S /src/or-tools -B /build -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_INSTALL_PREFIX=/install -DCMAKE_INSTALL_LIBDIR=lib -DCMAKE_SKIP_RPATH=ON \
+            -DCMAKE_EXE_LINKER_FLAGS="-static-libstdc++ -static-libgcc -Wl,--as-needed" \
+            -DBUILD_SHARED_LIBS=OFF -DENABLE_SHARED_LIB=OFF -DENABLE_STATIC_LIB=ON \
+            -DBUILD_CXX=ON -DBUILD_FLATZINC=ON -DBUILD_MATH_OPT=OFF \
+            -DBUILD_SAMPLES=OFF -DBUILD_EXAMPLES=OFF -DBUILD_TESTING=OFF \
+            -DUSE_COINOR=OFF -DUSE_CPLEX=OFF -DUSE_GLPK=OFF -DUSE_GUROBI=OFF -DUSE_HIGHS=OFF \
+            -DUSE_PDLP=OFF -DUSE_SCIP=OFF -DUSE_XPRESS=OFF \
+            -DBUILD_DEPS=ON -DFETCHCONTENT_FULLY_DISCONNECTED=ON \
+            -DFETCHCONTENT_SOURCE_DIR_ABSL=/src/abseil \
+            -DFETCHCONTENT_SOURCE_DIR_BZIP2=/src/bzip2 \
+            -DFETCHCONTENT_SOURCE_DIR_EIGEN3=/files/eigen \
+            -DFETCHCONTENT_SOURCE_DIR_PROTOBUF=/src/protobuf \
+            -DFETCHCONTENT_SOURCE_DIR_RE2=/files/re2 \
+            -DFETCHCONTENT_SOURCE_DIR_ZLIB=/src/zlib; \
+    }; \
+    install_solver() { \
+        install -D -t /tree/bin /build/bin/fzn-cp-sat; \
+        strip /tree/bin/fzn-cp-sat; \
+        install -D -m 644 -t /tree/share/minizinc/solvers /build/cp-sat.msc; \
+        install -D -m 644 -t /tree/share/minizinc/cp-sat /src/or-tools/ortools/flatzinc/mznlib/*.mzn; \
+    }; \
+    extract_sources; \
+    patch_dependencies; \
+    patch_or_tools; \
+    use_static_dependencies; \
+    remove_re2_parsers; \
+    configure_build; \
+    cmake --build /build -j "$JOBS" --target fzn; \
+    install_solver; \
+    rm -rf /src /build
 
 FROM scratch
 COPY --from=build /tree/ /tree/

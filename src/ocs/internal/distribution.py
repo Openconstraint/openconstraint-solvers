@@ -123,7 +123,10 @@ def write_manifest(project: Project, tree: Path, version: str) -> None:
 
 
 def write_archive(tree: Path, dest: Path, top: str) -> None:
-    """Write a .tar.gz that depends only on the names, contents and executable bits."""
+    """Write a .tar.gz that depends only on the names, contents and executable bits.
+
+    dest appears only when it is complete: an archive cut short can still be readable.
+    """
 
     def normalise(info: tarfile.TarInfo) -> tarfile.TarInfo:
         info.uid = info.gid = info.mtime = 0
@@ -132,18 +135,23 @@ def write_archive(tree: Path, dest: Path, top: str) -> None:
         return info
 
     dest.parent.mkdir(parents=True, exist_ok=True)
-    file: BufferedWriter
-    compressed: gzip.GzipFile
-    tar: tarfile.TarFile
-    with (
-        dest.open("wb") as file,
-        gzip.GzipFile(filename="", mode="wb", fileobj=file, mtime=0) as compressed,
-        tarfile.open(fileobj=compressed, mode="w") as tar,
-    ):
-        path: Path
-        for path in [tree, *sorted(tree.rglob("*"))]:
-            name: str = Path(top, path.relative_to(tree)).as_posix()
-            tar.add(path, name, recursive=False, filter=normalise)
+    partial: Path = dest.with_name(f"{dest.name}.part")
+    try:
+        file: BufferedWriter
+        compressed: gzip.GzipFile
+        tar: tarfile.TarFile
+        with (
+            partial.open("wb") as file,
+            gzip.GzipFile(filename="", mode="wb", fileobj=file, mtime=0) as compressed,
+            tarfile.open(fileobj=compressed, mode="w") as tar,
+        ):
+            path: Path
+            for path in [tree, *sorted(tree.rglob("*"))]:
+                name: str = Path(top, path.relative_to(tree)).as_posix()
+                tar.add(path, name, recursive=False, filter=normalise)
+        partial.replace(dest)
+    finally:
+        partial.unlink(missing_ok=True)
 
 
 def runtime_image(version: str) -> str:

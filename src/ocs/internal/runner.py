@@ -120,7 +120,7 @@ class TreeTarget:
         data: str | None = None,
         term_after: float | None = None,
     ) -> Result:
-        hidden: tuple[str, ...] = ("MZN_SOLVER_PATH", "LD_LIBRARY_PATH")
+        hidden: tuple[str, ...] = ("MZN_SOLVER_PATH", "MZN_STDLIB_DIR", "LD_LIBRARY_PATH")
         env: dict[str, str] = {key: value for key, value in os.environ.items() if key not in hidden}
         env |= _probe_environment(term_after)
         env["OCS_MINIZINC"] = str(self.minizinc)

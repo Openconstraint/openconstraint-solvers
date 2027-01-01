@@ -2,9 +2,9 @@ import hashlib
 import json
 import os
 import tarfile
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from pathlib import Path
-from typing import TypedDict
+from typing import IO, TypedDict
 
 import pytest
 from support import FakeContainerEngine, files_in, use_engine
@@ -154,6 +154,30 @@ def test_archive_owner_and_modes(tmp_path: Path) -> None:
         "top/share/data": 0o644,
     }
     assert members["top/bin/link"].linkname == "run"
+
+
+def test_interrupted_archive_keeps_the_old_one(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    source: Path = sample(tmp_path)
+    archive: Path = tmp_path / "dist" / "x.tar.gz"
+    write_archive(source, archive, "top")
+    before: bytes = archive.read_bytes()
+    add_file: Callable[[tarfile.TarFile, tarfile.TarInfo, IO[bytes] | None], None]
+    add_file = tarfile.TarFile.addfile
+
+    def interrupt(
+        tar: tarfile.TarFile, info: tarfile.TarInfo, file: IO[bytes] | None = None
+    ) -> None:
+        if info.name == "top/share/data":
+            raise KeyboardInterrupt
+        add_file(tar, info, file)
+
+    monkeypatch.setattr(tarfile.TarFile, "addfile", interrupt)
+    with pytest.raises(KeyboardInterrupt):
+        write_archive(source, archive, "top")
+    assert list(archive.parent.iterdir()) == [archive]
+    assert archive.read_bytes() == before
 
 
 class Manifest(TypedDict):

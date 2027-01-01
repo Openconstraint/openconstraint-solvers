@@ -14,21 +14,26 @@ class ParsedOutput(NamedTuple):
 
 
 def decode_minizinc_value(value: object) -> object:
-    """Turn MiniZinc's {"set": [[4, 5], 7]} into {4, 5, 7}, at any depth."""
+    """Turn MiniZinc's {"set": [[4, 5], 7]} into {4, 5, 7}, at any depth.
+
+    An enum value such as {"e": "A"} stays a dict, but in a set it becomes its JSON text.
+    """
     if isinstance(value, list):
         return [decode_minizinc_value(item) for item in value]
     if not isinstance(value, dict):
         return value
     if value.keys() != {"set"}:
         return {key: decode_minizinc_value(item) for key, item in value.items()}
-    members: set[int] = set()
-    item: int | list[int]
+    members: set[int | str] = set()
+    item: int | list[int] | dict[str, object]
     low: int
     high: int
     for item in value["set"]:
         if isinstance(item, list):
             low, high = item  # a range: anything but a pair raises ValueError
             members.update(range(low, high + 1))
+        elif isinstance(item, dict):
+            members.add(json.dumps(item, sort_keys=True))
         else:
             members.add(item)
     return members

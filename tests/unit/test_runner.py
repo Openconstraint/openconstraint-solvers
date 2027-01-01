@@ -77,11 +77,21 @@ def test_unexpected_lines_are_kept(line: str) -> None:
         ({"set": [1, 3]}, {1, 3}),
         ({"set": [[4, 5], 7]}, {4, 5, 7}),
         ({"set": []}, set()),
+        # enum values: a name, a constructor call, and a member of an anonymous enum
+        ({"set": [{"e": "A"}, {"e": "B"}]}, {'{"e": "A"}', '{"e": "B"}'}),
+        (
+            {"set": [{"c": "X", "e": {"e": "A"}}, {"c": "Y", "e": {"e": "A"}}]},
+            {'{"c": "X", "e": {"e": "A"}}', '{"c": "Y", "e": {"e": "A"}}'},
+        ),
+        (
+            {"set": [{"i": 1, "e": "N"}, {"e": "N", "i": 2}]},
+            {'{"e": "N", "i": 1}', '{"e": "N", "i": 2}'},
+        ),
         ({"s": [{"set": [1]}, {"set": [[2, 4]]}], "x": 1.5}, {"s": [{1}, {2, 3, 4}], "x": 1.5}),
     ],
 )
 def test_decode_minizinc_value(
-    value: dict[str, object], expected: set[int] | dict[str, object]
+    value: dict[str, object], expected: set[int] | set[str] | dict[str, object]
 ) -> None:
     assert decode_minizinc_value(value) == expected
 
@@ -161,10 +171,11 @@ def test_command_line_and_environment(
     fake: FakeSolve, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setenv("MZN_SOLVER_PATH", "/somewhere")
+    monkeypatch.setenv("MZN_STDLIB_DIR", "/another/share/minizinc")
     monkeypatch.setenv("LD_LIBRARY_PATH", "/elsewhere")
     result: Result = fake("""
         printf '%s\\n' "$@"
-        echo "path=$MZN_SOLVER_PATH$LD_LIBRARY_PATH"
+        echo "path=$MZN_SOLVER_PATH$MZN_STDLIB_DIR$LD_LIBRARY_PATH"
         echo "home has $(ls -A "$HOME" | wc -l) files"
     """)
     assert result.bad_lines == [

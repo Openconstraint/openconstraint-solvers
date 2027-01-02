@@ -71,6 +71,14 @@ DETECTED_BY: dict[str, tuple[str, ...]] = {
         "test_solution_set[choco-word_order/longer_unsat.json]",
         "test_solution_set[choco-word_order/prefix.json]",
     ),
+    "choco/patches/12-lex2-in-condition.patch": (
+        "test_solution_set[choco-balanced_grid/2x4.json]",
+        "test_solution_set[choco-balanced_grid/3x3.json]",
+        "test_solution_set[choco-balanced_grid/one_column_unsat.json]",
+        "test_solution_set[choco-sorted_grid/binary.json]",
+        "test_solution_set[choco-sorted_grid/tall_strict.json]",
+        "test_solution_set[choco-sorted_grid/wide.json]",
+    ),
     "chuffed/patches/01-round-division-towards-zero.patch": (
         "test_solution_set[chuffed-quotient/negative_mod.json]",
         "test_all_solutions[chuffed-division_neg_divisor-fixed]",

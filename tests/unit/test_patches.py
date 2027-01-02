@@ -52,6 +52,13 @@ DETECTED_BY: dict[str, tuple[str, ...]] = {
         "test_solution_set[choco-interview_slots/strict_empty.json]",
     ),
     "choco/patches/07-order-of-sets.patch": ("test_solution_set[choco-earlier_team/strict.json]",),
+    "choco/patches/08-among.patch": (
+        "test_solution_set[choco-colour_count/duplicates.json]",
+        "test_solution_set[choco-ticket_numbers/closed.json]",
+        "test_solution_set[choco-ticket_numbers/issued.json]",
+        "test_solution_set[choco-ticket_numbers/no_repeats_unsat.json]",
+        "test_solution_set[choco-ticket_numbers/open.json]",
+    ),
     "chuffed/patches/01-round-division-towards-zero.patch": (
         "test_solution_set[chuffed-quotient/negative_mod.json]",
         "test_all_solutions[chuffed-division_neg_divisor-fixed]",

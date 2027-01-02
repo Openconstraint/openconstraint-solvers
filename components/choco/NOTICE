@@ -12,6 +12,7 @@ libraries that are not in this package.
 06-strict-disjunctive.patch: disjunctive_strict does not lose solutions if a task can start before
 0.
 07-order-of-sets.patch: comparing two sets does not lose solutions.
+08-among.patch: the number in among can be a variable.
 
 The package starts Choco with its own script, bin/fzn-choco, and not with the one of its authors.
 

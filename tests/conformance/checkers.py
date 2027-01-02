@@ -135,7 +135,7 @@ def _is_number_close_to(value: object, expected: float) -> bool:
 # For minimisation, return the cost of the assignment, or None if it is infeasible.
 def evaluate_tsp_solution(solution: Mapping[str, object]) -> int | None:
     successor: object = solution["successor"]
-    if not _is_integer_sequence_in_domain(values=successor, size=5, domain=range(1, 6)):
+    if not _is_integer_sequence_in_domain(successor, 5, range(1, 6)):
         return None
     distance: list[list[int]] = [
         [0, 2, 7, 5, 4],
@@ -188,7 +188,7 @@ def evaluate_job_shop_solution(solution: Mapping[str, object]) -> int | None:
         return None
     machine: tuple[int, ...]
     for machine in ((0, 3, 4), (1, 2, 5)):
-        order: list[int] = sorted(machine, key=lambda i: start[i])
+        order: list[int] = sorted(machine, key=start.__getitem__)
         if any(end[i] > start[j] for i, j in pairwise(order)):
             return None
     return max(end)
@@ -229,7 +229,7 @@ def evaluate_negative_optimum_solution(solution: Mapping[str, object], sign: int
         and _is_integer_in_domain(rest, range(-3, 4))
     ):
         return None
-    if double != 2 * x or rest != sign * x:
+    if 2 * x != double or sign * x != rest:
         return None
     return 2 * rest + sign * double
 
@@ -242,7 +242,7 @@ def evaluate_signed_choice_solution(
     if not (
         _is_integer_in_domain(step, range(-2, len(values) - 2))
         and _is_integer_in_domain(value, range(min(values), max(values) + 1))
-        and value == values[step + 2]
+        and values[step + 2] == value
     ):
         return None
     return step_weight * step + value_weight * value

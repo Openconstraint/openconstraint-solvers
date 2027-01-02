@@ -14,7 +14,7 @@ WORKFLOW: Path = Path(__file__).parents[2] / ".github" / "workflows" / "base-ima
 
 class Step(TypedDict):
     name: str
-    env: dict[str, object]
+    env: dict[str, str | int | float]
     run: str
 
 

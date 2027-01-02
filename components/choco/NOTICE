@@ -23,6 +23,7 @@ stopping the solver.
 15-lex2.patch: lex2 and strict_lex2 sort the columns too, and accept every matrix.
 16-areas-in-diffn.patch: large areas in diffn do not overflow.
 17-tasks-without-duration.patch: cumulative does not lose solutions if a task can have no duration.
+18-if-then-else.patch: if-then-else does not accept wrong results.
 
 The package starts Choco with its own script, bin/fzn-choco, and not with the one of its authors.
 

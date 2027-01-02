@@ -11,7 +11,7 @@ from pathlib import Path
 ROOT: Path = Path(__file__).parents[2]
 
 # We saw each of these tests fail on a build without the patch, or without one of its changes where
-# a comment says so: on 2027-01-02 for bounds-in-a-gap, fixed-variable-in-diagram,
+# a comment says so: on 2027-01-02 for Choco, bounds-in-a-gap, fixed-variable-in-diagram,
 # forgotten-negation, open-sign-of-sum and the second test of espresso-without-bits, on 2027-01-01
 # for Huub, Pumpkin, SCIP, Chuffed 10 to 12 and the two scip-cumulative patches, and on 2026-12-25
 # or 2026-12-26 for the others.
@@ -34,6 +34,15 @@ DETECTED_BY: dict[str, tuple[str, ...]] = {
     "choco/patches/03-count-different-solutions.patch": (
         "test_choco_stops_at_the_number_of_solutions[-n 15]",
         "test_choco_stops_at_the_number_of_solutions[-n 15 -f]",
+    ),
+    "choco/patches/04-arg-min-max.patch": (
+        "test_solution_set[choco-first_index/four.json]",
+        "test_solution_set[choco-first_index/negative.json]",
+        "test_solution_set[choco-first_index/zero.json]",
+        "test_solution_set[choco-first_match/both.json]",
+        "test_solution_set[choco-first_match/negative.json]",
+        "test_solution_set[choco-long_jump/negative.json]",
+        "test_solution_set[choco-long_jump/offset.json]",
     ),
     "chuffed/patches/01-round-division-towards-zero.patch": (
         "test_solution_set[chuffed-quotient/negative_mod.json]",

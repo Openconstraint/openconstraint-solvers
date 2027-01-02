@@ -332,6 +332,42 @@ def evaluate_loading_dock_solution(solution: Mapping[str, object]) -> float | No
     return 3 * second + 3 * third - first
 
 
+def evaluate_empty_seats_solution(solution: Mapping[str, object]) -> float | None:
+    empty: object = solution["empty"]
+    first: object = solution["first"]
+    second: object = solution["second"]
+    extra: object = solution["extra"]
+    if not (
+        _is_integer_in_domain(empty, range(2))
+        and _is_integer_in_domain(first, range(2))
+        and _is_integer_in_domain(second, range(2))
+        and _is_integer_in_domain(extra, range(2))
+        and first + second + empty == 2
+    ):
+        return None
+    return -2 * empty - 2 * first - second - 2 * extra
+
+
+def evaluate_early_start_solution(solution: Mapping[str, object]) -> float | None:
+    day: object = solution["day"]
+    helpers: object = solution["helpers"]
+    hours: object = solution["hours"]
+    bonus: object = solution["bonus"]
+    early: object = solution["early"]
+    late: object = solution["late"]
+    if not (
+        _is_integer_in_domain(day, range(1, 3))
+        and _is_integer_in_domain(helpers, range(3))
+        and _is_integer_in_domain(hours, range(1, 5))
+        and _is_integer_in_domain(bonus, range(2))
+        and _is_integer_in_domain(early, range(2))
+        and _is_integer_in_domain(late, range(2))
+        and early == (1 if day == 1 else 0)
+    ):
+        return None
+    return -day - 2 * helpers - hours + 2 * bonus - 2 * early - late
+
+
 # By model: the objective value of a solution, or None if it is wrong. It takes the data.
 OBJECTIVES: dict[str, Callable[..., float | None]] = {
     "tsp": evaluate_tsp_solution,
@@ -345,6 +381,8 @@ OBJECTIVES: dict[str, Callable[..., float | None]] = {
     "unbounded_profit": evaluate_unbounded_profit_solution,
     "night_shifts": evaluate_night_shifts_solution,
     "loading_dock": evaluate_loading_dock_solution,
+    "empty_seats": evaluate_empty_seats_solution,
+    "early_start": evaluate_early_start_solution,
     "search_strategy_opt": evaluate_search_strategy_solution,
     "float_bound_opt": evaluate_float_bound_solution,
     "float_objective": evaluate_float_objective_solution,
@@ -397,6 +435,10 @@ OPTIMA: dict[str, tuple[CaseData, float | None]] = {
     "night_shifts": (CaseData(), -3),
     # SCIP proved 0: it took the objective of a start that it replaced by another one for 0.
     "loading_dock": (CaseData(), 2),
+    # Picat SAT stopped at -5, because a step of its search failed on a variable that was fixed.
+    "empty_seats": (CaseData(), -6),
+    # Picat SAT found -1, and then printed a solution with the value -8 as the optimum.
+    "early_start": (CaseData(), -1),
     # The strategy is the data, and test_search_strategy_optimisation gives it.
     "search_strategy_opt": (CaseData(), 4),
     # CP-SAT must refuse the float variable, not take it for the objective and drop its bounds.

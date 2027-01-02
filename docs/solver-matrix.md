@@ -580,6 +580,7 @@ Picat SAT 4.0#1 gives wrong solutions, and 4.0#4 can crash, in the search for an
 - **4.0#1:** with the values `[-2, 4, -1, 1]` to choose from, it said that the last one is -1 instead of 1, and called this the optimum **[T]**. This happens without our patches too **[T]**. 4.0#4 is right. We do not know the exact cause: the archive has only bytecode.
 - **4.0#4:** when no better value was left, the engine stopped with a segmentation fault, after the last solution and before `==========`, so MiniZinc reported an error **[T]**. The engine asks Espresso for the clauses of a number with 0 bits. The vector of its bits is then the atom `{}`, and [`c_call_espresso`](https://github.com/picat-lang/Picat/blob/05816b3ec203a025788d95fc58446cc975d32689/emu/espresso_bp.c#L40) reads it as a structure **[V]**. We have not reported this upstream yet.
 - **What we do:** use 4.0#4 with [`espresso-without-bits.patch`](../components/picat/patches/espresso-without-bits.patch). A number with 0 bits is 0, so the answer is known without Espresso.
+- **Until 2027-01-02** our patch had an error of its own. If 0 was not one of the values, `c_call_espresso` failed, and Picat SAT said `UNSATISFIABLE`. That is wrong if the number is a part of a condition, which is then only false. It happened when propagation fixed all variables of a condition before it was encoded. Now the patch returns the empty clause, which is right in both cases **[T]**. The `fixed_switches` model covers this.
 - **Correctness:** the `signed_choice` cases of `test_optimum`. On 900 small random models with a choice from negative numbers, 600 with `pow` and 520 with linear equations it gave the answers that we calculated by brute force **[T]**.
 
 Remove the patch when a version has a fix.
@@ -645,6 +646,25 @@ Picat SAT 4.0#4 can report a wrong optimum when a variable can be negative. Foun
 - **Correctness:** the `negative_optimum` cases of `test_optimum`. Of the 600 small random models in which we first saw the error, the build without the fix got 18 wrong, and the one with it none. On 2,000 others with linear equations and conditions our build gave the optimum that we calculated by brute force, or said correctly that there is no solution. Without the fix, 10 were wrong **[T]**.
 
 Remove the script when a release has a fix.
+
+### Picat SAT and small sums
+
+Picat SAT 4.0#4 gives wrong solutions and wrong optima on small models with 0/1 variables. Three errors in the engine cause this. The first was found on 2027-01-01 with the models for Huub, the others on 2027-01-02. All three are patched in our build since 2027-01-02. We have not reported them upstream yet.
+
+- **What went wrong:** `count([x, y], 0) = x` has no solution if `y` cannot be 0, but Picat SAT found two. With an objective, the search stopped too early and said `==========`. In `early_start` it even printed a worse solution after the best one **[T]**.
+- **When:** the wrong optima need an objective. Picat SAT searches for the optimum in steps, and each step limits the objective to a smaller range and encodes the constraints again. In these steps, variables become fixed that were open before **[T]**.
+- **Cause:** the archive has only the bytecode of all these predicates, in `emu/picat_bc.h` **[T]**.
+
+| Script | Cause **[T]** | Test |
+|---|---|---|
+| [`forgotten-negation`](../components/picat/patches/forgotten-negation.sed) | For `b <-> (x = 0)` with `x` from 0 to 1, `sat_break_reif_arith_constr` notes that `b` is the negation of `x`, and drops the condition. Nothing looks at the note if `b` and `x` are the same variable, or if a later step fixes both. The script keeps the condition too | `number_rules/count_unsat` |
+| [`fixed-variable-in-diagram`](../components/picat/patches/fixed-variable-in-diagram.sed) | `gcb_bit_nums` and `gcb` write a small sum as clauses, and fail if a later constraint has fixed one of its variables. The step then counts as "no better solution" | `empty_seats` |
+| [`open-sign-of-sum`](../components/picat/patches/open-sign-of-sum.sed) | For `y = x + c` with positive `x` and `c`, `sat_gen_cls_add_cvv_aux` compares only the absolute values. If the domain of `y` still has negative values, `-y` is accepted too | `early_start` |
+
+- **What we do:** the three scripts change the bytecode without changing its length. The recipe checks the result by its SHA-256.
+- **Correctness:** each of the three tests fails on a build without its script **[T]**. On 400,000 small random programs for the `picat` command, about 30% of them with an objective and about half without a solution, and on 6,000 such MiniZinc models, the engine with all patches gave the answers that we calculated by brute force. On the first 200,000 programs, the engine without the changes of 2027-01-02 got 373 wrong **[T]**.
+
+Remove each script when a release has a fix.
 
 ## Picat CP
 
@@ -887,7 +907,7 @@ The [Python reference](../tests/conformance/brute_force/) enumerates the solutio
 
 The [conformance tests](../tests/conformance/test_correctness.py) compare complete solution sets on Gecode, Chuffed, CP-SAT, Pumpkin, Huub and both Picat front ends. CBC, HiGHS and SCIP must return one valid solution or prove infeasibility. The float models use quarter or half units. Solvers without float support must reject them or return `UNKNOWN` without a solution. CP-SAT must solve `whole_price`, in which each float is equal to an integer. The tests also check the diagnostic for a regular expression without built-in Gecode, unequal lengths in MIP `lex_lesseq`, and reified Gecode `cumulatives` **[T]**.
 
-With the [pinned versions](#pins), our builds of 2026-12-27, of 2026-12-28 for Pumpkin and of 2027-01-01 for Huub, SCIP, Chuffed and Pumpkin's patch, have [known failures](../tests/conformance/known_failures.py) in 76 solver and instance combinations across 39 instances, 9 of them on CP-SAT, 12 on Pumpkin and 4 on Huub. Of the 76, 37 returned incorrect or incomplete answers, 13 reported false infeasibility, 9 returned `UNKNOWN` and 17 reported a solver error. Several solvers share the same MiniZinc translation: 4 of CP-SAT's 9 and all 4 of Huub's come from it **[T]**. Models without instance files are counted separately. CP-SAT returns `UNKNOWN` for three models that use `mod` with a potentially negative divisor, and [prints one cost wrongly](#cp-sat-and-float-variables). The search-strategy models (`search_strategy` and `search_strategy_opt`, with 44 satisfaction and 11 optimisation strategies) have known failures only on [Pumpkin](#pumpkins-known-issues) **[T]**.
+With the [pinned versions](#pins), our builds of 2026-12-27, of 2026-12-28 for Pumpkin, of 2027-01-01 for Huub, SCIP, Chuffed and Pumpkin's patch, and of 2027-01-02 for Picat SAT, have [known failures](../tests/conformance/known_failures.py) in 75 solver and instance combinations across 38 instances, 9 of them on CP-SAT, 12 on Pumpkin and 4 on Huub. Of the 75, 36 returned incorrect or incomplete answers, 13 reported false infeasibility, 9 returned `UNKNOWN` and 17 reported a solver error. Several solvers share the same MiniZinc translation: 4 of CP-SAT's 9 and all 4 of Huub's come from it **[T]**. Models without instance files are counted separately. CP-SAT returns `UNKNOWN` for three models that use `mod` with a potentially negative divisor, and [prints one cost wrongly](#cp-sat-and-float-variables). The search-strategy models (`search_strategy` and `search_strategy_opt`, with 44 satisfaction and 11 optimisation strategies) have known failures only on [Pumpkin](#pumpkins-known-issues) **[T]**.
 
 | Configuration | Examples reproduced on 2026-12-24, on 2026-12-25 for CP-SAT and the later regression cases, and on 2027-01-01 for the cases that came with Huub **[T]** |
 |---|---|
@@ -895,7 +915,7 @@ With the [pinned versions](#pins), our builds of 2026-12-27, of 2026-12-28 for P
 | CP-SAT | See the [table of its errors](#cp-sat-and-its-flatzinc-front-end). `quotient/negative_mod` isolates `mod` while `quotient/mixed_div` passes. |
 | CBC, HiGHS, SCIP | A subcircuit accepts town 3 in a graph of two towns. MiniZinc aborted on the optional Boolean implication in `optional_switch` until the [patch](#minizinc-and-optional-values-sets-and-floats) of 2026-12-25. |
 | SCIP | `column_order/binary` returns columns in the wrong order. `team_starts/no_staff_unsat` and `night_shifts` accepted a `cumulative` that is overloaded before time 0, `team_starts/understaffed_unsat` and `repeated_team` ended in an error, `loading_dock` got a wrong optimum and `follow_up` never ended, until [our patches](#scip-and-cumulative) of 2027-01-01. |
-| Picat SAT | `van_loads/zero_based` assigns both parcels to van 1 and reports the load in van 0. `optional_trip/two_towns` loses both solutions. `number_rules/count_unsat` accepts `count([x, y], 0) = x`, which has no solution. |
+| Picat SAT | `van_loads/zero_based` assigns both parcels to van 1 and reports the load in van 0. `optional_trip/two_towns` loses both solutions. `number_rules/count_unsat` accepted `count([x, y], 0) = x`, which has no solution, until [our scripts](#picat-sat-and-small-sums) of 2027-01-02. |
 | Gecode | `mailing_list/outside` loses four solutions. `set_order/singletons` puts `{2}` before `{1}`. `long_jump/negative` fails on negative indexes in `arg_min`/`arg_max`. `float_trend/half_units` and `float_ranking/two_scores` returned wrong answers on equal floats until the [patch](#gecode-and-float-conditions) of 2026-12-26. Restart annotations looped after one solution under `-a` until the [patch](#gecode-and-restarts) of 2026-12-25. |
 | Chuffed | `water_supply/directed_tree` selects the wrong root. `powers/positive` lost `(3, 1, 3)` until the [patch](#chuffed-and-powers) of 2026-12-25, and `powers/signed` stopped with an error until the second patch there. `indomain_middle` and `indomain_random` stopped with an error until [another](#chuffed-and-value-choices). `disjunctive_strict` with a duration of 0, `regular` over one variable and an `element` without a possible value failed until [three patches](#chuffed-and-crashes-on-small-constraints) of 2027-01-01. |
 | Both Picat front ends, Chuffed and Pumpkin | `excluded_price/fixed` leaves a test declaration in FlatZinc. Chuffed and Pumpkin report an error, and both Picat front ends return `UNKNOWN`. |

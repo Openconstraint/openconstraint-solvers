@@ -413,6 +413,35 @@ def test_signed_choice_optimum(name: str) -> None:
     )
 
 
+def test_empty_seats_optimum() -> None:
+    names: tuple[str, ...] = ("empty", "first", "second", "extra")
+    values: dict[tuple[int, ...], float | None] = {
+        seats: checkers.evaluate_empty_seats_solution(dict(zip(names, seats, strict=True)))
+        for seats in product(range(2), repeat=4)
+    }
+    best: float = min(value for value in values.values() if value is not None)
+    assert best == checkers.OPTIMA["empty_seats"][1] == -6
+    assert [seats for seats, value in values.items() if value == best] == [(1, 1, 0, 1)]
+    assert values[1, 0, 1, 1] == -5
+    assert values[1, 1, 1, 1] is None
+
+
+def test_early_start_optimum() -> None:
+    names: tuple[str, ...] = ("day", "helpers", "hours", "bonus", "early", "late")
+    plans: Iterator[tuple[int, ...]] = product(
+        range(1, 3), range(3), range(1, 5), range(2), range(2), range(2)
+    )
+    values: dict[tuple[int, ...], float | None] = {
+        plan: checkers.evaluate_early_start_solution(dict(zip(names, plan, strict=True)))
+        for plan in plans
+    }
+    best: float = max(value for value in values.values() if value is not None)
+    assert best == checkers.OPTIMA["early_start"][1] == -1
+    assert [plan for plan, value in values.items() if value == best] == [(2, 0, 1, 1, 0, 0)]
+    assert values[1, 2, 3, 1, 1, 0] == -8
+    assert values[1, 0, 1, 1, 0, 0] is None
+
+
 def test_search_strategy_optimum() -> None:
     values: dict[tuple[int, ...], int | None] = {
         x: checkers.evaluate_search_strategy_solution({"x": list(x)})

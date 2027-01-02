@@ -21,7 +21,7 @@ RUN for name in picat fzn-picat; do \
  && sed -i 's/ -DFANN_NO_DLL -DFANN$//' Makefile.linux64 \
  && sed -i 's/ fann[a-z_]*\.o//g' common.mak \
  && for script in /patches/*.sed; do sed -i -f "${script}" picat_bc.h || exit 1; done \
- && echo "13a36453a1862e6af2c09014fb19d1d35b05a8163adb0ef64d1cadd972eed8ae  picat_bc.h" \
+ && echo "770ab2a36c7317dbf7a2f557212d9ca7fbf5d8624d3b4d0889a41c750f7b1ecc  picat_bc.h" \
       | sha256sum -c - \
  && make -f Makefile.linux64 -j "${JOBS}" \
       LFLAGS="-static-libstdc++ -static-libgcc -Wl,--as-needed -lm -lpthread" \

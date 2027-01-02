@@ -180,6 +180,16 @@ def number_rules(
             yield {"x": x, "y": y}
 
 
+def fixed_switches(highest: int) -> Iterator[dict[str, object]]:
+    y: int
+    x: int
+    for x, y in product(range(3), range(highest + 1)):
+        a: int = int(x == -1)
+        b: int = int(x < y)
+        if a == int(y != 2) and b == x and b == int(y != b):
+            yield {"x": x, "y": y, "a": a, "b": b}
+
+
 def unbounded_balance(budget: int, low: int, high: int) -> Iterator[dict[str, object]]:
     spent: int
     for spent in range(low, high + 1):

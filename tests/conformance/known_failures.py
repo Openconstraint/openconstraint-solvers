@@ -70,14 +70,6 @@ KNOWN_FAILURES: tuple[tuple[str, set[str], str, int, str | None, int], ...] = (
     ("marked_columns/one_column.json", MIP, "orbitope ignores an empty row", 0, None, 1),
     ("phone_lines/steiner.json", {"chuffed"}, "invalid trees and costs", 0, "ALL_SOLUTIONS", 52),
     (
-        "number_rules/count_unsat.json",
-        {"picat"},
-        "count that is one of the counted numbers",
-        0,
-        "ALL_SOLUTIONS",
-        2,
-    ),
-    (
         "round_trip/extra_town_unsat.json",
         {"picat"},
         "subcircuit leaves the graph",

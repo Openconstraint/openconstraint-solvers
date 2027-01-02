@@ -2,11 +2,11 @@ Fix a crash of sat in the search for the optimum.
 
 When no better value is left, the engine asks Espresso for the clauses of a number with 0 bits. The
 vector of its bits is then the atom {}, but c_call_espresso read it as a structure. Such a number is
-0, so the answer is known without Espresso.
+0, so the answer is known without Espresso. If 0 is not allowed, that is the empty clause.
 
 --- a/emu/espresso_bp.c
 +++ b/emu/espresso_bp.c
-@@ -53,6 +53,19 @@
+@@ -53,6 +53,28 @@
      InFlag = ARG(3, 5); DEREF_NONVAR(InFlag);
      Cls = ARG(4, 5);
      ClsR = ARG(5, 5);
@@ -21,7 +21,16 @@ vector of its bits is then the atom {}, but c_call_espresso read it as a structu
 +            }
 +            has_zero = INTVAL(first) == 0;
 +        }
-+        return has_zero == INTVAL(InFlag) ? unify(Cls, ClsR) : BP_FALSE;
++        if (has_zero == INTVAL(InFlag)) return unify(Cls, ClsR);
++        /* No value is left. The number can be a part of a condition, which is then false, so do not
++           fail. Return the empty clause. */
++        BPLONG clauses = ADDTAG(heap_top, LST);
++        FOLLOW(heap_top++) = nil_sym;
++        BPLONG_PTR tail_ptr = heap_top++;
++        FOLLOW(tail_ptr) = (BPLONG)tail_ptr;
++        LOCAL_OVERFLOW_CHECK("espresso");
++        unify(ClsR, (BPLONG)tail_ptr);
++        return unify(Cls, clauses);
 +    }
  
      ptrBNVect = (BPLONG_PTR)UNTAGGED_ADDR(BNVect);

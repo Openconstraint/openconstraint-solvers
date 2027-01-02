@@ -1,0 +1,35 @@
+#!/bin/sh
+# Translates MiniZinc's options into Choco's. MiniZinc puts the model last, but Choco needs it first,
+# because its -a takes the next word as a value.
+here=$(dirname "$(readlink -f "$0")")
+all=
+threads=
+limits=
+options=
+while [ $# -gt 1 ]; do
+    case $1 in
+        -a) all=yes ;;
+        -f) options="$options -f=true" ;;
+        -s) options="$options -stasol=true" ;;
+        -n) all=yes; limits="$limits,$2sols"; shift ;;  # without -a, Choco stops at the first
+        -t) limits="$limits,$2ms"; shift ;;
+        -p) threads=$2; shift ;;
+        -r) options="$options -seed $2"; shift ;;
+        *) echo "fzn-choco: unknown option $1" >&2; exit 2 ;;
+    esac
+    shift
+done
+if [ -n "$limits" ]; then
+    options="-limit=[${limits#,}]$options"
+fi
+# With several threads, Choco repeats some solutions and loses others.
+if [ -n "$all" ]; then
+    options="-a=true $options"
+elif [ -n "$threads" ]; then
+    options="-p $threads $options"
+fi
+
+set -f  # split the options into words, but do not read [ and * as patterns for file names
+exec "${OCS_JAVA_HOME:-$here/../jre}/bin/java" \
+    -XX:+UseSerialGC -Xss64m -XX:MaxRAMPercentage=70 $OCS_JAVA_OPTS \
+    -cp "$here/../lib/minizinc/choco/*" org.chocosolver.parser.flatzinc.ChocoFZN "$1" $options

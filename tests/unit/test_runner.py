@@ -257,6 +257,32 @@ def test_program_that_takes_too_much_memory_is_stopped(
     assert result.exit_code != 0
 
 
+def run_python_as_java_solver(tmp_path: Path, code: str) -> Result:
+    """Run the code in a process group of its own, as a solver of MiniZinc."""
+    script: str = f"""setsid '{sys.executable}' -c '{code}' & wait $!"""
+    program: Path = make_fake_minizinc(tmp_path, script)
+    target: TreeTarget = TreeTarget(program, tmp_path, java_solvers=frozenset({"org.example"}))
+    return target.solve("org.example", "a.mzn")
+
+
+def test_java_solver_that_uses_too_much_memory_is_stopped(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("ocs.internal.runner.RESIDENT_KB", 100_000)
+    code: str = 'import time; data = b"x" * 300_000_000; time.sleep(30)'
+    result: Result = run_python_as_java_solver(tmp_path, code)
+    assert (result.exit_code, result.leftover) == (137, 0)
+    assert result.seconds < 10
+
+
+def test_java_solver_may_reserve_addresses(tmp_path: Path) -> None:
+    # Java reserves far more addresses than it uses memory: 317 GB with Graal's compiler.
+    flags: str = "mmap.MAP_PRIVATE | mmap.MAP_ANONYMOUS | mmap.MAP_NORESERVE"
+    code: str = f"import mmap, time; data = mmap.mmap(-1, 1 << 38, {flags}); time.sleep(0.5)"
+    result: Result = run_python_as_java_solver(tmp_path, code)
+    assert (result.exit_code, result.leftover) == (0, 0)
+
+
 def test_stderr_without_trailing_newline_does_not_hide_probe(fake: FakeSolve) -> None:
     result: Result = fake("printf 'error without newline' >&2; exit 1")
     assert result.exit_code == 1

@@ -60,7 +60,7 @@ jobs:
           - name: huub
             components: huub
           - name: choco
-            components: jre
+            components: jre choco
     env:
       OCS_ENGINE: ${{ matrix.engine }}
     steps:

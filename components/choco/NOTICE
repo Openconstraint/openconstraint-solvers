@@ -1,0 +1,13 @@
+This build of Choco is modified. The changes are the recipe and the files in
+components/choco/patches/ of https://github.com/Openconstraint/openconstraint-solvers, under the same
+licence as Choco:
+
+01-without-unshipped-parts.patch: with the recipe, leaves out the reader for XCSP3, the connection to
+CP-Profiler, the access to a MySQL database and the estimate of a model's memory. They need
+libraries that are not in this package.
+
+The package starts Choco with its own script, bin/fzn-choco, and not with the one of its authors.
+
+The libraries that Choco needs are separate, unchanged jars in lib/minizinc/choco/. Anyone may
+replace them, for example GNU Trove (trove4j), which is under the GNU Lesser General Public License.
+JARS lists them, and SOURCE says where their source code is.

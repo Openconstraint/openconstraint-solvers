@@ -19,6 +19,9 @@ DEADLINE: float = 200
 # This counts reserved addresses too, so it is larger than the limit for containers.
 ADDRESS_SPACE_KB: int = 4_000_000
 
+# Limit for a Java solver outside a container, for the memory that all its processes really use.
+RESIDENT_KB: int = 4_000_000
+
 PROBE: str = resources.files("ocs.internal").joinpath("probe.sh").read_text(encoding="utf-8")
 
 
@@ -106,9 +109,12 @@ class ContainerTarget:
 class TreeTarget:
     """MiniZinc in a directory on this machine, shielded from the user's own configuration."""
 
-    def __init__(self, minizinc: Path, models: Path) -> None:
+    def __init__(
+        self, minizinc: Path, models: Path, java_solvers: frozenset[str] = frozenset()
+    ) -> None:
         self.minizinc: Path = minizinc
         self.models: Path = models
+        self.java_solvers: frozenset[str] = java_solvers  # by ID
 
     def solve(
         self,
@@ -122,7 +128,10 @@ class TreeTarget:
         env: dict[str, str] = {key: value for key, value in os.environ.items() if key not in hidden}
         env |= _probe_environment(term_after)
         env["OCS_MINIZINC"] = str(self.minizinc)
-        env["OCS_ADDRESS_SPACE_KB"] = str(ADDRESS_SPACE_KB)
+        if solver in self.java_solvers:
+            env["OCS_RESIDENT_KB"] = str(RESIDENT_KB)
+        else:
+            env["OCS_ADDRESS_SPACE_KB"] = str(ADDRESS_SPACE_KB)
         files: list[str] = [str(self.models / name) for name in (model, data) if name]
         home: str
         with tempfile.TemporaryDirectory(prefix="ocs-home-") as home:

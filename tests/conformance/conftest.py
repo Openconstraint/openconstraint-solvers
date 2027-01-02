@@ -42,6 +42,17 @@ class RunSolver(Protocol):
     ) -> Result: ...
 
 
+def tree_target(minizinc: Path) -> TreeTarget:
+    """MiniZinc outside a container, with the limit that suits each solver."""
+    components: dict[str, Component] = load_project(ROOT).components
+    java_solvers: frozenset[str] = frozenset(
+        component.solver.id
+        for component in components.values()
+        if component.solver and "jre" in component.needs
+    )
+    return TreeTarget(minizinc, MODELS, java_solvers)
+
+
 def declares_capability(component: Component, capability: str) -> bool:
     assert component.solver is not None
     return capability in component.solver.capabilities
@@ -142,7 +153,7 @@ def create_test_target(
 ) -> CreateTestTarget:
     def make(user: str | None = None) -> ContainerTarget | TreeTarget:
         if engine is None:
-            return TreeTarget(request.getfixturevalue("unpacked") / "bin" / "minizinc", MODELS)
+            return tree_target(request.getfixturevalue("unpacked") / "bin" / "minizinc")
         return ContainerTarget(engine, runtime_image(version), MODELS, user)
 
     return make

@@ -24,6 +24,8 @@ DETECTED_BY: dict[str, tuple[str, ...]] = {
         "test_cbc_stopped_in_preprocessing[0.6]",
         "test_cbc_stopped_in_preprocessing[0.69]",
     ),
+    # Choco does not compile without it, so this stands for every test.
+    "choco/patches/01-without-unshipped-parts.patch": ("test_satisfaction[choco]",),
     "chuffed/patches/01-round-division-towards-zero.patch": (
         "test_solution_set[chuffed-quotient/negative_mod.json]",
         "test_all_solutions[chuffed-division_neg_divisor-fixed]",

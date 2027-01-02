@@ -1,0 +1,20 @@
+Know the load of a bin that no item can be in.
+
+Choco updates a load when an item enters or leaves the bin, so it left this one open. Its own check
+then stopped it with an error.
+Remove the patch when a release has the fix.
+
+--- a/solver/src/main/java/org/chocosolver/solver/constraints/nary/binPacking/PropBinPacking.java
++++ b/solver/src/main/java/org/chocosolver/solver/constraints/nary/binPacking/PropBinPacking.java
+@@ -363,6 +363,11 @@ public class PropBinPacking extends Propagator<IntVar> {
+                     }
+                 }
+             }
++            // The loads are updated whenever an item enters or leaves a bin, which never happens
++            // for a bin that no item can be in.
++            for(int j = 0; j<nbAvailableBins; j++) {
++                binLoad[j].updateBounds(sumR[j].get(), sumP[j].get(), this);
++            }
+             binsToProcess.set(0, nbAvailableBins);
+             for(int i=0; i<nbItems; i++){
+                 monitors[i].startMonitoring();

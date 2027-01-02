@@ -1,0 +1,28 @@
+See that two variables in a condition are not equal.
+
+Choco keeps all values of some variables, and of others only the bounds. If one of each kind was
+compared, it missed a value inside a gap. Its own check then stopped it with an error.
+Remove the patch when a release has the fix.
+
+--- a/solver/src/main/java/org/chocosolver/solver/constraints/reification/PropXeqYHalfReif.java
++++ b/solver/src/main/java/org/chocosolver/solver/constraints/reification/PropXeqYHalfReif.java
+@@ -117,7 +117,8 @@ public class PropXeqYHalfReif extends Propagator<IntVar> {
+                     break;
+                 case 0b10:
+                     if (!x.contains(y.getValue())) {
+-                        if(x.hasEnumeratedDomain() && y.hasEnumeratedDomain()) {
++                        // only an enumerated domain of x can have a hole at this value, whatever the domain of y is
++                        if (x.hasEnumeratedDomain()) {
+                             b.setToFalse(this, lcg() ? this.r(y.getValLit(), x.getLit(y.getValue(), IntVar.LR_EQ)) : Reason.undef());
+                         }else{
+                             if(x.getUB() < y.getValue()) {
+@@ -131,7 +132,8 @@ public class PropXeqYHalfReif extends Propagator<IntVar> {
+                     break;
+                 case 0b01:
+                     if (!y.contains(x.getValue())) {
+-                        if(x.hasEnumeratedDomain() && y.hasEnumeratedDomain()) {
++                        // only an enumerated domain of y can have a hole at this value, whatever the domain of x is
++                        if (y.hasEnumeratedDomain()) {
+                             b.setToFalse(this, lcg() ? this.r(x.getValLit(), y.getLit(x.getValue(), IntVar.LR_EQ)) : Reason.undef());
+                         }else{
+                             if(y.getUB() < x.getValue()) {

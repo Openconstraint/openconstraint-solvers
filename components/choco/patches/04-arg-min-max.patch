@@ -1,0 +1,86 @@
+Let arg_min and arg_max start at any index.
+
+Choco took 1 for the index of the first element. If an array starts elsewhere, it gave a wrong
+position or found no solution: https://github.com/chocoteam/choco-solver/issues/1322
+This is https://github.com/chocoteam/choco-solver/pull/1328 by TuanDanhng.
+Remove the patch when a release has the fix.
+
+--- a/parsers/src/main/java/org/chocosolver/parser/flatzinc/ast/FConstraint.java
++++ b/parsers/src/main/java/org/chocosolver/parser/flatzinc/ast/FConstraint.java
+@@ -2088,7 +2088,8 @@ public enum FConstraint {
+         public void build(Model model, Datas datas, String id, List<Expression> exps, List<EAnnotation> annotations) {
+             BoolVar[] x = exps.get(0).toBoolVarArray(model);
+             IntVar z = exps.get(1).intVarValue(model);
+-            model.argmax(z, 1, x).post();
++            int offset = exps.size() > 2 ? exps.get(2).intValue() : 1;
++            model.argmax(z, offset, x).post();
+         }
+     },
+     fzn_maximum_arg_int {
+@@ -2096,7 +2097,8 @@ public enum FConstraint {
+         public void build(Model model, Datas datas, String id, List<Expression> exps, List<EAnnotation> annotations) {
+             IntVar[] x = exps.get(0).toIntVarArray(model);
+             IntVar z = exps.get(1).intVarValue(model);
+-            model.argmax(z, 1, x).post();
++            int offset = exps.size() > 2 ? exps.get(2).intValue() : 1;
++            model.argmax(z, offset, x).post();
+         }
+     },
+     fzn_minimum_arg_bool {
+@@ -2104,7 +2106,8 @@ public enum FConstraint {
+         public void build(Model model, Datas datas, String id, List<Expression> exps, List<EAnnotation> annotations) {
+             BoolVar[] x = exps.get(0).toBoolVarArray(model);
+             IntVar z = exps.get(1).intVarValue(model);
+-            model.argmin(z, 1, x).post();
++            int offset = exps.size() > 2 ? exps.get(2).intValue() : 1;
++            model.argmin(z, offset, x).post();
+         }
+     },
+     fzn_minimum_arg_int {
+@@ -2112,7 +2115,8 @@ public enum FConstraint {
+         public void build(Model model, Datas datas, String id, List<Expression> exps, List<EAnnotation> annotations) {
+             IntVar[] x = exps.get(0).toIntVarArray(model);
+             IntVar z = exps.get(1).intVarValue(model);
+-            model.argmin(z, 1, x).post();
++            int offset = exps.size() > 2 ? exps.get(2).intValue() : 1;
++            model.argmin(z, offset, x).post();
+         }
+     },
+     // redefinitions.mzn
+--- a/parsers/src/main/minizinc/mzn_lib/fzn_arg_max_bool.mzn
++++ b/parsers/src/main/minizinc/mzn_lib/fzn_arg_max_bool.mzn
+@@ -1,3 +1,5 @@
+-predicate fzn_maximum_arg_bool(array[int] of var bool: x, var int: z);
+-
++% 'offset' is the index of the first element of 'x': FlatZinc arrays are always 1-based.
++predicate fzn_maximum_arg_bool(array[int] of var bool: x, var int: z, int: offset);
+ 
++predicate fzn_maximum_arg_bool(array[int] of var bool: x, var int: z) =
++  fzn_maximum_arg_bool(x, z, min(index_set(x)));
+--- a/parsers/src/main/minizinc/mzn_lib/fzn_arg_max_int.mzn
++++ b/parsers/src/main/minizinc/mzn_lib/fzn_arg_max_int.mzn
+@@ -1,2 +1,5 @@
+-predicate fzn_maximum_arg_int(array[int] of var int: x, var int: z);
++% 'offset' is the index of the first element of 'x': FlatZinc arrays are always 1-based.
++predicate fzn_maximum_arg_int(array[int] of var int: x, var int: z, int: offset);
+ 
++predicate fzn_maximum_arg_int(array[int] of var int: x, var int: z) =
++  fzn_maximum_arg_int(x, z, min(index_set(x)));
+--- a/parsers/src/main/minizinc/mzn_lib/fzn_arg_min_bool.mzn
++++ b/parsers/src/main/minizinc/mzn_lib/fzn_arg_min_bool.mzn
+@@ -1 +1,5 @@
+-predicate fzn_minimum_arg_bool(array[int] of var bool: x, var int: z);
++% 'offset' is the index of the first element of 'x': FlatZinc arrays are always 1-based.
++predicate fzn_minimum_arg_bool(array[int] of var bool: x, var int: z, int: offset);
++
++predicate fzn_minimum_arg_bool(array[int] of var bool: x, var int: z) =
++  fzn_minimum_arg_bool(x, z, min(index_set(x)));
+--- a/parsers/src/main/minizinc/mzn_lib/fzn_arg_min_int.mzn
++++ b/parsers/src/main/minizinc/mzn_lib/fzn_arg_min_int.mzn
+@@ -1 +1,5 @@
+-predicate fzn_minimum_arg_int(array[int] of var int: x, var int: z);
++% 'offset' is the index of the first element of 'x': FlatZinc arrays are always 1-based.
++predicate fzn_minimum_arg_int(array[int] of var int: x, var int: z, int: offset);
++
++predicate fzn_minimum_arg_int(array[int] of var int: x, var int: z) =
++  fzn_minimum_arg_int(x, z, min(index_set(x)));

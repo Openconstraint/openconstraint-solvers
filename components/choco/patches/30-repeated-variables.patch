@@ -1,0 +1,76 @@
+Tell a constraint about its own changes if a variable is in it more than once.
+
+Choco never does that, as most constraints know what they have changed. But a change of a variable
+then also changes its other places, so the constraint was not finished. Choco took wrong values for
+a solution, and its own check then stopped it with an error.
+This also solves https://github.com/chocoteam/choco-solver/pull/1309, which corrects only lex chains.
+Remove the patch when a release has the fix.
+
+--- a/solver/src/main/java/org/chocosolver/solver/constraints/Propagator.java
++++ b/solver/src/main/java/org/chocosolver/solver/constraints/Propagator.java
+@@ -30,6 +30,9 @@ import org.chocosolver.util.objects.IntCircularQueue;
+ import org.chocosolver.util.objects.queues.CircularQueue;
+ 
+ import java.util.Arrays;
++import java.util.Collections;
++import java.util.IdentityHashMap;
++import java.util.Set;
+ import java.util.function.Consumer;
+ import java.util.function.Function;
+ 
+@@ -128,6 +131,12 @@ public abstract class Propagator<V extends Variable> implements ICause, Identity
+      * variables' propagators list.
+      */
+     private final boolean swapOnPassivate;
++    /**
++     * Set to <tt>true</tt> if a variable occurs more than once in this propagator.
++     * Filtering one occurrence then changes the other ones,
++     * so this propagator has to be informed of its own modifications too.
++     */
++    private final boolean hasRepeatedVariables;
+ 
+     /**
+      * Priority of this propagator.
+@@ -233,6 +242,7 @@ public abstract class Propagator<V extends Variable> implements ICause, Identity
+         Arrays.fill(vindices, -1);
+         ID = model.nextId();
+         this.swapOnPassivate = model.getSettings().swapOnPassivate() & swapOnPassivate;
++        this.hasRepeatedVariables = hasRepeatedVariables(vars);
+         operations = new IOperation[3];
+ 
+         operations[0] = () -> state = NEW;
+@@ -286,6 +296,23 @@ public abstract class Propagator<V extends Variable> implements ICause, Identity
+     // METHODS
+     //***********************************************************************************
+ 
++    private static boolean hasRepeatedVariables(Variable[] vars) {
++        Set<Variable> different = Collections.newSetFromMap(new IdentityHashMap<>(vars.length));
++        for (Variable v : vars) {
++            if (!v.isAConstant() && !different.add(v)) {
++                return true;
++            }
++        }
++        return false;
++    }
++
++    /**
++     * @return <tt>true</tt> if a variable occurs more than once in this propagator
++     */
++    public final boolean hasRepeatedVariables() {
++        return hasRepeatedVariables;
++    }
++
+     /**
+      * Enlarges the variable scope of this propagator
+      * Should not be called by the user.
+--- a/solver/src/main/java/org/chocosolver/solver/variables/impl/BipartiteList.java
++++ b/solver/src/main/java/org/chocosolver/solver/variables/impl/BipartiteList.java
+@@ -175,7 +175,7 @@ final class BipartiteList implements IBipartiteList {
+         }
+         for (int p = s; p < last; p++) {
+             Propagator<?> prop = propagators[p];
+-            if (prop.isActive() && cause != prop) {
++            if (prop.isActive() && (cause != prop || prop.hasRepeatedVariables())) {
+                 engine.schedule(prop, pindices[p], mask);
+             }
+         }

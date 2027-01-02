@@ -1,50 +1,20 @@
 """Chooses what to test: the image on Docker or Podman, or the archive unpacked on this machine."""
 
 import tarfile
-from collections.abc import Callable
 from pathlib import Path
-from typing import Protocol, TypedDict, Unpack
+from typing import Unpack
 
 import brute_force
 import pytest
+from harness import RunSolver, SelectSolver, SolveOptions, SolveWith, Target, tree_target
 
-from ocs.internal.distribution import archive_path, runtime_image
 from ocs.internal.engine import NAMES, ContainerEngine, default_engine, open_engine
 from ocs.internal.manifest import Component, Solver
+from ocs.internal.minizinc.runner import ContainerTarget, Result
+from ocs.internal.package.distribution import archive_path, runtime_image
 from ocs.internal.project import Project, load_project
-from ocs.internal.runner import ContainerTarget, Result, TreeTarget
 
 ROOT: Path = Path(__file__).parents[2]
-MODELS: Path = ROOT / "tests" / "models"
-
-# Free search may change the order of the solutions, but not their number.
-fixed_or_free_search: pytest.MarkDecorator = pytest.mark.parametrize(
-    "solver_args", [(), ("-f",)], ids=["fixed", "free"]
-)
-
-
-class SolveOptions(TypedDict, total=False):
-    data: str | None
-    term_after: float | None
-
-
-class CreateTestTarget(Protocol):
-    def __call__(self, user: str | None = None) -> ContainerTarget | TreeTarget: ...
-
-
-class RunSolver(Protocol):
-    def __call__(
-        self,
-        model_file: str,
-        *solver_args: str,
-        data: str | None = None,
-        term_after: float | None = None,
-    ) -> Result: ...
-
-
-def declares_capability(component: Component, capability: str) -> bool:
-    assert component.solver is not None
-    return capability in component.solver.capabilities
 
 
 def pytest_addoption(parser: pytest.Parser) -> None:
@@ -137,37 +107,44 @@ def tree(
 
 
 @pytest.fixture(scope="session")
-def create_test_target(
-    engine: ContainerEngine | None, version: str, request: pytest.FixtureRequest
-) -> CreateTestTarget:
-    def make(user: str | None = None) -> ContainerTarget | TreeTarget:
-        if engine is None:
-            return TreeTarget(request.getfixturevalue("unpacked") / "bin" / "minizinc", MODELS)
-        return ContainerTarget(engine, runtime_image(version), MODELS, user)
+def target(
+    engine: ContainerEngine | None, project: Project, version: str, request: pytest.FixtureRequest
+) -> Target:
+    """MiniZinc in the runtime image, or in the unpacked archive."""
+    if engine is None:
+        # Requested only here, because few tests of an image need the archive.
+        unpacked: Path = request.getfixturevalue("unpacked")
+        return tree_target(project, unpacked / "bin" / "minizinc")
+    return ContainerTarget(engine, runtime_image(version), brute_force.MODELS)
 
-    return make
+
+def solve_cleanly(
+    target: Target,
+    solver: str,
+    model_file: str,
+    *solver_args: str,
+    **options: Unpack[SolveOptions],
+) -> Result:
+    """Run a model, and make the checks that hold for every run."""
+    solver_result: Result = target.solve(solver, model_file, *solver_args, **options)
+    assert solver_result.bad_lines == []
+    assert solver_result.leftover == 0
+    return solver_result
 
 
 @pytest.fixture
-def run_solver(create_test_target: CreateTestTarget, component: Component) -> RunSolver:
-    """Runs a model with the solver under test, and makes the checks that hold for every run."""
+def run_solver(target: Target, component: Component) -> RunSolver:
+    """Runs a model with the solver under test."""
 
     def run(model_file: str, *solver_args: str, **options: Unpack[SolveOptions]) -> Result:
         assert component.solver is not None
-        solver_result: Result = create_test_target().solve(
-            component.solver.id, model_file, *solver_args, **options
-        )
-        assert solver_result.bad_lines == []
-        assert solver_result.leftover == 0
-        return solver_result
+        return solve_cleanly(target, component.solver.id, model_file, *solver_args, **options)
 
     return run
 
 
 @pytest.fixture
-def select_solver(pytestconfig: pytest.Config, project: Project) -> Callable[[str], str]:
-    """For a test of one solver: its ID, or a skip if another solver was chosen."""
-
+def select_solver(pytestconfig: pytest.Config, project: Project) -> SelectSolver:
     def choose(name: str) -> str:
         if pytestconfig.getoption("--solver") not in (None, name):
             pytest.skip("another solver was chosen")
@@ -176,3 +153,15 @@ def select_solver(pytestconfig: pytest.Config, project: Project) -> Callable[[st
         return solver.id
 
     return choose
+
+
+@pytest.fixture
+def solve_with(target: Target, select_solver: SelectSolver) -> SolveWith:
+    """For a test of one solver: runs a model with it, or skips if another solver was chosen."""
+
+    def run(
+        name: str, model_file: str, *solver_args: str, **options: Unpack[SolveOptions]
+    ) -> Result:
+        return solve_cleanly(target, select_solver(name), model_file, *solver_args, **options)
+
+    return run

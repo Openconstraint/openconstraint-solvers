@@ -1,0 +1,59 @@
+Sort the columns too in lex2 and strict_lex2, and accept every matrix.
+
+Choco sorted only the rows, and took every matrix for a square one: https://github.com/chocoteam/choco-solver/issues/1323
+This is https://github.com/chocoteam/choco-solver/pull/1327 by dodoshell.
+Remove the patch when a release has the fix.
+
+--- a/parsers/src/main/java/org/chocosolver/parser/flatzinc/ast/FConstraint.java
++++ b/parsers/src/main/java/org/chocosolver/parser/flatzinc/ast/FConstraint.java
+@@ -1413,17 +1413,16 @@ public enum FConstraint {
+         public void build(Model model, Datas datas, String id, List<Expression> exps, List<EAnnotation> annotations) {
+ 
+             IntVar[] xs = exps.get(0).toIntVarArray(model);
+-            boolean strict = exps.get(1).boolValue();
+-            int le = (int) Math.sqrt(xs.length);
+-            assert le * le == xs.length;
+-            IntVar[][] ys = new IntVar[le][le];
+-            for (int i = 0; i < le; i++) {
+-                ys[i] = Arrays.copyOfRange(xs, le * i, le * (i + 1));
+-            }
++            int nbCols = exps.get(1).intValue();
++            boolean strict = exps.get(2).boolValue();
++            IntVar[][] rows = matrixfy(xs, nbCols);
++            IntVar[][] cols = ArrayUtils.transpose(rows);
+             if (strict) {
+-                model.lexChainLess(ys).post();
++                model.lexChainLess(rows).post();
++                model.lexChainLess(cols).post();
+             } else {
+-                model.lexChainLessEq(ys).post();
++                model.lexChainLessEq(rows).post();
++                model.lexChainLessEq(cols).post();
+             }
+ 
+         }
+--- a/parsers/src/main/minizinc/mzn_lib/fzn_lex2.mzn
++++ b/parsers/src/main/minizinc/mzn_lib/fzn_lex2.mzn
+@@ -5,8 +5,8 @@ include "lex_chain_lesseq.mzn";
+ % Require adjacent rows and adjacent columns in the array 'x' to be
+ % lexicographically ordered.  Adjacent rows and adjacent columns may be equal.
+ %-----------------------------------------------------------------------------%
+-predicate choco_fzn_lex2(array[int] of var int: x, bool: strict);
++predicate choco_fzn_lex2(array[int] of var int: x, int: cols, bool: strict);
+ 
+ predicate fzn_lex2(array[int, int] of var int: x) =
+-    choco_fzn_lex2(array1d(x),false);
++    choco_fzn_lex2(array1d(x), card(index_set_2of2(x)), false);
+ 
+--- a/parsers/src/main/minizinc/mzn_lib/fzn_strict_lex2.mzn
++++ b/parsers/src/main/minizinc/mzn_lib/fzn_strict_lex2.mzn
+@@ -3,7 +3,7 @@
+ % lexicographically ordered.  Adjacent rows and adjacent columns cannot be
+ % equal.
+ %-----------------------------------------------------------------------------%
+-predicate choco_fzn_lex2(array[int] of var int: x, bool: strict);
++predicate choco_fzn_lex2(array[int] of var int: x, int: cols, bool: strict);
+ 
+ predicate fzn_strict_lex2(array[int, int] of var int: x) =
+-    choco_fzn_lex2(array1d(x),true);
++    choco_fzn_lex2(array1d(x), card(index_set_2of2(x)), true);

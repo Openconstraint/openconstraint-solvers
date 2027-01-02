@@ -1,0 +1,29 @@
+Say that regular has no solution if no word of this length is accepted.
+
+Choco stopped with an error when no state could follow. It always accepted an empty array.
+Remove the patch when a release has the fix.
+
+--- a/solver/src/main/java/org/chocosolver/solver/constraints/IDecompositionFactory.java
++++ b/solver/src/main/java/org/chocosolver/solver/constraints/IDecompositionFactory.java
+@@ -364,6 +364,9 @@ public interface IDecompositionFactory extends ISelf<Model> {
+         }
+         layer[0].add(automaton.getInitialState());
+         states[0] = ref().intVar("Q_" + ref().nextId(), layer[0].toArray());
++        if (n == 0 && !automaton.isFinal(automaton.getInitialState())) {
++            ref().falseConstraint().post();
++        }
+         TIntHashSet nexts = new TIntHashSet();
+         for (int i = 0; i < n; i++) {
+             int ub = vars[i].getUB();
+@@ -383,6 +386,11 @@ public interface IDecompositionFactory extends ISelf<Model> {
+                     }
+                 }
+             }
++            if (layer[i + 1].isEmpty()) {
++                // no word of this length is accepted
++                ref().falseConstraint().post();
++                return Arrays.copyOf(states, i + 1);
++            }
+             states[i + 1] = ref().intVar("Q_" + ref().nextId(), layer[i + 1].toArray());
+             ref().table(new IntVar[]{states[i], states[i + 1], vars[i]}, tuples, "CT+").post();
+         }

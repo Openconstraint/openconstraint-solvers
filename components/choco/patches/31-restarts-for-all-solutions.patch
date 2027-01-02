@@ -1,0 +1,22 @@
+Ignore restart annotations if more than one solution of a satisfaction problem is wanted.
+
+After a restart the search begins again and finds the same solutions. Each of them sets the restarts
+back to the first one too, so Choco printed the first solutions for ever. Free search is not changed:
+it adds restarts of its own, which exclude what it has seen.
+Remove the patch when a release has the fix.
+
+--- a/parsers/src/main/java/org/chocosolver/parser/flatzinc/Flatzinc.java
++++ b/parsers/src/main/java/org/chocosolver/parser/flatzinc/Flatzinc.java
+@@ -274,6 +274,12 @@ public class Flatzinc extends RegParser {
+     public void configureSearch() {
+         Model model = portfolio.getModels().get(0);
+         if (nb_cores == 1 && all && model.getResolutionPolicy() == ResolutionPolicy.SATISFACTION) {
++            if (limits.getSols() != 1) {
++                // After a restart the search finds the same solutions again, and each solution resets the
++                // cutoff, so that it never ends. Free search adds restarts of its own, which exclude
++                // what they have seen.
++                model.getSolver().clearRestarter();
++            }
+             // singleThread() counts the solutions itself: a limit of the solver also counts those
+             // that differ only in variables that are not printed.
+             solutionLimit = limits.getSols();

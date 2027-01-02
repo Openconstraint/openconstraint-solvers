@@ -342,3 +342,11 @@ def pigeonhole() -> Iterator[dict[str, object]]:
     for hole in product(range(1, 5), repeat=5):
         if len(set(hole)) == 5:
             yield {"hole": hole}
+
+
+def own_count(answers: set[int], others: set[int], number: int) -> Iterator[dict[str, object]]:
+    other: int
+    answer: int
+    for answer, other in product(answers, others):
+        if [answer, other, answer, answer].count(number) == answer:
+            yield {"answer": answer, "other": other}

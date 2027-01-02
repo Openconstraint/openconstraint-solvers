@@ -1,0 +1,105 @@
+[[source]]
+name   = "choco"
+repo   = "https://github.com/chocoteam/choco-solver"
+ref    = "v6.0.5"
+commit = "8cf28f880192435b21e93c99b50e8ff858afd97e"
+url    = "https://codeload.github.com/chocoteam/choco-solver/tar.gz/8cf28f880192435b21e93c99b50e8ff858afd97e"
+sha256 = "815defd570160e7c5c20b768c3080eb5d971951aa0de20e85869cc39ddbf6faf"
+[source.license_files]
+"LICENSE" = "a588924b4e91e760932d7a7a53fa03de7a73515c25c3e08845cfacbecb612c14"
+
+# The libraries that Choco needs, as Maven Central has them. Most of these jars carry no licence text,
+# so it comes from the repository of the library, at the commit of the release.
+
+[[java.jars]]
+group      = "net.sf.trove4j"
+artifact   = "trove4j"
+version    = "3.0.3"
+sha256     = "3c8616203d61a12a7e3487e8b34f3c198c2b5ba9e90da0c7ea32d99cd4958012"
+license    = "LGPL-2.1-or-later AND HPND-sell-variant"
+repo       = "https://bitbucket.org/trove4j/trove"
+commit     = "3de4a2dd47fc7fea571743e325170a5436a6d82a"
+reason     = "The repository starts a year after this release. In its first commit, the 31 files that are written by hand equal those of the release. The other 660 are generated from them."
+[java.jars.license_files]
+"LICENSE.txt" = "b6f9200ac8f1dc990e73c4942ea2b5ba0c5cd99aa257dcb766b4c7ff8b92dd99"
+"README-license.txt" = "934ecc80489a5cd706102364a42204e386291fb9d4350d8e1a17a50a1fce266e"
+
+[[java.jars]]
+group      = "args4j"
+artifact   = "args4j"
+version    = "2.37"
+sha256     = "5a13b0f7ff519183e55b8f453b8faaa23b92ccf0443f1fac515fedf2246bdc18"
+license    = "MIT"
+repo       = "https://github.com/kohsuke/args4j"
+commit     = "6bfd02397e042cd363c6f4ebeed6a675d88ab75d"
+[java.jars.license_files]
+"LICENSE" = "6afc68c6849ff60647bd54fae384820b6e04dbc55bcea4328a34ad169738ab6a"
+
+[[java.jars]]
+group      = "dk.brics"
+artifact   = "automaton"
+version    = "1.13-1"
+sha256     = "aab8810db206bf2e26f3760c705be82a031aebc1089ebb274b7c674d628fd90d"
+license    = "BSD-3-Clause"
+repo       = "https://github.com/cs-au-dk/dk.brics.automaton"
+commit     = "c81d54aa0b107aed8528c47b7ddb1ab868502af0"
+[java.jars.license_files]
+"COPYING" = "2a8c27a9c5a0fc45b091dcc1a600a29fd73ff521a0c3ab88182e1c9d8b228d62"
+
+[[java.jars]]
+group      = "org.jgrapht"
+artifact   = "jgrapht-core"
+version    = "1.5.3"
+sha256     = "a026a34523286e1bf510e4bd4625935e3c97ce0fc40e1891f4262309f3b64c3e"
+license    = "EPL-2.0 OR LGPL-2.1-or-later"
+repo       = "https://github.com/jgrapht/jgrapht"
+commit     = "be2abc30b9188e4099d737179e11bd669cf1e041"
+[java.jars.license_files]
+"license-EPL.txt" = "0becf16567beb77fa252b7664631dd177c8f9a1889e48995b45379c7130e5303"
+
+[[java.jars]]
+group      = "org.jheaps"
+artifact   = "jheaps"
+version    = "0.14"
+sha256     = "49a9898da3758659388f1333c53ccadb6fbd142a7d18aa7b1a33577090684279"
+license    = "Apache-2.0"
+repo       = "https://github.com/d-michail/jheaps"
+commit     = "a24b95f7154218af41249698a5bf6a647b730772"
+[java.jars.license_files]
+"LICENSE" = "b40930bbcf80744c86c46a12bc9da056641d722716c378f5659b9e555ef833e1"
+
+[[java.jars]]
+group      = "org.apfloat"
+artifact   = "apfloat"
+version    = "1.14.0"
+sha256     = "14fa3dee487b9d8de6d0ff7c39526159405c0879a65c817f959c9575e4b14820"
+license    = "MIT"
+repo       = "https://github.com/mtommila/apfloat"
+commit     = "c7ac80c27d942b0d82ba4852d6f795f0f53cccdb"
+[java.jars.license_files]
+"LICENSE.txt" = "5178c97e28bb48474af481f1892bd0a9f37ff7e307bacda5f7873d2a09516830"
+
+[[java.jars]]
+group      = "org.antlr"
+artifact   = "antlr4-runtime"
+version    = "4.13.2"
+sha256     = "dd3e8a13a2d669bf84fb8d834de35ce4875f27157698d206241ec8488aadcaf7"
+license    = "BSD-3-Clause"
+repo       = "https://github.com/antlr/antlr4"
+commit     = "cc82115a4e7f53d71d9d905caa2c2dfa4da58899"
+[java.jars.license_files]
+"LICENSE.txt" = "3db1fb3ee79a4b4f9918fc4d0f6133bf18a3cf787f126cd22f8aa9b862281c0c"
+
+# Writes the parser from Choco's grammar. Only the build needs it.
+[[java.jars]]
+group      = "org.antlr"
+artifact   = "antlr4"
+version    = "4.13.2"
+classifier = "complete"
+sha256     = "eae2dfa119a64327444672aff63e9ec35a20180dc5b8090b7a6ab85125df4d76"
+license    = "BSD-3-Clause"
+repo       = "https://github.com/antlr/antlr4"
+commit     = "cc82115a4e7f53d71d9d905caa2c2dfa4da58899"
+build_only = true
+[java.jars.license_files]
+"LICENSE.txt" = "3db1fb3ee79a4b4f9918fc4d0f6133bf18a3cf787f126cd22f8aa9b862281c0c"

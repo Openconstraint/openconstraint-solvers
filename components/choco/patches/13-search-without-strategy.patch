@@ -1,0 +1,44 @@
+Accept search annotations that give no strategy.
+
+Choco stopped with an error if a list of searches or of variables was empty.
+Remove the patch when a release has the fix.
+
+--- a/parsers/src/main/java/org/chocosolver/parser/flatzinc/ast/FGoal.java
++++ b/parsers/src/main/java/org/chocosolver/parser/flatzinc/ast/FGoal.java
+@@ -77,10 +77,12 @@ public class FGoal {
+                 for (int i = 0; i < substrategies.length; i++) {
+                     substrategies[i] = readSearchAnnotation((EAnnotation) earray.getWhat_i(i), aModel, description);
+                 }
+-                strategies[a] = new StrategiesSequencer(aModel.getEnvironment(),
+-                        Arrays.stream(substrategies)
+-                                .filter(Objects::nonNull)
+-                                .toArray(AbstractStrategy[]::new));
++                substrategies = Arrays.stream(substrategies)
++                        .filter(Objects::nonNull)
++                        .toArray(AbstractStrategy[]::new);
++                if (substrategies.length > 0) {
++                    strategies[a] = new StrategiesSequencer(aModel.getEnvironment(), substrategies);
++                }
+             } else {
+                 strategies[a] = readSearchAnnotation(annotation, aModel, description);
+             }
+@@ -114,7 +116,9 @@ public class FGoal {
+             for (int i = 0; i < strats.length; i++) {
+                 strats[i] = readSearchAnnotation((EAnnotation) eArray.getWhat_i(i), model, description);
+             }
+-            return org.chocosolver.solver.search.strategy.Search.sequencer(strats);
++            // Some annotations, such as a warm start, give no strategy.
++            strats = Arrays.stream(strats).filter(Objects::nonNull).toArray(AbstractStrategy[]::new);
++            return strats.length == 0 ? null : org.chocosolver.solver.search.strategy.Search.sequencer(strats);
+         }
+         if (search == Search.warm_start_int || search == Search.warm_start_bool) {
+             IntVar[] scope = exps[0].toIntVarArray(model); // deal with set var?
+@@ -157,7 +161,7 @@ public class FGoal {
+             case int_search:
+             case bool_search: {
+                 IntVar[] scope = exps[0].toIntVarArray(model);
+-                return IntSearch.build(scope, vchoice, assignment, model);
++                return scope.length == 0 ? null : IntSearch.build(scope, vchoice, assignment, model);
+             }
+             case set_search: {
+                 SetVar[] scope = exps[0].toSetVarArray(model);

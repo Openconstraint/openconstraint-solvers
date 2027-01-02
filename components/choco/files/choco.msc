@@ -1,0 +1,11 @@
+{
+  "id": "org.choco.choco",
+  "name": "Choco",
+  "version": "6.0.5",
+  "mznlib": "../choco",
+  "executable": "../../../bin/fzn-choco",
+  "tags": ["cp", "int"],
+  "stdFlags": ["-a", "-f", "-n", "-p", "-r", "-s", "-t"],
+  "supportsFzn": true,
+  "needsSolns2Out": true
+}

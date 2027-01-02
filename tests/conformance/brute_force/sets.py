@@ -295,3 +295,33 @@ def chosen_member(numbers: set[int], members: set[int]) -> Iterator[dict[str, ob
     for group in subsets(members):
         for chosen in numbers & group:
             yield {"chosen": chosen, "group": group}
+
+
+def free_members(people: int) -> Iterator[dict[str, object]]:
+    members: set[int]
+    for members in subsets(range(1, people + 1)):
+        leader: int
+        for leader in members:
+            yield {"leader": leader, "members": members}
+
+
+def group_rights(rights: int) -> Iterator[dict[str, object]]:
+    guests: set[int]
+    editors: set[int]
+    admins: set[int]
+    for admins, editors, guests in product(subsets(range(1, rights + 1)), repeat=3):
+        if guests <= admins:
+            yield {
+                "admins": admins,
+                "editors": editors,
+                "guests": guests,
+                "enough": guests <= editors,
+            }
+
+
+def earlier_team(people: int, strict: bool, known: set[int]) -> Iterator[dict[str, object]]:
+    second: set[int]
+    first: set[int]
+    for first, second in product(subsets(range(1, people + 1)), repeat=2):
+        if known <= first and (sorted(first) < sorted(second) or (first == second and not strict)):
+            yield {"first": first, "second": second}

@@ -5,7 +5,7 @@ from pathlib import Path
 from typing import Protocol
 
 import pytest
-from support import Changes, license_text, write, write_toolchain
+from support import Changes, jar_pin, license_text, write, write_java, write_toolchain
 
 from ocs.internal.keys import KEY_FORMAT, component_files, component_keys, component_tag
 from ocs.internal.manifest import Component, Toolchain, load_components, load_toolchain
@@ -151,6 +151,19 @@ def test_rust_settings_rebuild_dependents(root: Path, keys: KeysOf, old: str, ne
     before: dict[str, str] = keys()
     lock.write_text(lock.read_text().replace(old, new))
     assert changed(before, keys()) == {"cbc", "minizinc"}
+
+
+def test_jar_change_rebuilds_dependents(root: Path, keys: KeysOf) -> None:
+    write_java(root / "components", jar_pin(), directory="cbc")
+    before: dict[str, str] = keys()
+    write_java(root / "components", jar_pin(b"other classes"), directory="cbc")
+    assert changed(before, keys()) == {"cbc", "minizinc"}
+
+
+def test_key_without_jars_stays_as_it_was(keys: KeysOf) -> None:
+    # From before there were jars. Another key would build every component again for nothing.
+    assert KEY_FORMAT == 4, "a new format changes every key, so update the one below"
+    assert keys()["gecode"] == "b323258d8ba3dbd9cdf042fbe2a4fd0bc1c6ee691906def1e404709bc9fda606"
 
 
 def test_editor_and_hidden_files_are_ignored(root: Path, keys: KeysOf) -> None:

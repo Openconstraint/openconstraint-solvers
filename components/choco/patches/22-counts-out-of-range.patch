@@ -1,0 +1,65 @@
+Say that there is no solution if a count is impossible.
+
+Choco stopped with an error at a count such as at most -1, or at least 4 of 3.
+Remove the patch when a release has the fix.
+
+--- a/parsers/src/main/java/org/chocosolver/parser/flatzinc/ast/FConstraint.java
++++ b/parsers/src/main/java/org/chocosolver/parser/flatzinc/ast/FConstraint.java
+@@ -806,6 +806,10 @@ public enum FConstraint {
+             int n = exps.get(0).intValue();
+             IntVar[] x = exps.get(1).toIntVarArray(model);
+             int v = exps.get(2).intValue();
++            if (n > x.length) {
++                model.falseConstraint().post();
++                return;
++            }
+             IntVar limit = model.intVar("limit_" + n, n, x.length, true);
+             model.among(limit, x, new int[]{v}).post();
+ 
+@@ -825,6 +829,10 @@ public enum FConstraint {
+             int n = exps.get(0).intValue();
+             IntVar[] x = exps.get(1).toIntVarArray(model);
+             int v = exps.get(2).intValue();
++            if (n < 0) {
++                model.falseConstraint().post();
++                return;
++            }
+             IntVar limit = model.intVar("limit_" + n, 0, n, true);
+             model.among(limit, x, new int[]{v}).post();
+ 
+@@ -1003,7 +1011,7 @@ public enum FConstraint {
+             IntVar y = exps.get(1).intVarValue(model);
+             IntVar c = exps.get(2).intVarValue(model);
+             IntVar c2;
+-            if (c.isAConstant()) {
++            if (c.isAConstant() && c.getValue() >= 0) {
+                 c2 = model.intVar(c.getName() + "_2", 0, c.getValue());
+             } else {
+                 c2 = model.intVar(c.getName() + "_2", 0, x.length);
+@@ -1020,7 +1028,7 @@ public enum FConstraint {
+             IntVar y = exps.get(1).intVarValue(model);
+             IntVar c = exps.get(2).intVarValue(model);
+             IntVar c2;
+-            if (c.isAConstant()) {
++            if (c.isAConstant() && c.getValue() > 0) {
+                 c2 = model.intVar(c.getName() + "_2", 0, c.getValue() - 1);
+             } else {
+                 c2 = model.intVar(c.getName() + "_2", 0, x.length);
+@@ -1038,7 +1046,7 @@ public enum FConstraint {
+             IntVar y = exps.get(1).intVarValue(model);
+             IntVar c = exps.get(2).intVarValue(model);
+             IntVar c2;
+-            if (c.isAConstant()) {
++            if (c.isAConstant() && c.getValue() <= x.length) {
+                 c2 = model.intVar(c.getName() + "_2", c.getValue(), x.length);
+             } else {
+                 c2 = model.intVar(c.getName() + "_2", 0, x.length);
+@@ -1055,7 +1063,7 @@ public enum FConstraint {
+             IntVar y = exps.get(1).intVarValue(model);
+             IntVar c = exps.get(2).intVarValue(model);
+             IntVar c2;
+-            if (c.isAConstant()) {
++            if (c.isAConstant() && c.getValue() < x.length) {
+                 c2 = model.intVar(c.getName() + "_2", c.getValue() + 1, x.length);
+             } else {
+                 c2 = model.intVar(c.getName() + "_2", 0, x.length);

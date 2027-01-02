@@ -39,7 +39,7 @@ This repository packages MiniZinc and free solvers. It must not contain:
 3. Declare only capabilities that the tests confirm.
 4. Test satisfaction, optimisation, infeasibility, all solutions, `-n`, a time limit, and leftover processes.
 5. Check solutions independently. Agreement between two solvers is not proof.
-6. Add a regression model, `tests/models/<model>/model.mzn`, for every upstream bug that affects us. If a model is small enough to try all values, give it instances in JSON files next to it and a function in `tests/conformance/brute_force`, which the tests use to find all solutions. A model without data is also named in `MODELS_WITHOUT_DATA` there. The optimum of an optimisation goes into `OPTIMA` in `tests/conformance/checkers.py`.
+6. Add a regression model, `tests/models/<model>/model.mzn`, for every upstream bug that affects us. If a model is small enough to try all values, give it instances in JSON files next to it and a function in `tests/conformance/brute_force`, which the tests use to find all solutions. A model without data is also named in `MODELS_WITHOUT_DATA` there. The optimum of an optimisation goes into `OPTIMA` in `tests/conformance/optima.py`. A test for one solver only goes into `tests/conformance/solvers/test_<solver>.py`.
 7. Test set and float models even when the solver does not claim to support them. An old Picat front end answered "unsatisfiable" to a satisfiable set model.
 
 ## Writing documentation

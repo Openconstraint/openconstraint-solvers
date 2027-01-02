@@ -150,6 +150,13 @@ def optional_totals(low: int) -> Iterator[dict[str, object]]:
         }
 
 
+def night_guards(nights: int) -> Iterator[dict[str, object]]:
+    last_night: tuple[int, ...]
+    for last_night in product(range(nights + 3), repeat=2):
+        if max(last_night) >= nights:
+            yield {"last_night": last_night}
+
+
 def optional_votes(voters: int, parity: bool) -> Iterator[dict[str, object]]:
     vote: tuple[bool | None, ...]
     for vote in product((None, False, True), repeat=voters):
@@ -433,3 +440,39 @@ def enumerate() -> Iterator[dict[str, object]]:
     for a, b, c in product((1, 2, 3), repeat=3):
         if a < b or c == 1:
             yield {"x": [a, b, c]}
+
+
+def second_guest() -> Iterator[dict[str, object]]:
+    second: int
+    for second in range(4):
+        if any(first != second for first in (1, 2)):
+            yield {"second": second}
+
+
+def limited_price(rule_price: list[int], possible: set[int]) -> Iterator[dict[str, object]]:
+    applies: tuple[bool, ...]
+    for applies in product((False, True), repeat=2):
+        price: int = next(p for p, a in zip(rule_price, (*applies, True), strict=True) if a)
+        if price in possible:
+            yield {"applies": applies, "price": price}
+
+
+def repeated_rows(
+    pair: list[list[int]], first_values: set[int], second_values: set[int]
+) -> Iterator[dict[str, object]]:
+    second: int
+    first: int
+    for first, second in product(first_values, second_values):
+        if [first, second] in pair:
+            yield {"first": first, "second": second}
+
+
+def round_price(
+    pack_price: int, most_packs: int, fee: int, total_first: bool, prices: set[int]
+) -> Iterator[dict[str, object]]:
+    price: int
+    fast: bool
+    packs: int
+    for packs, fast, price in product(range(most_packs + 1), (False, True), prices):
+        total: int = pack_price * packs + fee * fast
+        yield {"packs": packs, "fast": fast, "total": total, "price": price, "same": price == total}

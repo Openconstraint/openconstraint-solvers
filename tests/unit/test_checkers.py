@@ -7,11 +7,12 @@ from typing import TypedDict, Unpack
 
 import brute_force
 import checkers
+import optima
 import pytest
 from brute_force import normalize_solution
 from known_failures import BY_CASE, KNOWN_FAILURES
 
-from ocs.internal.runner import Result
+from ocs.internal.minizinc.runner import Result
 
 
 def test_queens() -> None:
@@ -25,60 +26,56 @@ def test_queens() -> None:
 
 def test_tsp() -> None:
     costs: list[int | None] = [
-        checkers.evaluate_tsp_solution({"successor": p}) for p in permutations(range(1, 6))
+        optima.evaluate_tsp_solution({"successor": p}) for p in permutations(range(1, 6))
     ]
     tours: list[int] = [cost for cost in costs if cost is not None]
-    assert len(tours) == 24 and min(tours) == checkers.OPTIMA["tsp"][1] == 15
+    assert len(tours) == 24 and min(tours) == optima.OPTIMA["tsp"][1] == 15
     assert (
-        checkers.evaluate_tsp_solution({"successor": [2, 1, 4, 5, 3]}) is None
+        optima.evaluate_tsp_solution({"successor": [2, 1, 4, 5, 3]}) is None
     )  # two disjoint cycles
 
 
 def test_warehouse_location() -> None:
     costs: Iterator[int | None] = (
-        checkers.evaluate_warehouse_solution({"active": active, "supplier": supplier})
+        optima.evaluate_warehouse_solution({"active": active, "supplier": supplier})
         for active in product((False, True), repeat=3)
         for supplier in product(range(1, 4), repeat=5)
     )
     best: int = min(cost for cost in costs if cost is not None)
-    assert best == checkers.OPTIMA["warehouse_location"][1] == 18
-    assert checkers.evaluate_warehouse_solution({"active": [True] * 3, "supplier": [1] * 5}) is None
+    assert best == optima.OPTIMA["warehouse_location"][1] == 18
+    assert optima.evaluate_warehouse_solution({"active": [True] * 3, "supplier": [1] * 5}) is None
 
 
 def test_job_shop() -> None:
     # Machine 2 has work for 1 + 4 + 2 time units. This schedule attains that lower bound.
     schedule: dict[str, object] = {"start": [0, 4, 0, 4, 3, 5]}
-    assert checkers.evaluate_job_shop_solution(schedule) == checkers.OPTIMA["job_shop"][1] == 7
+    assert optima.evaluate_job_shop_solution(schedule) == optima.OPTIMA["job_shop"][1] == 7
     assert (
-        checkers.evaluate_job_shop_solution({"start": [0, 4, 0, 4, 2, 5]}) is None
+        optima.evaluate_job_shop_solution({"start": [0, 4, 0, 4, 2, 5]}) is None
     )  # machine 1 is busy
     assert (
-        checkers.evaluate_job_shop_solution({"start": [0, 4, 0, 3, 5, 5]}) is None
+        optima.evaluate_job_shop_solution({"start": [0, 4, 0, 3, 5, 5]}) is None
     )  # jobs out of order
 
 
 def test_bin_packing() -> None:
     # Total weight 30, capacity 10. A packing in three bins is optimal.
     packing: dict[str, object] = {"bin": [1, 2, 3, 2, 1, 3, 3]}
-    assert (
-        checkers.evaluate_bin_packing_solution(packing)
-        == checkers.OPTIMA["bin_packing_opt"][1]
-        == 3
-    )
-    assert checkers.evaluate_bin_packing_solution({"bin": [1, 1, 3, 2, 1, 3, 3]}) is None
+    assert optima.evaluate_bin_packing_solution(packing) == optima.OPTIMA["bin_packing_opt"][1] == 3
+    assert optima.evaluate_bin_packing_solution({"bin": [1, 1, 3, 2, 1, 3, 3]}) is None
 
 
 def test_graph_coloring() -> None:
     colouring: dict[str, object] = {"colour": [1, 2, 1, 2, 3]}
     assert (
-        checkers.evaluate_graph_coloring_solution(colouring)
-        == checkers.OPTIMA["graph_coloring"][1]
+        optima.evaluate_graph_coloring_solution(colouring)
+        == optima.OPTIMA["graph_coloring"][1]
         == 3
     )
     assert (
-        checkers.evaluate_graph_coloring_solution({"colour": [1, 2, 1, 2, 1]}) is None
+        optima.evaluate_graph_coloring_solution({"colour": [1, 2, 1, 2, 1]}) is None
     )  # closing edge
-    assert checkers.evaluate_graph_coloring_solution({"colour": [2, 3, 2, 3, True]}) is None
+    assert optima.evaluate_graph_coloring_solution({"colour": [2, 3, 2, 3, True]}) is None
 
 
 def test_knapsack() -> None:
@@ -96,7 +93,7 @@ def test_knapsack_optimum() -> None:
         if checkers.is_valid_knapsack_solution({"x": x})
     ]
     assert max(map(checkers.calculate_knapsack_value, fitting)) == checkers.KNAPSACK_OPTIMUM == 59
-    assert checkers.OPTIMA["knapsack"][1] == 59
+    assert optima.OPTIMA["knapsack"][1] == 59
 
 
 def test_enumerate() -> None:
@@ -271,7 +268,7 @@ FOUR: dict[str, object] = {"a": 2, "b": 6, "cost": 4, "_objective": 4}
 
 
 def test_optimum() -> None:
-    check: Callable[..., list[str]] = checkers.check_optimal_solution
+    check: Callable[..., list[str]] = optima.check_optimal_solution
     assert check(answer([WORSE, BEST], "OPTIMAL_SOLUTION"), "knapsack") == []
     assert check(answer([], "UNSATISFIABLE"), "float_objective/lower") == []
     # CP-SAT does not say that the optimum of a float objective is one.
@@ -314,7 +311,7 @@ def test_optimum() -> None:
 def test_wrong_optimum(
     solutions: list[dict[str, object]], status: str | None, case: str, problem: str
 ) -> None:
-    assert problem in checkers.check_optimal_solution(answer(solutions, status), case)
+    assert problem in optima.check_optimal_solution(answer(solutions, status), case)
 
 
 @pytest.mark.parametrize(
@@ -335,7 +332,7 @@ def test_wrong_optimum(
 def test_tolerance_is_not_for_integer_variables(case: str, solution: dict[str, object]) -> None:
     """The cost and the objective are right, but an integer variable has a float."""
     solver_result: Result = answer([solution], "OPTIMAL_SOLUTION")
-    assert f"invalid: {solution}" in checkers.check_optimal_solution(solver_result, case)
+    assert f"invalid: {solution}" in optima.check_optimal_solution(solver_result, case)
 
 
 @pytest.mark.parametrize(
@@ -366,7 +363,7 @@ def test_boolean_is_not_a_float(
 ) -> None:
     """Python finds True equal to 1.0. The same solution with an integer 1 is right."""
     number: dict[str, object] = {k: 1 if v is True else v for k, v in wrong.items()}
-    check: Callable[..., list[str]] = checkers.check_optimal_solution
+    check: Callable[..., list[str]] = optima.check_optimal_solution
     assert check(answer([number, best], "OPTIMAL_SOLUTION"), case) == []
     assert check(answer([wrong, best], "OPTIMAL_SOLUTION"), case) == [f"{problem}: {wrong}"]
 
@@ -375,7 +372,7 @@ def test_boolean_is_not_a_float(
 def test_negative_optimum(sign: int) -> None:
     """4 is only reached at x = sign."""
     values: dict[int, int | None] = {
-        x: checkers.evaluate_negative_optimum_solution(
+        x: optima.evaluate_negative_optimum_solution(
             {"x": x, "double": 2 * x, "rest": sign * x}, sign
         )
         for x in (-1, 0, 1)
@@ -383,32 +380,31 @@ def test_negative_optimum(sign: int) -> None:
     assert None not in values.values()  # every x here is feasible
     assert (
         max(value for value in values.values() if value is not None)
-        == checkers.OPTIMA[f"negative_optimum/{sign}"][1]
+        == optima.OPTIMA[f"negative_optimum/{sign}"][1]
         == 4
     )
     assert [x for x, value in values.items() if value == 4] == [sign]
     assert (
-        checkers.evaluate_negative_optimum_solution({"x": sign, "double": 0, "rest": 1}, sign)
-        is None
+        optima.evaluate_negative_optimum_solution({"x": sign, "double": 0, "rest": 1}, sign) is None
     )
 
 
 @pytest.mark.parametrize("name", ["four", "five"])
 def test_signed_choice_optimum(name: str) -> None:
-    data: checkers.CaseData
+    data: optima.CaseData
     optimum: float | None
-    data, optimum = checkers.OPTIMA[f"signed_choice/{name}"]
+    data, optimum = optima.OPTIMA[f"signed_choice/{name}"]
     values: list[int] = data["values"]
     weights: tuple[int, int] = (data["step_weight"], data["value_weight"])
     found: list[int | None] = [
-        checkers.evaluate_signed_choice_solution(
+        optima.evaluate_signed_choice_solution(
             {"step": index - 2, "value": value}, values, *weights
         )
         for index, value in enumerate(values)
     ]
     assert max(objective for objective in found if objective is not None) == optimum
     assert (
-        checkers.evaluate_signed_choice_solution({"step": -2, "value": values[1]}, values, *weights)
+        optima.evaluate_signed_choice_solution({"step": -2, "value": values[1]}, values, *weights)
         is None
     )
 
@@ -416,11 +412,11 @@ def test_signed_choice_optimum(name: str) -> None:
 def test_empty_seats_optimum() -> None:
     names: tuple[str, ...] = ("empty", "first", "second", "extra")
     values: dict[tuple[int, ...], float | None] = {
-        seats: checkers.evaluate_empty_seats_solution(dict(zip(names, seats, strict=True)))
+        seats: optima.evaluate_empty_seats_solution(dict(zip(names, seats, strict=True)))
         for seats in product(range(2), repeat=4)
     }
     best: float = min(value for value in values.values() if value is not None)
-    assert best == checkers.OPTIMA["empty_seats"][1] == -6
+    assert best == optima.OPTIMA["empty_seats"][1] == -6
     assert [seats for seats, value in values.items() if value == best] == [(1, 1, 0, 1)]
     assert values[1, 0, 1, 1] == -5
     assert values[1, 1, 1, 1] is None
@@ -432,11 +428,11 @@ def test_early_start_optimum() -> None:
         range(1, 3), range(3), range(1, 5), range(2), range(2), range(2)
     )
     values: dict[tuple[int, ...], float | None] = {
-        plan: checkers.evaluate_early_start_solution(dict(zip(names, plan, strict=True)))
+        plan: optima.evaluate_early_start_solution(dict(zip(names, plan, strict=True)))
         for plan in plans
     }
     best: float = max(value for value in values.values() if value is not None)
-    assert best == checkers.OPTIMA["early_start"][1] == -1
+    assert best == optima.OPTIMA["early_start"][1] == -1
     assert [plan for plan, value in values.items() if value == best] == [(2, 0, 1, 1, 0, 0)]
     assert values[1, 2, 3, 1, 1, 0] == -8
     assert values[1, 0, 1, 1, 0, 0] is None
@@ -444,36 +440,35 @@ def test_early_start_optimum() -> None:
 
 def test_search_strategy_optimum() -> None:
     values: dict[tuple[int, ...], int | None] = {
-        x: checkers.evaluate_search_strategy_solution({"x": list(x)})
+        x: optima.evaluate_search_strategy_solution({"x": list(x)})
         for x in product(range(-1, 3), repeat=3)
     }
     best: int = max(value for value in values.values() if value is not None)
-    assert best == checkers.OPTIMA["search_strategy_opt"][1] == 4
+    assert best == optima.OPTIMA["search_strategy_opt"][1] == 4
     assert [x for x, value in values.items() if value == best] == [(0, -1, 2)]
 
 
 @pytest.mark.parametrize("name, x, cost", [("upper", 6, 3.0), ("lower", 4, 2.0)])
 def test_float_bound_optimum(name: str, x: int, cost: float) -> None:
-    data: checkers.CaseData
+    data: optima.CaseData
     optimum: float | None
-    data, optimum = checkers.OPTIMA[f"float_bound_opt/{name}"]
+    data, optimum = optima.OPTIMA[f"float_bound_opt/{name}"]
     bounds: tuple[int, float, float] = (data["sign"], data["low_cost"], data["high_cost"])
     values: list[int | None] = [
-        checkers.evaluate_float_bound_solution({"x": n, "cost": 0.5 * n}, *bounds)
-        for n in range(11)
+        optima.evaluate_float_bound_solution({"x": n, "cost": 0.5 * n}, *bounds) for n in range(11)
     ]
     assert max(value for value in values if value is not None) == optimum == data["sign"] * x
-    assert checkers.evaluate_float_bound_solution({"x": x, "cost": cost}, *bounds) == optimum
-    assert checkers.evaluate_float_bound_solution({"x": x, "cost": cost + 0.5}, *bounds) is None
+    assert optima.evaluate_float_bound_solution({"x": x, "cost": cost}, *bounds) == optimum
+    assert optima.evaluate_float_bound_solution({"x": x, "cost": cost + 0.5}, *bounds) is None
 
 
 @pytest.mark.parametrize(
-    "case", [case for case in checkers.OPTIMA if case.startswith("float_objective/")]
+    "case", [case for case in optima.OPTIMA if case.startswith("float_objective/")]
 )
 def test_float_objective_optimum(case: str) -> None:
-    data: checkers.CaseData
+    data: optima.CaseData
     optimum: float | None
-    data, optimum = checkers.OPTIMA[case]
+    data, optimum = optima.OPTIMA[case]
     limits: tuple[float, float, float, float, int] = (
         data["rate"],
         data["fee"],
@@ -487,7 +482,7 @@ def test_float_objective_optimum(case: str) -> None:
     for a, b in product(range(4), range(7)):
         cost: float = data["rate"] * a + data["rate"] * b + data["fee"]
         values.append(
-            checkers.evaluate_float_objective_solution({"a": a, "b": b, "cost": cost}, *limits)
+            optima.evaluate_float_objective_solution({"a": a, "b": b, "cost": cost}, *limits)
         )
     allowed: list[float] = [value for value in values if value is not None]
     if optimum is None:
@@ -498,20 +493,17 @@ def test_float_objective_optimum(case: str) -> None:
 
 @pytest.mark.parametrize("name, x", [("excluding", 999999), ("exact", 1000000)])
 def test_large_float_optimum(name: str, x: int) -> None:
-    data: checkers.CaseData
+    data: optima.CaseData
     optimum: float | None
-    data, optimum = checkers.OPTIMA[f"large_float_bound/{name}"]
+    data, optimum = optima.OPTIMA[f"large_float_bound/{name}"]
     high_cost: float = data["high_cost"]
     assert (
-        checkers.evaluate_large_float_bound_solution({"x": x, "cost": x + 0.5}, high_cost)
-        == optimum
+        optima.evaluate_large_float_bound_solution({"x": x, "cost": x + 0.5}, high_cost) == optimum
     )
     # The next x, if the domain has one, is above the bound.
     beyond: dict[str, object] = {"x": x + 1, "cost": x + 1.5}
-    assert checkers.evaluate_large_float_bound_solution(beyond, high_cost) is None
-    assert (
-        checkers.evaluate_large_float_bound_solution({"x": x, "cost": float(x)}, high_cost) is None
-    )
+    assert optima.evaluate_large_float_bound_solution(beyond, high_cost) is None
+    assert optima.evaluate_large_float_bound_solution({"x": x, "cost": float(x)}, high_cost) is None
 
 
 def test_each_known_failure_is_listed_once() -> None:

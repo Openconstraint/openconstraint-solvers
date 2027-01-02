@@ -1,0 +1,16 @@
+Calculate the work in cumulative with 64 bits.
+
+The product of the capacity and the time overflowed, so that Choco found no solution.
+Remove the patch when a release has the fix.
+
+--- a/solver/src/main/java/org/chocosolver/solver/constraints/nary/cumulative/PropagatorCumulative.java
++++ b/solver/src/main/java/org/chocosolver/solver/constraints/nary/cumulative/PropagatorCumulative.java
+@@ -602,7 +602,7 @@ public class PropagatorCumulative extends Propagator<IntVar> {
+                 a = tasksWithFreeParts.get(k);
+                 if (a.getLct() <= b.getLct()) {
+                     eEF += getFreeDuration(a) * mapTaskToHeight.get(a).getLB();
+-                    if (capacity.getUB() * (lctB - a.getEst()) < eEF + ttAfter.get(a.getEst()) - ttAfter.get(lctB)) {
++                    if ((long) capacity.getUB() * (lctB - a.getEst()) < eEF + ttAfter.get(a.getEst()) - ttAfter.get(lctB)) {
+                         fails(); // TODO : should be explained
+                         break;
+                     }

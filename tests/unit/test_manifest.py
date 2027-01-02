@@ -1,10 +1,11 @@
 from pathlib import Path
 
 import pytest
-from support import Changes, license_text, write, write_toolchain
+from support import Changes, jar_pin, license_text, write, write_java, write_toolchain
 
 from ocs.internal.manifest import (
     Component,
+    Jar,
     LicenseText,
     ManifestError,
     Source,
@@ -86,6 +87,8 @@ def test_rust_locks_use_source_names(tmp_path: Path) -> None:
         ({"version": "1.2 beta"}, "version"),  # becomes part of an image tag
         ({"rust": {"cargo_locks": {"demo": "Cargo.lock"}}}, "unknown key rust"),
         ({"build_system": "rust"}, "missing rust"),
+        ({"java": {"jars": [jar_pin()]}}, "unknown key java"),
+        ({"build_system": "java"}, "missing java"),
     ],
 )
 def test_rejects_bad_component(tmp_path: Path, change: Changes, message: str) -> None:
@@ -150,6 +153,63 @@ def test_rejects_invalid_licence_text(tmp_path: Path, change: dict[str, str], me
 def test_rejects_two_texts_for_one_crate(tmp_path: Path) -> None:
     with pytest.raises(ManifestError, match="alpha-1.0.0 is there twice"):
         load_component(_write_texts(tmp_path, license_text(), license_text(path="COPYING")))
+
+
+def test_loads_jars(tmp_path: Path) -> None:
+    tool: dict[str, object] = jar_pin(
+        artifact="tool",
+        version="1.13-1",
+        classifier="complete",
+        build_only=True,
+        repo="https://bitbucket.org/example/tool",
+        reason="The release has no commit.",
+    )
+    component: Component = load_component(write_java(tmp_path, jar_pin(), tool))
+    assert component.build_system == "java"
+    first: Jar
+    second: Jar
+    first, second = component.jars
+    assert (first.file_name, second.file_name) == ("alpha-1.0.0.jar", "tool-1.13-1-complete.jar")
+    assert (first.classifier, first.build_only, first.reason) == (None, False, None)
+    assert (second.build_only, second.reason) == (True, "The release has no commit.")
+
+
+@pytest.mark.parametrize(
+    "change, message",
+    [
+        ({"group": "org/example"}, "group is not valid"),
+        ({"artifact": "../alpha"}, "artifact is not valid"),
+        ({"version": "1/0"}, "version is not valid"),
+        ({"classifier": ""}, "classifier is not valid"),
+        ({"sha256": "abc"}, "sha256 is not valid"),
+        ({"license": " "}, "license is not valid"),
+        ({"commit": "main"}, "commit is not valid"),
+        ({"repo": "https://example.org/a/alpha"}, "repo is not valid"),  # an unknown host
+        ({"repo": "https://github.com/alpha"}, "repo is not valid"),
+        ({"license_files": {}}, "license_files must be a non-empty table"),
+        ({"license_files": {"../LICENSE": "c" * 64}}, "invalid path"),
+        ({"license_files": {"LICENSE?raw": "c" * 64}}, "invalid path"),
+        ({"license_files": {"LICENSE": "abc"}}, "LICENSE is not valid"),
+        ({"build_only": "yes"}, "build_only must be true or false"),
+        ({"reason": " "}, "reason is not valid"),
+        ({"typo": "x"}, "unknown key typo"),
+    ],
+)
+def test_rejects_invalid_jar(tmp_path: Path, change: dict[str, object], message: str) -> None:
+    with pytest.raises(ManifestError, match=message):
+        load_component(write_java(tmp_path, jar_pin() | change))
+
+
+def test_rejects_the_same_jar_twice(tmp_path: Path) -> None:
+    # Both would be vendor/alpha-1.0.0.jar.
+    with pytest.raises(ManifestError, match="alpha-1.0.0.jar is there twice"):
+        load_component(write_java(tmp_path, jar_pin(), jar_pin(group="org.other")))
+
+
+@pytest.mark.parametrize("java", [False, {}, {"jars": []}, {"jars": "a"}, {"jars": ["a"]}])
+def test_rejects_invalid_java_metadata(tmp_path: Path, java: object) -> None:
+    with pytest.raises(ManifestError, match="java"):
+        load_component(write(tmp_path, build_system="java", java=java))
 
 
 @pytest.mark.parametrize("value, seconds", [("1", 1.0), ("2.5", 2.5)])

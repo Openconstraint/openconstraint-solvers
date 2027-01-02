@@ -7,8 +7,8 @@ import pytest
 from support import FakeContainerEngine, write_toolchain
 
 from ocs.cli import main
-from ocs.internal.base import BaseImageError, copy_of, find, update
 from ocs.internal.manifest import load_toolchain
+from ocs.internal.package.base import BaseImageError, copy_of, find, update
 
 OLD: str = "sha256:" + "2" * 64  # the digest that write_toolchain pins
 NEW: str = "sha256:" + "3" * 64
@@ -189,7 +189,7 @@ def test_update_uses_official_index_digest_when_both_tag_lookups_fail(
         f"## `debian:13-slim`\n\n```console\n$ docker pull debian@{NEW}\n```\n"
         f"\n### `debian:13-slim` - linux; amd64\n\n```console\n$ docker pull debian@{OLD}\n```\n"
     ).encode()
-    monkeypatch.setattr("ocs.internal.base.urlopen", lambda url, timeout: BytesIO(metadata))
+    monkeypatch.setattr("ocs.internal.package.base.urlopen", lambda url, timeout: BytesIO(metadata))
 
     assert update(path, skopeo) is True
     assert load_toolchain(path).base_image == f"{AWS}@{NEW}"
@@ -214,7 +214,7 @@ def test_update_never_uses_vultr_without_a_verified_digest(
     metadata: bytes = (
         f"## `debian:13-slim`\n\n### linux; amd64\n\n```console\n$ docker pull debian@{NEW}\n```\n"
     ).encode()
-    monkeypatch.setattr("ocs.internal.base.urlopen", lambda url, timeout: BytesIO(metadata))
+    monkeypatch.setattr("ocs.internal.package.base.urlopen", lambda url, timeout: BytesIO(metadata))
 
     with pytest.raises(BaseImageError, match="no official Debian index digest"):
         update(path, skopeo)

@@ -1,0 +1,78 @@
+Know all choices of MiniZinc's search annotations.
+
+Choco stopped with an error at impact, indomain_split_random and the four that begin with outdomain.
+For impact it now uses dom_w_deg, which also learns from the search which variables matter most.
+Remove the patch when a release has the fix.
+
+--- a/parsers/src/main/java/org/chocosolver/parser/flatzinc/ast/searches/Assignment.java
++++ b/parsers/src/main/java/org/chocosolver/parser/flatzinc/ast/searches/Assignment.java
+@@ -21,5 +21,10 @@ public enum Assignment {
+     indomain_random,
+     indomain_split,
+     indomain_reverse_split,
+-    indomain_interval
++    indomain_interval,
++    indomain_split_random,
++    outdomain_min,
++    outdomain_max,
++    outdomain_median,
++    outdomain_random
+ }
+--- a/parsers/src/main/java/org/chocosolver/parser/flatzinc/ast/searches/IntSearch.java
++++ b/parsers/src/main/java/org/chocosolver/parser/flatzinc/ast/searches/IntSearch.java
+@@ -17,6 +17,8 @@ import org.chocosolver.solver.search.strategy.strategy.AbstractStrategy;
+ import org.chocosolver.solver.search.strategy.strategy.IntStrategy;
+ import org.chocosolver.solver.variables.IntVar;
+ 
++import java.util.Random;
++
+ /**
+  * <br/>
+  *
+@@ -58,6 +60,7 @@ public class IntSearch {
+             case max_regret:
+                 return new MaxRegret();
+             case dom_w_deg:
++            case impact: // also learns from the search which variables matter most
+                 return new DomOverWDeg<>(variables, variables[0].getModel().getSeed());
+             default:
+                 System.err.println("% No implementation for " + varChoice.name() + ". Set default.");
+@@ -95,6 +98,28 @@ public class IntSearch {
+                 valSelector = new IntDomainMiddle(!IntDomainMiddle.FLOOR);
+                 assgnt = DecisionOperatorFactory.makeIntReverseSplit();
+                 break;
++            case indomain_split_random:
++                valSelector = new IntDomainMiddle(IntDomainMiddle.FLOOR);
++                assgnt = new Random(model.getSeed()).nextBoolean()
++                        ? DecisionOperatorFactory.makeIntSplit()
++                        : DecisionOperatorFactory.makeIntReverseSplit();
++                break;
++            case outdomain_min:
++                valSelector = new IntDomainMin();
++                assgnt = DecisionOperatorFactory.makeIntNeq();
++                break;
++            case outdomain_max:
++                valSelector = new IntDomainMax();
++                assgnt = DecisionOperatorFactory.makeIntNeq();
++                break;
++            case outdomain_median:
++                valSelector = new IntDomainMedian();
++                assgnt = DecisionOperatorFactory.makeIntNeq();
++                break;
++            case outdomain_random:
++                valSelector = new IntDomainRandom(model.getSeed());
++                assgnt = DecisionOperatorFactory.makeIntNeq();
++                break;
+             default:
+                 System.err.println("% No implementation for " + assignmennt.name() + ". Set default.");
+                 valSelector = new IntDomainMin();
+--- a/parsers/src/main/java/org/chocosolver/parser/flatzinc/ast/searches/VarChoice.java
++++ b/parsers/src/main/java/org/chocosolver/parser/flatzinc/ast/searches/VarChoice.java
+@@ -21,5 +21,6 @@ public enum VarChoice {
+     occurrence,
+     most_constrained,
+     max_regret,
+-    dom_w_deg
++    dom_w_deg,
++    impact
+ }

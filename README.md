@@ -29,7 +29,7 @@ All of them run through MiniZinc 2.11.1. Solvers marked "Works" are included in 
 | Gecode | C++ | 6.6.3 | Constraint programming | MIT | Works |
 | HiGHS | C++ | 1.16.1 | Mixed integer programming | MIT | Works |
 | OR-Tools CP-SAT | C++ | 9.15 | CP/SAT/LP hybrid | Apache-2.0 | Works |
-| Choco | Java | 6.0.5 | CP and lazy clause generation | BSD-3-Clause | Phase 4 |
+| Choco | Java | 6.0.5 | Constraint programming | BSD-3-Clause | Works |
 | Huub | Rust | 100.1.0 | Lazy clause generation | MPL-2.0 | Works |
 | Pumpkin | Rust | 0.5.0 | Lazy clause generation | MIT OR Apache-2.0 | Works |
 | Yuck | Scala | 20260620 | Local search | MPL-2.0 | Phase 4 |

@@ -1,0 +1,26 @@
+Know superset.
+
+Choco stopped with an error because it did not know set_superset and set_superset_reif.
+Remove the patch when a release has the fix.
+
+--- a/parsers/src/main/java/org/chocosolver/parser/flatzinc/ast/FConstraint.java
++++ b/parsers/src/main/java/org/chocosolver/parser/flatzinc/ast/FConstraint.java
+@@ -2093,6 +2093,18 @@ public enum FConstraint {
+ 
+         }
+     },
++    set_superset {
++        @Override
++        public void build(Model model, Datas datas, String id, List<Expression> exps, List<EAnnotation> annotations) {
++            set_subset.build(model, datas, id, Arrays.asList(exps.get(1), exps.get(0)), annotations);
++        }
++    },
++    set_superset_reif {
++        @Override
++        public void build(Model model, Datas datas, String id, List<Expression> exps, List<EAnnotation> annotations) {
++            set_subset_reif.build(model, datas, id, Arrays.asList(exps.get(1), exps.get(0), exps.get(2)), annotations);
++        }
++    },
+     set_symdiff {
+         @Override
+         public void build(Model model, Datas datas, String id, List<Expression> exps, List<EAnnotation> annotations) {

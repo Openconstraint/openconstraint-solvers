@@ -43,6 +43,8 @@ condition.
 wrong values.
 31-restarts-for-all-solutions.patch: restart annotations are ignored if more than one solution of a
 satisfaction problem is wanted.
+32-repeated-solutions.patch: Choco decides the helper variables of MiniZinc last, and so finds each
+solution only once.
 
 The package starts Choco with its own script, bin/fzn-choco, and not with the one of its authors.
 

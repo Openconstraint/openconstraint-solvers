@@ -32,8 +32,9 @@ DETECTED_BY: dict[str, tuple[str, ...]] = {
         "test_choco_finds_all_solutions_with_every_option[-a -p 4]",
     ),
     "choco/patches/03-count-different-solutions.patch": (
-        "test_choco_stops_at_the_number_of_solutions[-n 15]",
-        "test_choco_stops_at_the_number_of_solutions[-n 15 -f]",
+        # Only the counting was left out, as patch 32 changes the lines next to it.
+        "test_choco_counts_a_repeated_solution_once[fixed]",
+        "test_choco_counts_a_repeated_solution_once[free]",
     ),
     "choco/patches/04-arg-min-max.patch": (
         "test_solution_set[choco-first_index/four.json]",
@@ -144,6 +145,12 @@ DETECTED_BY: dict[str, tuple[str, ...]] = {
         # Only its statement was left out, as patch 32 changes the lines next to it.
         "test_solution_set[choco-queens_with_restarts/constant.json]",
         "test_solution_set[choco-queens_with_restarts/luby.json]",
+    ),
+    "choco/patches/32-repeated-solutions.patch": (
+        "test_choco_finds_each_solution_once[3-fixed]",
+        "test_choco_finds_each_solution_once[3-free]",
+        "test_choco_finds_each_solution_once[20-fixed]",
+        "test_choco_finds_each_solution_once[20-free]",
     ),
     "chuffed/patches/01-round-division-towards-zero.patch": (
         "test_solution_set[chuffed-quotient/negative_mod.json]",

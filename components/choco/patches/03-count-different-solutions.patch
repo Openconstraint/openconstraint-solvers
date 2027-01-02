@@ -1,8 +1,7 @@
 Count only different solutions for a limit on their number.
 
-MiniZinc can leave helper variables free, for example for a disjunction. Choco then finds a solution
-several times, and counted each of them for the limit. MiniZinc leaves out the repeated ones, so that
--n 14 gave only 13 solutions of a model that has 15.
+Two solutions can differ only in a variable that is not printed. Choco counted both for the limit, but
+MiniZinc leaves out the second one, so that -n 4 gave only 3 of 4 solutions.
 
 --- a/parsers/src/main/java/org/chocosolver/parser/flatzinc/Flatzinc.java
 +++ b/parsers/src/main/java/org/chocosolver/parser/flatzinc/Flatzinc.java

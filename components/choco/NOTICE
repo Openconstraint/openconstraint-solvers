@@ -14,6 +14,8 @@ libraries that are not in this package.
 07-order-of-sets.patch: comparing two sets does not lose solutions.
 08-among.patch: the number in among can be a variable.
 09-order-of-sets-in-condition.patch: two sets can be compared in a condition.
+10-regular-without-accepted-word.patch: regular has no solution if it accepts no word, instead of
+stopping the solver.
 
 The package starts Choco with its own script, bin/fzn-choco, and not with the one of its authors.
 

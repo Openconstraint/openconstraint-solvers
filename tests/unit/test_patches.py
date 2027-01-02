@@ -62,6 +62,9 @@ DETECTED_BY: dict[str, tuple[str, ...]] = {
     "choco/patches/09-order-of-sets-in-condition.patch": (
         "test_solution_set[choco-set_order/singletons.json]",
     ),
+    "choco/patches/10-regular-without-accepted-word.patch": (
+        "test_solution_set[choco-nurse_rostering/day_after_night_unsat.json]",
+    ),
     "chuffed/patches/01-round-division-towards-zero.patch": (
         "test_solution_set[chuffed-quotient/negative_mod.json]",
         "test_all_solutions[chuffed-division_neg_divisor-fixed]",

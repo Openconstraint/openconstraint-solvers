@@ -157,7 +157,7 @@ def test_each_workflow_has_its_own_trigger() -> None:
 def test_the_base_image_is_updated_every_day_through_a_pull_request() -> None:
     workflow: Workflow = WORKFLOWS["base-image.yml"]
     schedule: list[dict[str, str]] = workflow[True]["schedule"]
-    assert schedule == [{"cron": "43 3 * * *", "timezone": "Europe/Berlin"}]
+    assert schedule == [{"cron": "43 10 * * *", "timezone": "Europe/Berlin"}]
     assert set(workflow[True]) == {"schedule", "workflow_dispatch"}
     # Only this job may write, and only when it runs the code on `master`.
     assert workflow["permissions"] == {}

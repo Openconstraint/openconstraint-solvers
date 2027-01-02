@@ -81,6 +81,7 @@ src/ocs/                 Python CLI, developer and CI use only
 tests/
   models/                one directory for each model: model.mzn, and a JSON file for each instance
   conformance/           conformance cases, brute force and solution checkers
+    solvers/             tests for one solver only
   unit/                  fast tests of ocs itself
 docs/
 ```
@@ -149,16 +150,16 @@ Some authors leave the licence file of their repository out of the crate. `licen
 
 **[V]** In OCS 0.1.0 (2026-12-30), [licence inspection](../src/ocs/licenses.py),
 [compilation](../src/ocs/build.py) and [publication](../src/ocs/publish.py) use the same
-[input checks](../src/ocs/internal/verify.py). They check the licence allowlist,
-[archive hashes](../src/ocs/internal/sources.py) and licence file hashes.
+[input checks](../src/ocs/internal/sources/verify.py). They check the licence allowlist,
+[archive hashes](../src/ocs/internal/sources/download.py) and licence file hashes.
 Before compiling a component, OCS checks its entire dependency tree, including
 components whose images are already available. Each dependency contributes its
 own notices under `licenses/<component>/contains/<dependency>/`.
 
-**[V]** The [Rust strategy](../src/ocs/internal/strategies/rust.py) reads pinned
+**[V]** The [Rust strategy](../src/ocs/internal/sources/strategies/rust.py) reads pinned
 Cargo locks and verifies Git pins, crate checksums and licences.
 It stages the checked crates in `vendor/` for offline builds and adds the crate
-texts, `CRATES` and a line in `SOURCE`. The [native strategy](../src/ocs/internal/strategies/__init__.py)
+texts, `CRATES` and a line in `SOURCE`. The [native strategy](../src/ocs/internal/sources/strategies/__init__.py)
 needs no extra files. The [Pumpkin recipe](../components/pumpkin/Containerfile)
 still generates `LINKED` for the [package test](../tests/conformance/test_package.py).
 
@@ -245,10 +246,10 @@ The [CI test jobs](../.github/workflows/build-test.yml) load their engine's
 component images from the preceding build jobs before running `ocs assemble`.
 The [runtime base image](#base-image) is resolved separately.
 
-**[V]** The [distribution code](../src/ocs/internal/distribution.py)
+**[V]** The [distribution code](../src/ocs/internal/package/distribution.py)
 merges directories, rejects file collisions, keeps libraries under each
 component's `lib/minizinc/<component>/`, and normalises permissions. After
-writing `manifest.json` and checking the [ELF files](../src/ocs/internal/elf.py),
+writing `manifest.json` and checking the [ELF files](../src/ocs/internal/package/elf.py),
 OCS uses one tree for the runtime image, dist image and deterministic archive.
 Each engine has its own tree and archive.
 
@@ -467,11 +468,11 @@ $ podman run --rm --read-only --tmpfs /tmp -v "$PWD:/work:ro,Z" \
 | Runtime | Conformance subset under Docker **and** Podman with restricted settings; archive unpacked to a random path | Merge queue, `master` and on demand |
 | Benchmark | Speed against upstream binaries and the previous release | On demand and before release |
 
-**[V]** In OCS 0.1.0 (2026-12-29), the [test runner](../src/ocs/internal/runner.py)
-reads [probe.sh](../src/ocs/internal/probe.sh) from the installed OCS package.
+**[V]** In OCS 0.1.0 (2026-12-29), the [test runner](../src/ocs/internal/minizinc/runner.py)
+reads [probe.sh](../src/ocs/internal/minizinc/probe.sh) from the installed OCS package.
 Docker, Podman and the host run the same text with `sh -c` and pass solver
 arguments separately. The probe reports MiniZinc's exit code, leftover process
-count and timestamps on stderr, leaving stdout for the [JSON stream](../src/ocs/internal/output.py).
+count and timestamps on stderr, leaving stdout for the [JSON stream](../src/ocs/internal/minizinc/output.py).
 The [package tests](../tests/conformance/test_package.py) check that the probe
 stays out of the solver installation.
 

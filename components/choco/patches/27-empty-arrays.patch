@@ -1,0 +1,62 @@
+Accept empty arrays.
+
+Choco stopped with an error at increasing, sort, value_precede and value_precede_chain.
+Its decreasing has the same problem, but MiniZinc never uses it.
+Remove the patch when a release has the fix.
+
+--- a/parsers/src/main/java/org/chocosolver/parser/flatzinc/ast/FConstraint.java
++++ b/parsers/src/main/java/org/chocosolver/parser/flatzinc/ast/FConstraint.java
+@@ -1378,14 +1378,18 @@ public enum FConstraint {
+         @Override
+         public void build(Model model, Datas datas, String id, List<Expression> exps, List<EAnnotation> annotations) {
+             BoolVar[] vars = exps.get(0).toBoolVarArray(model);
+-            model.increasing(vars, 0).post();
++            if (vars.length > 0) {
++                model.increasing(vars, 0).post();
++            }
+         }
+     },
+     fzn_increasing_int {
+         @Override
+         public void build(Model model, Datas datas, String id, List<Expression> exps, List<EAnnotation> annotations) {
+             IntVar[] vars = exps.get(0).toIntVarArray(model);
+-            model.increasing(vars, 0).post();
++            if (vars.length > 0) {
++                model.increasing(vars, 0).post();
++            }
+         }
+     },
+     inverseChoco {
+@@ -1720,7 +1724,9 @@ public enum FConstraint {
+ 
+             IntVar[] xs = exps.get(0).toIntVarArray(model);
+             IntVar[] ys = exps.get(1).toIntVarArray(model);
+-            model.sort(xs, ys).post();
++            if (xs.length > 0) {
++                model.sort(xs, ys).post();
++            }
+ 
+         }
+     },
+@@ -1802,7 +1808,9 @@ public enum FConstraint {
+ 
+             int[] c = exps.get(0).toIntArray();
+             IntVar[] x = exps.get(1).toIntVarArray(model);
+-            model.intValuePrecedeChain(x, c).post();
++            if (x.length > 0) {
++                model.intValuePrecedeChain(x, c).post();
++            }
+ 
+         }
+     },
+@@ -1812,7 +1820,9 @@ public enum FConstraint {
+             int s = exps.get(0).intValue();
+             int t = exps.get(1).intValue();
+             IntVar[] x = exps.get(2).toIntVarArray(model);
+-            model.intValuePrecedeChain(x, s, t).post();
++            if (x.length > 0) {
++                model.intValuePrecedeChain(x, s, t).post();
++            }
+ 
+         }
+     },

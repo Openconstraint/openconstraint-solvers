@@ -15,7 +15,7 @@ from inspect import isfunction, signature
 from pathlib import Path
 from typing import cast
 
-from ocs.internal.output import decode_minizinc_value
+from ocs.internal.minizinc.output import decode_minizinc_value
 
 from . import arithmetic, counting, graphs, logic, ordering, packing, sets
 
@@ -34,6 +34,7 @@ MODELS_WITHOUT_DATA: tuple[str, ...] = (
     "enumerate",
     "pairs",
     "pigeonhole",
+    "second_guest",
     "split",
 )
 CASES: list[str] = sorted([*INSTANCES, *MODELS_WITHOUT_DATA])

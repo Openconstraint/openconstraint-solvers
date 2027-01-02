@@ -1,0 +1,15 @@
+Let lex2 and strict_lex2 be in a condition.
+
+For that, the standard library uses lex_chain_lesseq, but only its own fzn_lex2.mzn includes it.
+Choco has another file of that name, so MiniZinc stopped with an error.
+Remove the patch when a release has the fix.
+
+--- a/parsers/src/main/minizinc/mzn_lib/fzn_lex2.mzn
++++ b/parsers/src/main/minizinc/mzn_lib/fzn_lex2.mzn
+@@ -1,3 +1,6 @@
++% fzn_lex2_reif.mzn needs this, and relies on the fzn_lex2.mzn of the standard library for it.
++include "lex_chain_lesseq.mzn";
++
+ %-----------------------------------------------------------------------------%
+ % Require adjacent rows and adjacent columns in the array 'x' to be
+ % lexicographically ordered.  Adjacent rows and adjacent columns may be equal.

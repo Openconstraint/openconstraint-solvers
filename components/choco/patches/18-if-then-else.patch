@@ -1,0 +1,23 @@
+Do not accept wrong results of if-then-else.
+
+Choco lists the cases in a table, where one number stands for every result. A case whose result is
+not possible could have just this number, and then allowed every result.
+This is https://github.com/chocoteam/choco-solver/pull/1333 by TuanChill.
+Remove the patch when a release has the fix.
+
+--- a/solver/src/main/java/org/chocosolver/solver/constraints/IDecompositionFactory.java
++++ b/solver/src/main/java/org/chocosolver/solver/constraints/IDecompositionFactory.java
+@@ -523,8 +523,11 @@ public interface IDecompositionFactory extends ISelf<Model> {
+         for (int i = 0; i < c.length; i++) {
+             if (i > 0) t[i - 1] = 0;
+             t[i] = 1;
+-            t[c.length] = x[i];
+-            tuples.add(t.clone());
++            // A value y cannot take gives no tuple. It must not be added, as it may be equal to 'star'.
++            if (y.contains(x[i])) {
++                t[c.length] = x[i];
++                tuples.add(t.clone());
++            }
+         }
+         ref().table(ArrayUtils.append(c, new IntVar[]{y}), tuples).post();
+     }

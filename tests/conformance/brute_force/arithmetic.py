@@ -136,7 +136,10 @@ def powers(
     exp: int
     base: int
     for base, exp in product(bases, exponents):
-        value: int = base**exp
+        if base == 0 and exp < 0:
+            continue
+        # 1 / base**-exp, rounded towards zero, is 0 except for 1 and -1.
+        value: int = base ** abs(exp) if exp >= 0 or abs(base) == 1 else 0
         if low_value <= value <= high_value:
             yield {"base": base, "exp": exp, "value": value}
 

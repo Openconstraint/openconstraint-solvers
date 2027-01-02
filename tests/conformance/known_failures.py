@@ -1,5 +1,5 @@
 """Reproductions on the pinned builds, 2026-12-25, Pumpkin's on 2026-12-28,
-Huub's on 2027-01-01.
+Huub's on 2027-01-01, Choco's and those of the cases that came with it on 2027-01-02.
 See docs/solver-matrix.md.
 
 Each entry identifies one case, the affected solvers and the observed result.
@@ -10,7 +10,7 @@ wrong-answer mark. A fix gives a strict XPASS until the entry is removed.
 
 import pytest
 
-from ocs.internal.runner import Result
+from ocs.internal.minizinc.runner import Result
 
 ENUMERATING: set[str] = {"chuffed", "gecode", "picat", "picat-cp", "pumpkin"}
 MIP: set[str] = {"cbc", "highs", "scip"}
@@ -20,6 +20,7 @@ CP_SAT: set[str] = {"or-tools"}
 # Like CP_SAT, for the entries of its own.
 PUMPKIN: set[str] = {"pumpkin"}
 HUUB: set[str] = {"huub"}
+CHOCO: set[str] = {"choco"}
 
 # Case, solvers, reason, and the exit code, status and number of solutions that we observed.
 # A wrong set of solutions gives no status from the MIP solvers, which cannot look for all of them.
@@ -27,6 +28,8 @@ HUUB: set[str] = {"huub"}
 KNOWN_FAILURES: tuple[tuple[str, set[str], str, int, str | None, int], ...] = (
     # Wrong sets of solutions.
     ("column_order/binary.json", {"scip"}, "columns out of order", 0, None, 1),
+    ("earlier_team/same.json", {"gecode"}, "sets compared in bit order", 0, "ALL_SOLUTIONS", 36),
+    ("earlier_team/strict.json", {"gecode"}, "sets compared in bit order", 0, "ALL_SOLUTIONS", 10),
     (
         "island_bridges/no_circle.json",
         {"chuffed"},
@@ -37,7 +40,7 @@ KNOWN_FAILURES: tuple[tuple[str, set[str], str, int, str | None, int], ...] = (
     ),
     (
         "island_bridges/no_circle.json",
-        {"gecode", "picat", "picat-cp"} | CP_SAT | PUMPKIN | HUUB,
+        {"gecode", "picat", "picat-cp"} | CP_SAT | PUMPKIN | HUUB | CHOCO,
         "dag accepts missing edge sources",
         0,
         "ALL_SOLUTIONS",
@@ -61,7 +64,7 @@ KNOWN_FAILURES: tuple[tuple[str, set[str], str, int, str | None, int], ...] = (
     ),
     (
         "marked_columns/one_column.json",
-        ENUMERATING | CP_SAT | HUUB,
+        ENUMERATING | CP_SAT | HUUB | CHOCO,
         "orbitope ignores an empty row",
         0,
         "ALL_SOLUTIONS",
@@ -80,7 +83,7 @@ KNOWN_FAILURES: tuple[tuple[str, set[str], str, int, str | None, int], ...] = (
     ("round_trip/outside_unsat.json", MIP, "subcircuit leaves the graph", 0, None, 1),
     (
         "seat_swap/outside.json",
-        ENUMERATING | CP_SAT | HUUB,
+        ENUMERATING | CP_SAT | HUUB | CHOCO,
         "symmetric inverse outside the index set",
         0,
         "ALL_SOLUTIONS",
@@ -99,7 +102,7 @@ KNOWN_FAILURES: tuple[tuple[str, set[str], str, int, str | None, int], ...] = (
     # Each of these has at least one solution.
     (
         "code_pair/rejected.json",
-        ALL | CP_SAT | HUUB,
+        ALL | CP_SAT | HUUB | CHOCO,
         "negated nondeterministic MDD",
         0,
         "UNSATISFIABLE",
@@ -114,6 +117,7 @@ KNOWN_FAILURES: tuple[tuple[str, set[str], str, int, str | None, int], ...] = (
         "UNSATISFIABLE",
         0,
     ),
+    ("mail_route/from_zero.json", {"picat"}, "network flow from node 0", 0, "UNSATISFIABLE", 0),
     (
         "optional_trip/two_towns.json",
         {"picat"},
@@ -122,6 +126,7 @@ KNOWN_FAILURES: tuple[tuple[str, set[str], str, int, str | None, int], ...] = (
         "UNSATISFIABLE",
         0,
     ),
+    ("powers/negative_exponent.json", MIP, "constant negative exponent", 0, "UNSATISFIABLE", 0),
     # No answer.
     ("division_mixed", CP_SAT, "divisor of mod that can be negative", 0, "UNKNOWN", 0),
     ("division_neg_divisor", CP_SAT, "divisor of mod that can be negative", 0, "UNKNOWN", 0),
@@ -135,6 +140,7 @@ KNOWN_FAILURES: tuple[tuple[str, set[str], str, int, str | None, int], ...] = (
         0,
     ),
     ("last_shift/guess.json", {"picat"}, "nondeterministic automaton", 0, "UNKNOWN", 0),
+    ("last_shift/no_days_unsat.json", {"picat"}, "regular without a variable", 0, "UNKNOWN", 0),
     (
         "optional_shirt_order/shortage_unsat.json",
         {"picat"},
@@ -171,6 +177,7 @@ KNOWN_FAILURES: tuple[tuple[str, set[str], str, int, str | None, int], ...] = (
         0,
     ),
     ("shirt_order/shortage_unsat.json", {"picat"}, "impossible counts", 0, "UNKNOWN", 0),
+    ("van_loads/no_parcels.json", {"picat"}, "bin packing without items", 0, "UNKNOWN", 0),
     # Errors.
     (
         "club_quorum/too_many_unsat.json",
@@ -191,6 +198,7 @@ KNOWN_FAILURES: tuple[tuple[str, set[str], str, int, str | None, int], ...] = (
     ("first_index/negative.json", {"gecode"}, "negative index in inverse", 1, "ERROR", 0),
     ("first_match/negative.json", {"gecode"}, "negative index in argmax", 1, "ERROR", 0),
     ("gift_exchange/negative.json", {"gecode"}, "negative index in inverse", 1, "ERROR", 0),
+    ("last_shift/no_days_unsat.json", HUUB, "regular without a variable", 1, "ERROR", 0),
     ("last_shift/paid.json", {"chuffed"}, "cost_regular", 1, "ERROR", 0),
     ("long_jump/negative.json", {"gecode"}, "negative index in arg_min/arg_max", 1, "ERROR", 0),
     ("mailing_list/no_club.json", CP_SAT, "set variable without a possible element", 1, "ERROR", 0),
@@ -211,7 +219,17 @@ KNOWN_FAILURES: tuple[tuple[str, set[str], str, int, str | None, int], ...] = (
         "ERROR",
         0,
     ),
+    (
+        "powers/large_exponents.json",
+        {"gecode"} | PUMPKIN,
+        "a number in FlatZinc that does not fit into 32 bits",
+        1,
+        "ERROR",
+        0,
+    ),
     ("road_trip/directed_cost.json", {"chuffed"}, "bounded directed path", 1, "ERROR", 0),
+    ("van_loads/no_parcels.json", {"gecode"}, "bin packing without items", 1, None, 0),
+    ("van_loads/no_parcels.json", CP_SAT, "bin packing without items", 1, "ERROR", 0),
     ("division_mixed", PUMPKIN, "panic in the multiplication propagator", 1, "ERROR", 18),
     *(
         (f"lift_stops/{name}.json", PUMPKIN, "panic if a divisor can be 0", 1, "ERROR", 0)
@@ -220,12 +238,14 @@ KNOWN_FAILURES: tuple[tuple[str, set[str], str, int, str | None, int], ...] = (
     ("team_skills/no_skills.json", PUMPKIN, "empty array in FlatZinc", 1, "ERROR", 0),
     *(
         (f"search_strategy/{name}", PUMPKIN, "variable selection not implemented", 1, "ERROR", 0)
-        for name in ("dom_w_deg", "impact", "most_constrained", "occurrence")
+        for name in ("dom_w_deg", "empty_array", "impact", "most_constrained", "occurrence")
     ),
     # Pumpkin reads only the first solve annotation. MiniZinc may put a restart there.
     *(
         (case, PUMPKIN, "panic on a restart annotation", 1, "ERROR", 0)
         for case in (
+            "queens_with_restarts/constant.json",
+            "queens_with_restarts/luby.json",
             "search_strategy/restart_constant",
             "search_strategy/restart_geometric",
             "search_strategy/restart_linear",
@@ -236,6 +256,14 @@ KNOWN_FAILURES: tuple[tuple[str, set[str], str, int, str | None, int], ...] = (
         )
     ),
     ("search_strategy/empty_search", PUMPKIN, "panic on an empty seq_search", 1, "ERROR", 0),
+    (
+        "search_strategy/nested_empty_search",
+        PUMPKIN,
+        "panic on an empty seq_search",
+        1,
+        "ERROR",
+        0,
+    ),
     (
         "search_strategy/indomain_split_random",
         PUMPKIN,
@@ -253,6 +281,7 @@ KNOWN_FAILURES: tuple[tuple[str, set[str], str, int, str | None, int], ...] = (
 # These fail only with the model's own search: with `-f` they must pass. Case and solver.
 ONLY_WITHOUT_FREE_SEARCH: set[tuple[str, str]] = {("division_mixed", "pumpkin")}
 
+# By case and solver: the reason, and the exit code, status and number of solutions.
 BY_CASE: dict[tuple[str, str], tuple[str, int, str | None, int]] = {
     (case, solver): (reason, exit_code, status, count)
     for case, solvers, reason, exit_code, status, count in KNOWN_FAILURES
@@ -264,25 +293,21 @@ BY_CASE: dict[tuple[str, str], tuple[str, int, str | None, int]] = {
 REQUIRED_ERRORS: tuple[tuple[str, set[str], str], ...] = (
     (
         "last_shift/pattern.json",
-        ALL | CP_SAT | HUUB,
+        ALL | CP_SAT | HUUB | CHOCO,
         "without built-in Gecode, cannot parse regular expression",
     ),
     ("signal_order/longer.json", MIP, "arrays of different lengths"),
+    ("word_order/longer_first.json", MIP, "arrays of different lengths"),
     ("crane_work/reified.json", {"gecode"}, "gecode_cumulatives_flex"),
     ("optional_cranes/reified.json", {"gecode"}, "gecode_cumulatives_flex"),
 )
 
 
 def get_expected_error_message(solver: str, case: str) -> str | None:
-    errors: dict[tuple[str, str], str] = {
-        (name, affected): text for name, solvers, text in REQUIRED_ERRORS for affected in solvers
-    }
-    return errors.get((case, solver))
-
-
-def get_known_failure(solver: str, case: str) -> tuple[str, int, str | None, int] | None:
-    """The reason, and the exit code, status and number of solutions that we observed."""
-    return BY_CASE.get((case, solver))
+    return next(
+        (text for name, solvers, text in REQUIRED_ERRORS if name == case and solver in solvers),
+        None,
+    )
 
 
 def mark_known_failure(
@@ -293,16 +318,19 @@ def mark_known_failure(
     validation_errors: list[str],
     free_search: bool = False,
 ) -> None:
-    failure: tuple[str, int, str | None, int] | None = get_known_failure(solver, case)
+    """Expect the test to fail from here on, if this is a known failure with the known result."""
+    failure: tuple[str, int, str | None, int] | None = BY_CASE.get((case, solver))
     if failure is None or (free_search and (case, solver) in ONLY_WITHOUT_FREE_SEARCH):
         return
     reason: str
-    observed: list[int | str | None]
-    reason, *observed = failure
+    known: list[int | str | None]
+    reason, *known = failure
     if solver_result.exit_code or solver_result.errors or validation_errors:
-        assert [
+        found: list[int | str | None] = [
             solver_result.exit_code,
             solver_result.status,
             len(solver_result.solutions),
-        ] == observed
+        ]
+        # pytest shows the values of an assertion only in test files and conftest.py.
+        assert found == known, f"{found} instead of {known}, the known failure: {reason}"
     request.node.add_marker(pytest.mark.xfail(reason=reason, strict=True))

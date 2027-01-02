@@ -1,0 +1,53 @@
+This build of Choco is modified. The changes are the recipe and the files in
+components/choco/patches/ of https://github.com/Openconstraint/openconstraint-solvers, under the same
+licence as Choco:
+
+01-without-unshipped-parts.patch: with the recipe, leaves out the reader for XCSP3, the connection to
+CP-Profiler, the access to a MySQL database and the estimate of a model's memory. They need
+libraries that are not in this package.
+02-all-solutions-status.patch: Choco says when it has found all solutions of a satisfaction problem.
+03-count-different-solutions.patch: a limit on the number of solutions does not count a solution twice.
+04-arg-min-max.patch: arg_min and arg_max work with arrays that start at any index.
+05-bin-packing.patch: the first bin of bin_packing_capa and bin_packing_load can have any number.
+06-strict-disjunctive.patch: disjunctive_strict does not lose solutions if a task can start before
+0.
+07-order-of-sets.patch: comparing two sets does not lose solutions.
+08-among.patch: the number in among can be a variable.
+09-order-of-sets-in-condition.patch: two sets can be compared in a condition.
+10-regular-without-accepted-word.patch: regular has no solution if it accepts no word, instead of
+stopping the solver.
+11-lex-of-different-lengths.patch: lex_less and lex_lesseq compare arrays of different lengths.
+12-lex2-in-condition.patch: lex2 and strict_lex2 can be in a condition.
+13-search-without-strategy.patch: search annotations that give no strategy do not stop the solver.
+14-more-search-annotations.patch: all choices of MiniZinc's search annotations are accepted.
+15-lex2.patch: lex2 and strict_lex2 sort the columns too, and accept every matrix.
+16-areas-in-diffn.patch: large areas in diffn do not overflow.
+17-tasks-without-duration.patch: cumulative does not lose solutions if a task can have no duration.
+18-if-then-else.patch: if-then-else does not accept wrong results.
+19-cumulative-overflow.patch: large products in cumulative do not overflow.
+20-table-with-repeated-rows.patch: a table with repeated rows accepts only its rows.
+21-network-flow.patch: network_flow works, and the first node can have any number.
+22-counts-out-of-range.patch: an impossible count has no solution, instead of stopping the solver.
+23-superset.patch: superset works.
+24-power-with-negative-exponent.patch: a constant exponent can be 0 or less.
+25-search-without-sets.patch: the solver also searches for sets that the search annotation does not
+name.
+26-packing-of-nothing.patch: bins can be packed without items, without bins and with a capacity
+below 0.
+27-empty-arrays.patch: increasing, sort, value_precede and value_precede_chain accept empty arrays.
+28-load-of-unreachable-bin.patch: the load of a bin that no item can be in is known.
+29-equality-of-mixed-domains.patch: two variables that cannot be equal are not taken for equal in a
+condition.
+30-repeated-variables.patch: a constraint in which a variable is more than once does not accept
+wrong values.
+31-restarts-for-all-solutions.patch: restart annotations are ignored if more than one solution of a
+satisfaction problem is wanted.
+32-repeated-solutions.patch: Choco decides the helper variables of MiniZinc last, and so does not
+find a solution again for each of their values.
+33-large-exponents.patch: powers of 2 from 2 ^ 32 on are not taken for small numbers.
+
+The package starts Choco with its own script, bin/fzn-choco, and not with the one of its authors.
+
+The libraries that Choco needs are separate, unchanged jars in lib/minizinc/choco/. Anyone may
+replace them, for example GNU Trove (trove4j), which is under the GNU Lesser General Public License.
+JARS lists them, and SOURCE says where their source code is.

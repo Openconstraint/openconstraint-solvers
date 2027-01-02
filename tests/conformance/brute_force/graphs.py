@@ -343,3 +343,21 @@ def colour_cycle(size: int) -> Iterator[dict[str, object]]:
         start: int
         for start in range(size):
             yield {"colour": [{"e": name} for name in colours[start:] + colours[:start]]}
+
+
+def mail_route(
+    first_office: int,
+    route: list[list[int]],
+    surplus: list[int],
+    price: list[int],
+    priced: bool,
+) -> Iterator[dict[str, object]]:
+    bags: tuple[int, ...]
+    for bags in product(range(3), repeat=len(route)):
+        sent: list[int] = [
+            sum(n * ((a == office) - (b == office)) for n, (a, b) in zip(bags, route, strict=True))
+            for office in range(first_office, first_office + len(surplus))
+        ]
+        cost: int = sum(p * n for p, n in zip(price, bags, strict=True)) if priced else 0
+        if sent == surplus and cost <= 6:
+            yield {"bags": bags, "cost": cost}

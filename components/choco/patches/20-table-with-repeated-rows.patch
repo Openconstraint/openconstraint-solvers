@@ -1,0 +1,59 @@
+Do not count a row of a table twice.
+
+Choco compares the number of rows with the number of combinations that are left. With repeated rows
+it accepted combinations that are not in the table, and its own check then stopped it with an error:
+https://github.com/chocoteam/choco-solver/issues/1338
+Remove the patch when a release has the fix.
+
+--- a/solver/src/main/java/org/chocosolver/solver/constraints/extension/nary/PropCompactTable.java
++++ b/solver/src/main/java/org/chocosolver/solver/constraints/extension/nary/PropCompactTable.java
+@@ -7,6 +7,8 @@
+ package org.chocosolver.solver.constraints.extension.nary;
+ 
+ import gnu.trove.map.hash.TIntObjectHashMap;
++import gnu.trove.set.hash.TCustomHashSet;
++import gnu.trove.strategy.HashingStrategy;
+ import org.chocosolver.memory.IEnvironment;
+ import org.chocosolver.memory.IStateInt;
+ import org.chocosolver.memory.IStateLong;
+@@ -23,8 +25,10 @@ import org.chocosolver.util.ESat;
+ import org.chocosolver.util.procedure.UnaryIntProcedure;
+ import org.chocosolver.util.tools.VariableUtils;
+ 
++import java.util.Arrays;
+ import java.util.HashSet;
+ import java.util.LinkedHashSet;
++import java.util.Set;
+ 
+ /**
+  * Propagator for table constraint based on "Compact-Table: Efficiently Filtering Table Constraints
+@@ -242,6 +246,19 @@ public class PropCompactTable extends Propagator<IntVar> {
+         }
+         int wI = 0;
+         byte bI = 0;
++        // A repeated tuple is added once: filterDomains() compares the number of tuples with the
++        // number of combinations of values.
++        Set<int[]> known = new TCustomHashSet<>(new HashingStrategy<int[]>() {
++            @Override
++            public int computeHashCode(int[] tuple) {
++                return Arrays.hashCode(tuple);
++            }
++
++            @Override
++            public boolean equals(int[] a, int[] b) {
++                return Arrays.equals(a, b);
++            }
++        });
+         top:
+         for (int ti = 0; ti < tuples.nbTuples(); ti++) {
+             int[] tuple = tuples.get(ti);
+@@ -250,6 +267,9 @@ public class PropCompactTable extends Propagator<IntVar> {
+                     continue top;
+                 }
+             }
++            if (!known.add(tuple)) {
++                continue;
++            }
+             for (int i = 0; i < tuple.length; i++) {
+                 tmp = supports[i].get(tuple[i] - offset[i]);
+                 tmp[wI] |= 1L << (bI);

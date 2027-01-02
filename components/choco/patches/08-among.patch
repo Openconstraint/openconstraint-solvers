@@ -1,0 +1,20 @@
+Let the number in among be a variable.
+
+Choco stopped with an error if it was not a constant.
+Remove the patch when a release has the fix.
+
+--- a/parsers/src/main/java/org/chocosolver/parser/flatzinc/ast/FConstraint.java
++++ b/parsers/src/main/java/org/chocosolver/parser/flatzinc/ast/FConstraint.java
+@@ -785,10 +785,10 @@ public enum FConstraint {
+         public void build(Model model, Datas datas, String id, List<Expression> exps, List<EAnnotation> annotations) {
+ 
+             //var int: n, array[int] of var int: x, set of int: v
+-            int n = exps.get(0).intValue();
++            IntVar n = exps.get(0).intVarValue(model);
+             IntVar[] vars = exps.get(1).toIntVarArray(model);
+             int[] values = exps.get(2).toIntArray();
+-            model.among(model.intVar(n), vars, values).post();
++            model.among(n, vars, values).post();
+ 
+         }
+     },

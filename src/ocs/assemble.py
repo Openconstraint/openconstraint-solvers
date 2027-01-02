@@ -4,8 +4,10 @@ import os
 import shutil
 from pathlib import Path
 
-from ocs.internal.base import find
-from ocs.internal.distribution import (
+from ocs.internal.engine import ContainerEngine, open_engine
+from ocs.internal.manifest import build_order
+from ocs.internal.package.base import find
+from ocs.internal.package.distribution import (
     archive_path,
     check_version,
     dist_image,
@@ -14,9 +16,7 @@ from ocs.internal.distribution import (
     write_archive,
     write_manifest,
 )
-from ocs.internal.elf import check_tree
-from ocs.internal.engine import ContainerEngine, open_engine
-from ocs.internal.manifest import build_order
+from ocs.internal.package.elf import check_tree
 from ocs.internal.project import BuildError, Project
 
 

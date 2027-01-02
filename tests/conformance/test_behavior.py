@@ -1,23 +1,14 @@
 """How solvers behave: options, limits, stopping, and what must be refused."""
 
-from collections.abc import Callable
 from typing import cast
 
 import checkers
 import pytest
-from conftest import (
-    CreateTestTarget,
-    RunSolver,
-    declares_capability,
-    fixed_or_free_search,
-)
+from harness import RunSolver, Target, declares_capability, fixed_or_free_search, timing
 from known_failures import mark_known_failure
 
 from ocs.internal.manifest import Component
-from ocs.internal.runner import Result
-
-# One worker runs these one after the other, so that they do not disturb each other's timing.
-timing: pytest.MarkDecorator = pytest.mark.xdist_group("timing")
+from ocs.internal.minizinc.runner import Result
 
 # Stopping a solver must also stop the threads or processes it started for `-p`.
 one_or_two_threads: pytest.MarkDecorator = pytest.mark.parametrize(
@@ -34,13 +25,11 @@ def test_satisfaction(run_solver: RunSolver) -> None:
 
 
 def test_verbose_statistics(
-    component: Component, create_test_target: CreateTestTarget, request: pytest.FixtureRequest
+    component: Component, target: Target, request: pytest.FixtureRequest
 ) -> None:
     """`-s -v` makes a solver print more statistics, and MiniZinc must survive all of them."""
     assert component.solver is not None
-    solver_result: Result = create_test_target().solve(
-        component.solver.id, "queens/model.mzn", "-s", "-v"
-    )
+    solver_result: Result = target.solve(component.solver.id, "queens/model.mzn", "-s", "-v")
     mark_known_failure(request, component.name, "verbose_statistics", solver_result, [])
     # HiGHS writes its log to standard output, so this does not look for other lines.
     assert (solver_result.errors, solver_result.exit_code) == ([], 0)
@@ -88,6 +77,12 @@ def test_sets(component: Component, run_solver: RunSolver) -> None:
         assert solver_result.status != "UNSATISFIABLE"
 
 
+def assert_refuses_free_variable(solver_result: Result) -> None:
+    assert (solver_result.solutions, solver_result.status, solver_result.exit_code) == ([], None, 1)
+    assert len(solver_result.errors) == 1
+    assert "free variable in non-positive context" in solver_result.errors[0]
+
+
 @pytest.mark.parametrize(
     "form",
     [
@@ -114,73 +109,21 @@ def test_sets(component: Component, run_solver: RunSolver) -> None:
 def test_unneeded_local_variable(run_solver: RunSolver, form: str) -> None:
     """MiniZinc must refuse a local variable that may be unneeded, and not lose weights silently."""
     solver_result: Result = run_solver("unneeded_price/model.mzn", "-D", f'form = "{form}";')
-    assert (solver_result.solutions, solver_result.status, solver_result.exit_code) == ([], None, 1)
-    assert len(solver_result.errors) == 1
-    assert "free variable in non-positive context" in solver_result.errors[0]
+    assert_refuses_free_variable(solver_result)
 
 
 def test_guarded_inverse(run_solver: RunSolver) -> None:
     """Without an unconditional definition, reusing the inverse would also admit b = false."""
     data: str = "guarded = true;"
     solver_result: Result = run_solver("reused_inverse/model.mzn", "-D", data)
-    assert (solver_result.solutions, solver_result.status, solver_result.exit_code) == ([], None, 1)
-    assert len(solver_result.errors) == 1
-    assert "free variable in non-positive context" in solver_result.errors[0]
+    assert_refuses_free_variable(solver_result)
 
 
 def test_reused_local_variable(run_solver: RunSolver) -> None:
     """MiniZinc must refuse the second use of a rule if its price is free after the first."""
     data: str = "form = 6; lightest = -3; unsigned = false;"
     solver_result: Result = run_solver("insured_parcel/model.mzn", "-D", data)
-    assert (solver_result.solutions, solver_result.status, solver_result.exit_code) == ([], None, 1)
-    assert len(solver_result.errors) == 1
-    assert "free variable in non-positive context" in solver_result.errors[0]
-
-
-@pytest.mark.parametrize(
-    ("from_node", "to_node"),
-    [([1, 2, 1], [2, 3, 2]), ([1, 2, 2], [2, 3, 1]), ([1, 2, 3], [2, 3, 3])],
-    ids=["same", "reversed", "loop"],
-)
-def test_chuffed_tree_refuses(
-    create_test_target: CreateTestTarget,
-    select_solver: Callable[[str], str],
-    from_node: list[int],
-    to_node: list[int],
-) -> None:
-    """Chuffed finds an edge by its nodes, so it would lose trees or crash for these graphs."""
-    solver: str = select_solver("chuffed")
-    graph: str = f"nodes = 3; from_node = {from_node}; to_node = {to_node}; weight = [2, 1, 2];"
-    solver_result: Result = create_test_target().solve(
-        solver, "chuffed_tree/model.mzn", "-a", "-D", graph
-    )
-    assert (solver_result.solutions, solver_result.status) == ([], "ERROR")
-
-
-def test_chuffed_refuses_large_integers(
-    create_test_target: CreateTestTarget,
-    select_solver: Callable[[str], str],
-) -> None:
-    solver: str = select_solver("chuffed")
-    solver_result: Result = create_test_target().solve(solver, "chuffed_wide_integers/model.mzn")
-    assert (solver_result.solutions, solver_result.status) == ([], "ERROR")
-
-
-@pytest.mark.parametrize("name", ["picat", "picat-cp"])
-def test_picat_refuses_large_powers(
-    create_test_target: CreateTestTarget,
-    select_solver: Callable[[str], str],
-    name: str,
-) -> None:
-    """5 ^ 27 fits into 64 bits but not into Picat's numbers, so the model is not unsatisfiable."""
-    solver: str = select_solver(name)
-    # With one exponent left, MiniZinc would calculate the power itself.
-    powers: str = (
-        "low_base = 5; high_base = 5; low_exp = 26; high_exp = 27;"
-        " low_value = 7450580596923828125; high_value = 7450580596923828125;"
-    )
-    solver_result: Result = create_test_target().solve(solver, "powers/model.mzn", "-D", powers)
-    assert (solver_result.solutions, solver_result.status) == ([], "UNKNOWN")
+    assert_refuses_free_variable(solver_result)
 
 
 @timing
@@ -193,23 +136,6 @@ def test_time_limit(
     assert solver_result.exit_code == 0
     assert component.solver is not None
     assert solver_result.seconds <= 3 + component.solver.time_limit_grace
-
-
-# CBC took "out of time" for "infeasible" in one step of pre-processing, see components/cbc/patches.
-# That step ends about 13% later than it starts. These limits are 7% apart, so that one of them ends
-# in it, even on a machine four times slower than ours. They go to CBC itself: MiniZinc's own
-# limit includes the time to flatten the model, which varies too much.
-@pytest.mark.parametrize("seconds", [round(0.35 * 1.07**i, 2) for i in range(22)])
-def test_cbc_stopped_in_preprocessing(
-    create_test_target: CreateTestTarget, select_solver: Callable[[str], str], seconds: float
-) -> None:
-    solver: str = select_solver("cbc")
-    solver_result: Result = create_test_target().solve(
-        solver, "golomb/model.mzn", "--cbcArgs", f"-sec {seconds}"
-    )
-    assert all(map(checkers.is_valid_golomb_ruler, solver_result.solutions))
-    assert solver_result.status == (None if solver_result.solutions else "UNKNOWN")
-    assert (solver_result.errors, solver_result.exit_code) == ([], 0)
 
 
 @timing

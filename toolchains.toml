@@ -8,4 +8,8 @@ cpu_baseline = "x86-64"
 # Licences that we may redistribute, by SPDX id. AGPL is left out on purpose, see AGENTS.md.
 # SPDX has no id for two of them: Espresso's asks only for its notice, and CMPL-1.1 is Cisco's
 # version of the MPL-1.1.
-allowed_licenses = ["Apache-2.0", "BSD-2-Clause", "BSD-3-Clause", "BSL-1.0", "EPL-1.0", "EPL-2.0", "HPND", "LicenseRef-CMPL-1.1", "LicenseRef-Espresso", "MIT", "MPL-2.0", "Unicode-3.0", "Unicode-DFS-2016", "Zlib", "bzip2-1.0.6"]
+# The maintainer allowed three more on 2027-01-02, for the Java runtime and for the jars of Choco. The
+# Classpath exception lets any program run on the GPL's OpenJDK. The LGPL is for GNU Trove, which stays
+# a jar of its own, so that anyone can replace it. HPND-sell-variant is for two classes from CERN in
+# Trove. The GPL without that exception stays off the list.
+allowed_licenses = ["Apache-2.0", "BSD-2-Clause", "BSD-3-Clause", "BSL-1.0", "EPL-1.0", "EPL-2.0", "GPL-2.0-only WITH Classpath-exception-2.0", "HPND", "HPND-sell-variant", "LGPL-2.1-or-later", "LicenseRef-CMPL-1.1", "LicenseRef-Espresso", "MIT", "MPL-2.0", "Unicode-3.0", "Unicode-DFS-2016", "Zlib", "bzip2-1.0.6"]

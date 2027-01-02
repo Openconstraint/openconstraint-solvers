@@ -1,0 +1,26 @@
+Allow a constant exponent of 0 or less.
+
+Choco stopped with an error.
+Remove the patch when a release has the fix.
+
+--- a/parsers/src/main/java/org/chocosolver/parser/flatzinc/ast/FConstraint.java
++++ b/parsers/src/main/java/org/chocosolver/parser/flatzinc/ast/FConstraint.java
+@@ -2656,7 +2656,17 @@ public enum FConstraint {
+             IntVar x = exps.get(0).intVarValue(model);
+             int y = exps.get(1).intValue();
+             IntVar z = exps.get(2).intVarValue(model);
+-            model.pow(x, y, z).post();
++            if (y > 0) {
++                model.pow(x, y, z).post();
++            } else if (y == 0) {
++                model.arithm(z, "=", 1).post();
++            } else {
++                // 1 / x^-y, rounded towards zero, is 0 except for 1 and -1
++                model.arithm(x, "!=", 0).post();
++                model.scalar(
++                        new IntVar[]{model.arithm(x, "=", 1).reify(), model.arithm(x, "=", -1).reify(), z},
++                        new int[]{1, y % 2 == 0 ? 1 : -1, -1}, "=", 0).post();
++            }
+         }
+     },
+ 

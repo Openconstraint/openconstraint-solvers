@@ -1,0 +1,41 @@
+Compare sets in a condition.
+
+Choco stopped with an error because it did not know set_le_reif and set_lt_reif.
+Remove the patch when a release has the fix.
+
+--- a/parsers/src/main/java/org/chocosolver/parser/flatzinc/ast/FConstraint.java
++++ b/parsers/src/main/java/org/chocosolver/parser/flatzinc/ast/FConstraint.java
+@@ -2015,6 +2015,16 @@ public enum FConstraint {
+             model.setLe(a, b).post();
+         }
+     },
++    set_le_reif {
++        @Override
++        public void build(Model model, Datas datas, String id, List<Expression> exps, List<EAnnotation> annotations) {
++
++            SetVar a = exps.get(0).setVarValue(model);
++            SetVar b = exps.get(1).setVarValue(model);
++            BoolVar r = exps.get(2).boolVarValue(model);
++            model.setLe(a, b).reifyWith(r);
++        }
++    },
+     set_lt {
+         @Override
+         public void build(Model model, Datas datas, String id, List<Expression> exps, List<EAnnotation> annotations) {
+@@ -2024,6 +2034,16 @@ public enum FConstraint {
+             model.setLt(a, b).post();
+         }
+     },
++    set_lt_reif {
++        @Override
++        public void build(Model model, Datas datas, String id, List<Expression> exps, List<EAnnotation> annotations) {
++
++            SetVar a = exps.get(0).setVarValue(model);
++            SetVar b = exps.get(1).setVarValue(model);
++            BoolVar r = exps.get(2).boolVarValue(model);
++            model.setLt(a, b).reifyWith(r);
++        }
++    },
+     set_ne {
+         @Override
+         public void build(Model model, Datas datas, String id, List<Expression> exps, List<EAnnotation> annotations) {

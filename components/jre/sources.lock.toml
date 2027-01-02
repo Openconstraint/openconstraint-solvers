@@ -1,0 +1,22 @@
+# GraalVM Community as its authors built it. We only reduce it, see NOTICE. The commit is that of the
+# compiler. NOTICE also names the one of the JDK inside.
+[[source]]
+name   = "graalvm"
+repo   = "https://github.com/oracle/graal"
+ref    = "graal-25.6.5.1"
+commit = "db58d6521e3030e12eb3a26bfb1a92f0123c6de9"
+url    = "https://github.com/graalvm/graalvm-ce-builds/releases/download/graal-25.6.5.1/graalvm-community-jdk-25i6-25.0.5.1_linux-x64_bin.tar.gz"
+sha256 = "d792848db26f1602f0a5cf2cd9279d9a652d32ab450d891ce616c9ca67e359d0"
+[source.license_files]
+"LICENSE.txt" = "64a84fbc7c0170afa3bb45e839ed67cb779b1b101c3eac55c9b88a9f50b2531c"
+"THIRD_PARTY_LICENSE.txt" = "502544557d6e8d9ce9c8550310830eae085d7b8949c9081630d64e3982405106"
+
+[[source]]
+name   = "zlib"
+repo   = "https://github.com/madler/zlib"
+ref    = "v1.3.1"
+commit = "51b7f2abdade71cd9bb0e7a373ef2610ec6f9daf"
+url    = "https://codeload.github.com/madler/zlib/tar.gz/51b7f2abdade71cd9bb0e7a373ef2610ec6f9daf"
+sha256 = "d9e270d46252734aa49770fbc544125391617956266f220bd63216c834f3a522"
+[source.license_files]
+"LICENSE" = "845efc77857d485d91fb3e0b884aaa929368c717ae8186b66fe1ed2495753243"

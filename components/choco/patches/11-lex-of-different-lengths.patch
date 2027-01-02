@@ -1,0 +1,53 @@
+Let lex_less and lex_lesseq compare arrays of different lengths.
+
+Choco stopped with an error. Now it compares the part that both arrays have. If that is the same, the
+shorter array is less.
+Remove the patch when a release has the fix.
+
+--- a/parsers/src/main/minizinc/mzn_lib/fzn_lex_less_bool.mzn
++++ b/parsers/src/main/minizinc/mzn_lib/fzn_lex_less_bool.mzn
+@@ -9,6 +9,9 @@ predicate choco_fzn_lex_less(array[int] of var bool: x,
+ 
+ predicate fzn_lex_less_bool(array[int] of var bool: x,
+                        array[int] of var bool: y) =
+-    choco_fzn_lex_less(x,y,true);
++    % If one array is the start of the other, the shorter one is less.
++    let {
++        int: n = min(length(x), length(y));
++    } in choco_fzn_lex_less(array1d(x)[1..n], array1d(y)[1..n], length(x) >= length(y));
+ 
+ 
+--- a/parsers/src/main/minizinc/mzn_lib/fzn_lex_less_int.mzn
++++ b/parsers/src/main/minizinc/mzn_lib/fzn_lex_less_int.mzn
+@@ -8,5 +8,8 @@ predicate choco_fzn_lex_less(array[int] of var int: x,
+ 
+ predicate fzn_lex_less_int(array[int] of var int: x,
+                        array[int] of var int: y) =
+-    choco_fzn_lex_less(x,y,true);
++    % If one array is the start of the other, the shorter one is less.
++    let {
++        int: n = min(length(x), length(y));
++    } in choco_fzn_lex_less(array1d(x)[1..n], array1d(y)[1..n], length(x) >= length(y));
+ 
+--- a/parsers/src/main/minizinc/mzn_lib/fzn_lex_lesseq_bool.mzn
++++ b/parsers/src/main/minizinc/mzn_lib/fzn_lex_lesseq_bool.mzn
+@@ -8,4 +8,7 @@ predicate choco_fzn_lex_less(array[int] of var bool: x,
+ 
+ predicate fzn_lex_lesseq_bool(array[int] of var bool: x,
+                          array[int] of var bool: y) =
+-    choco_fzn_lex_less(x,y,false);
++    % If one array is the start of the other, the shorter one is less.
++    let {
++        int: n = min(length(x), length(y));
++    } in choco_fzn_lex_less(array1d(x)[1..n], array1d(y)[1..n], length(x) > length(y));
+--- a/parsers/src/main/minizinc/mzn_lib/fzn_lex_lesseq_int.mzn
++++ b/parsers/src/main/minizinc/mzn_lib/fzn_lex_lesseq_int.mzn
+@@ -8,4 +8,7 @@ predicate choco_fzn_lex_less(array[int] of var int: x,
+ 
+ predicate fzn_lex_lesseq_int(array[int] of var int: x,
+                          array[int] of var int: y) =
+-    choco_fzn_lex_less(x,y,false);
++    % If one array is the start of the other, the shorter one is less.
++    let {
++        int: n = min(length(x), length(y));
++    } in choco_fzn_lex_less(array1d(x)[1..n], array1d(y)[1..n], length(x) > length(y));

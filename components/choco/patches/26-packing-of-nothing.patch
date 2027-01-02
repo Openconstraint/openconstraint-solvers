@@ -1,0 +1,52 @@
+Pack bins if there are no items, no bins, or a capacity below 0.
+
+Choco stopped with an error.
+Remove the patch when a release has the fix.
+
+--- a/parsers/src/main/java/org/chocosolver/parser/flatzinc/ast/FConstraint.java
++++ b/parsers/src/main/java/org/chocosolver/parser/flatzinc/ast/FConstraint.java
+@@ -851,6 +851,13 @@ public enum FConstraint {
+             int c = exps.get(0).intValue();
+             IntVar[] item_bin = exps.get(1).toIntVarArray(model);
+             int[] item_size = exps.get(2).toIntArray();
++            if (item_bin.length == 0) {
++                return;
++            }
++            if (c < 0) {
++                model.falseConstraint().post();
++                return;
++            }
+             int min = Integer.MAX_VALUE / 2;
+             int max = Integer.MIN_VALUE / 2;
+             for (int i = 0; i < item_bin.length; i++) {
+@@ -900,6 +907,13 @@ public enum FConstraint {
+                     model.arithm(item_bin[i], "<=", maxBin).post();
+                 }
+             }
++            if (Arrays.stream(c).anyMatch(v -> v < 0) || c.length == 0 && item_bin.length > 0) {
++                model.falseConstraint().post();
++                return;
++            }
++            if (item_bin.length == 0) {
++                return;
++            }
+             IntVar[] loads = new IntVar[c.length];
+             for (int i = 0; i < c.length; i++) {
+                 loads[i] = model.intVar("load_" + i, 0, c[i], true);
+@@ -946,6 +960,16 @@ public enum FConstraint {
+                     model.arithm(item_bin[i], "<=", maxBin).post();
+                 }
+             }
++            if (item_bin.length == 0) {
++                for (IntVar load : loads) {
++                    model.arithm(load, "=", 0).post();
++                }
++                return;
++            }
++            if (loads.length == 0) {
++                model.falseConstraint().post();
++                return;
++            }
+             model.binPacking(item_bin, item_size, loads, offset).post();
+ 
+         }

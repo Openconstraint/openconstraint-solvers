@@ -1,0 +1,75 @@
+# check=skip=InvalidDefaultArgInFrom
+ARG BUILD_IMAGE
+FROM ${BUILD_IMAGE} AS build
+COPY sources/choco.tar.gz /sources/
+COPY patches/ /patches/
+COPY files/ /files/
+COPY vendor/ /vendor/
+COPY deps/jre/ /deps/jre/
+ENV PATH=/deps/jre/jdk/bin:$PATH
+
+# The jars stay apart, so that anyone can replace Trove, as the LGPL asks.
+RUN set -eux; \
+    parsers=/src/parsers/src/main; \
+    package=org/chocosolver/parser/flatzinc; \
+    extract_source() { \
+        mkdir -p /src; \
+        tar --no-same-owner -xzf /sources/choco.tar.gz -C /src --strip-components=1; \
+        # These need libraries that we do not ship, see the first patch. Without the module
+        # descriptions, Java uses the class path.
+        rm -r "$parsers/java/org/chocosolver/parser/xcsp" \
+            "$parsers/java/org/chocosolver/database" \
+            /src/solver/src/main/java/org/chocosolver/solver/trace/CPProfiler.java \
+            /src/solver/src/main/java/module-info.java \
+            "$parsers/java/module-info.java"; \
+        for patch in /patches/*.patch; do \
+            patch -d /src -p1 --fuzz=0 < "$patch"; \
+        done; \
+    }; \
+    generate_parser() { \
+        cd "$parsers/antlr4/$package"; \
+        for grammar in Flatzinc4Lexer.g4 Flatzinc4Parser.g4; do \
+            java -jar /vendor/antlr4-4.13.2-complete.jar -no-listener -no-visitor \
+                -package org.chocosolver.parser.flatzinc -lib "$parsers/java/$package" \
+                -Xexact-output-dir -o "$parsers/java/$package" "$grammar"; \
+        done; \
+    }; \
+    compile() { \
+        rm /vendor/antlr4-4.13.2-complete.jar; \
+        mkdir -p /classes; \
+        find /src/solver/src/main/java "$parsers/java" -name '*.java' > /tmp/sources; \
+        javac --release 17 -encoding UTF-8 -nowarn -cp '/vendor/*' -d /classes @/tmp/sources; \
+    }; \
+    install_solver() { \
+        mkdir -p /tree/lib/minizinc/choco /tree/share/minizinc/choco; \
+        cp /vendor/*.jar /tree/lib/minizinc/choco/; \
+        jar --create --file /tree/lib/minizinc/choco/choco.jar --date 1980-01-01T00:00:02Z \
+            -C /classes .; \
+        cp "$parsers"/minizinc/mzn_lib/*.mzn /tree/share/minizinc/choco/; \
+        install -D -t /tree/bin /files/fzn-choco; \
+        install -D -m 644 -t /tree/share/minizinc/solvers /files/choco.msc; \
+    }; \
+    check_jars() { \
+        for jar in /tree/lib/minizinc/choco/*.jar; do \
+            jar --list --file "$jar" > /tmp/names; \
+            test -s /tmp/names; \
+            if grep -E '^(cpp|org/xcsp|org/ehcache)/' /tmp/names; then exit 1; fi; \
+        done; \
+    }; \
+    check_solver() { \
+        printf 'var 1..3: x :: output_var;\nconstraint int_le(3, x);\nsolve satisfy;\n' > /tmp/x.fzn; \
+        OCS_JAVA_HOME=/deps/jre/jre /tree/bin/fzn-choco /tmp/x.fzn > /tmp/output; \
+        grep -F 'Choco-solver (6.0.5,' /tmp/output; \
+        grep -x 'x = 3;' /tmp/output; \
+    }; \
+    extract_source; \
+    generate_parser; \
+    compile; \
+    install_solver; \
+    check_jars; \
+    check_solver; \
+    rm -rf /src /classes
+
+FROM scratch
+COPY --from=build /tree/ /tree/
+COPY licenses/ /tree/licenses/

@@ -51,6 +51,11 @@ ann: primary =
       int_search(x[2..3], first_fail, indomain_split, complete)
     ])
   elseif strategy = "empty_search" then seq_search([])
+  elseif strategy = "nested_empty_search" then
+    seq_search([seq_search([]), int_search(x, input_order, indomain_min)])
+  elseif strategy = "nested_warm_start" then
+    seq_search([seq_search([warm_start(x, [0, 1, 0])]), int_search(x, input_order, indomain_min)])
+  elseif strategy = "empty_array" then int_search([], dom_w_deg, indomain_min)
   elseif strategy = "matrix_search" then
     int_search(array2d(0..0, -1..1, x), input_order, indomain_max)
   elseif strategy = "partial_int" then warm_start(x, [<>, 1, <>])

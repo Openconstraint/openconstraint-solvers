@@ -7,7 +7,7 @@ import pytest
 from elftools.elf.dynamic import DynamicSection
 from elftools.elf.elffile import ELFFile
 
-from ocs.internal.elf import ElfInfo, check_tree, elf_problems, read_elf
+from ocs.internal.package.elf import ElfInfo, check_tree, elf_problems, read_elf
 
 GLIBC: tuple[str, ...] = ("libc.so.6", "libm.so.6", "ld-linux-x86-64.so.2")
 
@@ -136,7 +136,7 @@ def check_files(
     def read(path: Path) -> ElfInfo | None:
         return infos.get(path.relative_to(tree).as_posix())
 
-    monkeypatch.setattr("ocs.internal.elf.read_elf", read)
+    monkeypatch.setattr("ocs.internal.package.elf.read_elf", read)
     return check_tree(tree)
 
 

@@ -7,7 +7,7 @@ from ocs.cli import main
 from ocs.internal.engine import EngineError
 from ocs.internal.manifest import build_order
 from ocs.internal.project import BuildError, Project, load_project
-from ocs.internal.sources import SourceError
+from ocs.internal.sources.download import SourceError
 from ocs.publish import publish
 
 

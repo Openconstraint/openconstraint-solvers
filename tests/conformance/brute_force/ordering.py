@@ -24,6 +24,16 @@ def reused_inverse(guarded: bool) -> Iterator[dict[str, object]]:
             yield {"x": x, "b": b}
 
 
+def queens_with_restarts(restart: str) -> Iterator[dict[str, object]]:
+    # Restarts may not change the solutions.
+    queen: tuple[int, ...]
+    for queen in permutations(range(1, 6)):
+        rising: set[int] = {row - column for column, row in enumerate(queen)}
+        falling: set[int] = {row + column for column, row in enumerate(queen)}
+        if len(rising) == len(falling) == 5:
+            yield {"queen": queen}
+
+
 def race_order(
     runners: int, faster: int, slower: int, not_winner: int
 ) -> Iterator[dict[str, object]]:
@@ -643,3 +653,33 @@ def grid_lookup(data: list[list[int]]) -> Iterator[dict[str, object]]:
         index: int
         for index, value in enumerate(values):
             yield {"row": row, "column": index - 1, "value": value, "diagonal": row == index}
+
+
+def repeated_cell(above: set[int], below: set[int], corner: int) -> Iterator[dict[str, object]]:
+    single: int
+    shared: int
+    for shared, single in product(above, below):
+        rows: list[list[int]] = [[shared, shared], [single, corner]]
+        columns: list[list[int]] = [[shared, single], [shared, corner]]
+        if rows[0] < rows[1] and columns[0] < columns[1]:
+            yield {"shared": shared, "single": single}
+
+
+def no_guests(guests: int) -> Iterator[dict[str, object]]:
+    number: tuple[int, ...]
+    for number in product(range(3), repeat=guests):
+        # Two comes before one, and one before zero, which also makes the numbers decrease.
+        if not all(
+            high in number[:i] for i, low in enumerate(number) for high in range(low + 1, 3)
+        ):
+            continue
+        late: tuple[bool, ...]
+        table_number: int
+        for late, table_number in product(product((False, True), repeat=guests), range(2)):
+            if trend_of(late)[0]:
+                yield {
+                    "number": number,
+                    "sorted": sorted(number),
+                    "late": late,
+                    "table_number": table_number,
+                }

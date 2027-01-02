@@ -1,0 +1,195 @@
+Do not find a solution again for each value of a helper variable.
+
+MiniZinc can leave helper variables free, for example in a disjunction. Choco went through all their
+values and printed the same solution each time. With 20 such variables the search did not end.
+
+If more than one solution of a satisfaction problem is wanted, Choco now decides the variables of the
+user's model first. After a solution it goes back to the last decision before the printed variables
+were fixed, as all others give the same solution again.
+
+A variable of the user's model that is not printed can still give a solution again. MiniZinc leaves
+the copies out, and patch 03 does not count them.
+Remove the patch when a release has the fix.
+
+--- a/parsers/src/main/java/org/chocosolver/parser/flatzinc/Flatzinc.java
++++ b/parsers/src/main/java/org/chocosolver/parser/flatzinc/Flatzinc.java
+@@ -80,6 +80,9 @@ public class Flatzinc extends RegParser {
+     // How many different solutions of a satisfaction problem to look for, or -1 for no limit
+     private int solutionLimit = -1;
+ 
++    // The variables that are printed, if more than one solution of a satisfaction problem is wanted
++    private Variable[] output = null;
++
+ 
+     //***********************************************************************************
+     // CONSTRUCTORS
+@@ -227,6 +230,31 @@ public class Flatzinc extends RegParser {
+         bb.make(solver.getModel());
+     }
+ 
++    /**
++     * @return a search on the variables of the user's model, without the helper variables of MiniZinc, or
++     * null if they are all fixed
++     */
++    @SuppressWarnings("unchecked")
++    private AbstractStrategy<Variable> searchOnUserVariables() {
++        IntVar[] ivars = Stream.of(datas[0].userVars())
++                .filter(v -> VariableUtils.isInt(v) && !v.isInstantiated())
++                .map(Variable::asIntVar)
++                .toArray(IntVar[]::new);
++        SetVar[] svars = Stream.of(datas[0].userVars())
++                .filter(v -> VariableUtils.isSet(v) && !v.isInstantiated())
++                .map(Variable::asSetVar)
++                .toArray(SetVar[]::new);
++        List<AbstractStrategy<?>> strategies = new ArrayList<>();
++        if (ivars.length > 0) {
++            strategies.add(Search.intVarSearch(ivars));
++        }
++        if (svars.length > 0) {
++            strategies.add(Search.setVarSearch(svars));
++        }
++        return strategies.isEmpty() ? null
++                : Search.lastConflict(Search.sequencer(strategies.toArray(new AbstractStrategy[0])));
++    }
++
+     /**
+      * Create a complementary search on non-decision variables
+      *
+@@ -279,13 +307,30 @@ public class Flatzinc extends RegParser {
+                 // cutoff, so that it never ends. Free search adds restarts of its own, which exclude
+                 // what they have seen.
+                 model.getSolver().clearRestarter();
++                output = datas[0].allOutPutVars();
+             }
+             // singleThread() counts the solutions itself: a limit of the solver also counts those
+             // that differ only in variables that are not printed.
+             solutionLimit = limits.getSols();
+             limits = new SearchParams.LimConf(limits.getTime(), -1, limits.getRuns());
+         }
+-        super.configureSearch();
++        if (output == null) {
++            super.configureSearch();
++            return;
++        }
++        // Each value of a helper variable of MiniZinc repeats the same solution, so these are decided last.
++        Solver solver = model.getSolver();
++        if (free || solver.getSearch() == null) {
++            if (!free) {
++                Search.defaultSearch(model);
++            }
++            super.configureSearch();
++            solver.setSearch(searchOnUserVariables(), solver.getSearch());
++        } else { // the search annotation of the user comes first
++            solver.setSearch(solver.getSearch(), searchOnUserVariables());
++            super.configureSearch();
++        }
++        solver.setMove(new MoveOutputDFS(solver.getSearch(), output));
+     }
+ 
+     protected void singleThread() {
+--- /dev/null
++++ b/parsers/src/main/java/org/chocosolver/parser/flatzinc/MoveOutputDFS.java
+@@ -0,0 +1,52 @@
++/*
++ * This file is part of choco-parsers, http://choco-solver.org/
++ * Copyright (c) 1999, IMT Atlantique.
++ * SPDX-License-Identifier: BSD-3-Clause.
++ * See LICENSE file in the project root for full license information.
++ */
++package org.chocosolver.parser.flatzinc;
++
++import org.chocosolver.solver.Solver;
++import org.chocosolver.solver.search.loop.move.MoveBinaryDFS;
++import org.chocosolver.solver.search.strategy.strategy.AbstractStrategy;
++import org.chocosolver.solver.variables.Variable;
++
++import java.util.Arrays;
++
++/**
++ * A depth first search that looks for one solution only for each assignment of the variables that are printed.
++ * <p>
++ * MiniZinc can leave helper variables free, and each of their values gives the same solution again.
++ */
++public class MoveOutputDFS extends MoveBinaryDFS {
++
++    private final Variable[] output;
++    /**
++     * Number of solutions before the last decision. There are more now if it led to a solution.
++     */
++    private long solutions = 0;
++
++    public MoveOutputDFS(AbstractStrategy<?> strategy, Variable[] output) {
++        super(strategy);
++        this.output = output;
++    }
++
++    @Override
++    public boolean extend(Solver solver) {
++        solutions = solver.getSolutionCount();
++        return super.extend(solver);
++    }
++
++    @Override
++    protected boolean rewind(Solver solver) {
++        if (solver.getSolutionCount() > solutions) {
++            solutions = solver.getSolutionCount();
++            // The last decision is undone here. If the output is still fixed, refuting it cannot change that.
++            while (solver.getDecisionPath().getLastDecision().getPosition() != topDecisionPosition
++                    && Arrays.stream(output).allMatch(Variable::isInstantiated)) {
++                prevDecision(solver);
++            }
++        }
++        return super.rewind(solver);
++    }
++}
+--- a/parsers/src/main/java/org/chocosolver/parser/flatzinc/ast/Datas.java
++++ b/parsers/src/main/java/org/chocosolver/parser/flatzinc/ast/Datas.java
+@@ -46,6 +46,7 @@ public class Datas {
+     private final List<Declaration.DType> output_arrays_types;
+     private final List<Variable[]> output_arrays_vars;
+     private final HashMap<String, Integer> cstrCounter;
++    private final List<Variable> userVariables = new ArrayList<>();
+ 
+     private Level level = Level.COMPET;
+     private boolean oss = false;
+@@ -95,6 +96,19 @@ public class Datas {
+         output_types.add(type.typeOf);
+     }
+ 
++    void declareUserVariable(Variable variable) {
++        userVariables.add(variable);
++    }
++
++    /**
++     * @return the variables of the user's model, without the helper variables of MiniZinc and Choco
++     */
++    public Variable[] userVars() {
++        Set<Variable> vars = new LinkedHashSet<>(userVariables);
++        Collections.addAll(vars, allOutPutVars());
++        return vars.toArray(new Variable[0]);
++    }
++
+     public void declareOutput(String name, Variable[] variables, List<Expression> indices, Declaration type) {
+         EArray array = (EArray) indices.get(0);
+         // print the size of the type of array
+--- a/parsers/src/main/java/org/chocosolver/parser/flatzinc/ast/FVariable.java
++++ b/parsers/src/main/java/org/chocosolver/parser/flatzinc/ast/FVariable.java
+@@ -81,6 +81,7 @@ public final class FVariable {
+     }
+ 
+     private static void readAnnotations(String name, Variable var, Declaration type, List<EAnnotation> expressions, Datas datas) {
++        boolean introduced = false;
+         for (int i = 0; i < expressions.size(); i++) {
+             Expression expression = expressions.get(i);
+             Expression.EType etype = expression.getTypeOf();
+@@ -99,6 +100,10 @@ public final class FVariable {
+             if (varanno.startsWith(output_var)) {
+                 datas.declareOutput(name, var, type);
+             }
++            introduced |= varanno.startsWith(var_is_introduced);
++        }
++        if (!introduced) {
++            datas.declareUserVariable(var);
+         }
+     }
+ 

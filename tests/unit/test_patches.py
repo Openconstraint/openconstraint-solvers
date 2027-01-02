@@ -11,7 +11,7 @@ from pathlib import Path
 ROOT: Path = Path(__file__).parents[2]
 
 # We saw each of these tests fail on a build without the patch, or without one of its changes where
-# a comment says so: on 2027-01-02 for bounds-in-a-gap, fixed-variable-in-diagram,
+# a comment says so: on 2027-01-02 for Choco, bounds-in-a-gap, fixed-variable-in-diagram,
 # forgotten-negation, open-sign-of-sum and the second test of espresso-without-bits, on 2027-01-01
 # for Huub, Pumpkin, SCIP, Chuffed 10 to 12 and the two scip-cumulative patches, and on 2026-12-25
 # or 2026-12-26 for the others.
@@ -23,6 +23,148 @@ DETECTED_BY: dict[str, tuple[str, ...]] = {
         "test_cbc_stopped_in_preprocessing[0.56]",
         "test_cbc_stopped_in_preprocessing[0.6]",
         "test_cbc_stopped_in_preprocessing[0.69]",
+    ),
+    # Choco does not compile without it, so this stands for every test.
+    "choco/patches/01-without-unshipped-parts.patch": ("test_satisfaction[choco]",),
+    "choco/patches/02-all-solutions-status.patch": (
+        "test_all_solutions[choco-enumerate-fixed]",
+        "test_all_solutions[choco-enumerate-free]",
+        "test_choco_finds_all_solutions_with_every_option[-a -p 4]",
+    ),
+    "choco/patches/03-count-different-solutions.patch": (
+        # Only the counting was left out, as patch 32 changes the lines next to it.
+        "test_choco_counts_a_repeated_solution_once[fixed]",
+        "test_choco_counts_a_repeated_solution_once[free]",
+    ),
+    "choco/patches/04-arg-min-max.patch": (
+        "test_solution_set[choco-first_index/four.json]",
+        "test_solution_set[choco-first_index/negative.json]",
+        "test_solution_set[choco-first_index/zero.json]",
+        "test_solution_set[choco-first_match/both.json]",
+        "test_solution_set[choco-first_match/negative.json]",
+        "test_solution_set[choco-long_jump/negative.json]",
+        "test_solution_set[choco-long_jump/offset.json]",
+    ),
+    "choco/patches/05-bin-packing.patch": (
+        # Only the library files were left out, as patch 26 changes the same lines of Java.
+        "test_solution_set[choco-van_loads/zero_based.json]",
+        "test_solution_set[choco-van_loads/zero_based_limits.json]",
+    ),
+    "choco/patches/06-strict-disjunctive.patch": (
+        "test_solution_set[choco-interview_slots/strict_empty.json]",
+    ),
+    "choco/patches/07-order-of-sets.patch": ("test_solution_set[choco-earlier_team/strict.json]",),
+    "choco/patches/08-among.patch": (
+        "test_solution_set[choco-colour_count/duplicates.json]",
+        "test_solution_set[choco-ticket_numbers/closed.json]",
+        "test_solution_set[choco-ticket_numbers/issued.json]",
+        "test_solution_set[choco-ticket_numbers/no_repeats_unsat.json]",
+        "test_solution_set[choco-ticket_numbers/open.json]",
+    ),
+    "choco/patches/09-order-of-sets-in-condition.patch": (
+        "test_solution_set[choco-set_order/singletons.json]",
+    ),
+    "choco/patches/10-regular-without-accepted-word.patch": (
+        "test_solution_set[choco-last_shift/no_days_unsat.json]",
+        "test_solution_set[choco-nurse_rostering/day_after_night_unsat.json]",
+    ),
+    "choco/patches/11-lex-of-different-lengths.patch": (
+        "test_solution_set[choco-signal_order/longer.json]",
+        "test_solution_set[choco-signal_order/prefix.json]",
+        "test_solution_set[choco-word_order/longer_first.json]",
+        "test_solution_set[choco-word_order/longer_unsat.json]",
+        "test_solution_set[choco-word_order/prefix.json]",
+    ),
+    "choco/patches/12-lex2-in-condition.patch": (
+        "test_solution_set[choco-balanced_grid/2x4.json]",
+        "test_solution_set[choco-balanced_grid/3x3.json]",
+        "test_solution_set[choco-balanced_grid/one_column_unsat.json]",
+        "test_solution_set[choco-sorted_grid/binary.json]",
+        "test_solution_set[choco-sorted_grid/tall_strict.json]",
+        "test_solution_set[choco-sorted_grid/wide.json]",
+    ),
+    "choco/patches/13-search-without-strategy.patch": (
+        "test_search_strategy[choco-empty_search]",
+        "test_search_strategy[choco-empty_array]",
+        "test_search_strategy[choco-nested_empty_search]",
+        "test_search_strategy[choco-nested_warm_start]",
+    ),
+    "choco/patches/14-more-search-annotations.patch": (
+        "test_search_strategy[choco-impact]",
+        "test_search_strategy[choco-indomain_split_random]",
+        "test_search_strategy[choco-outdomain_min]",
+        "test_search_strategy[choco-outdomain_max]",
+        "test_search_strategy[choco-outdomain_median]",
+        "test_search_strategy[choco-outdomain_random]",
+        "test_search_strategy[choco-set_search_outdomain]",
+    ),
+    "choco/patches/15-lex2.patch": (
+        "test_solution_set[choco-balanced_grid/2x4.json]",
+        "test_solution_set[choco-balanced_grid/3x3.json]",
+        "test_solution_set[choco-repeated_cell/negative.json]",
+        "test_solution_set[choco-sorted_grid/tall_strict.json]",
+        "test_solution_set[choco-sorted_grid/wide.json]",
+    ),
+    "choco/patches/16-areas-in-diffn.patch": ("test_solution_set[choco-distant_boxes/wide.json]",),
+    "choco/patches/17-tasks-without-duration.patch": ("test_optimum[choco-short_visit]",),
+    "choco/patches/18-if-then-else.patch": (
+        "test_solution_set[choco-limited_price/impossible.json]",
+    ),
+    "choco/patches/19-cumulative-overflow.patch": (
+        "test_solution_set[choco-distant_boxes/wide.json]",
+        "test_solution_set[choco-distant_tasks/wide.json]",
+    ),
+    "choco/patches/20-table-with-repeated-rows.patch": (
+        "test_solution_set[choco-repeated_rows/three_times.json]",
+    ),
+    "choco/patches/21-network-flow.patch": (
+        "test_solution_set[choco-mail_route/from_zero.json]",
+        "test_solution_set[choco-mail_route/from_zero_without_price.json]",
+        "test_solution_set[choco-mail_route/without_price.json]",
+    ),
+    "choco/patches/22-counts-out-of-range.patch": (
+        "test_solution_set[choco-club_quorum/fewer_than_none_unsat.json]",
+        "test_solution_set[choco-club_quorum/more_than_all_unsat.json]",
+        "test_solution_set[choco-club_quorum/more_than_voters_unsat.json]",
+        "test_solution_set[choco-club_quorum/negative_limit_unsat.json]",
+        "test_solution_set[choco-vote_count/fewer_than_none_unsat.json]",
+        "test_solution_set[choco-vote_count/large_quorum_unsat.json]",
+    ),
+    "choco/patches/23-superset.patch": ("test_solution_set[choco-group_rights/two.json]",),
+    "choco/patches/24-power-with-negative-exponent.patch": (
+        "test_solution_set[choco-powers/negative_exponent.json]",
+    ),
+    "choco/patches/25-search-without-sets.patch": ("test_optimum[choco-free_members_opt]",),
+    "choco/patches/26-packing-of-nothing.patch": (
+        "test_solution_set[choco-van_loads/no_parcels.json]",
+    ),
+    "choco/patches/27-empty-arrays.patch": ("test_solution_set[choco-no_guests/none.json]",),
+    "choco/patches/28-load-of-unreachable-bin.patch": (
+        "test_solution_set[choco-unused_van/one_parcel.json]",
+        "test_solution_set[choco-unused_van/two_parcels.json]",
+    ),
+    "choco/patches/29-equality-of-mixed-domains.patch": (
+        "test_solution_set[choco-round_price/expensive.json]",
+        "test_solution_set[choco-round_price/total_first.json]",
+    ),
+    "choco/patches/30-repeated-variables.patch": (
+        "test_solution_set[choco-own_count/four_unsat.json]",
+        "test_solution_set[choco-repeated_cell/positive.json]",
+        "test_solution_set[choco-whole_crew/one_more_unsat.json]",
+    ),
+    "choco/patches/31-restarts-for-all-solutions.patch": (
+        # Only its statement was left out, as patch 32 changes the lines next to it.
+        "test_solution_set[choco-queens_with_restarts/constant.json]",
+        "test_solution_set[choco-queens_with_restarts/luby.json]",
+    ),
+    "choco/patches/32-repeated-solutions.patch": (
+        "test_choco_finds_each_solution_once[3-fixed]",
+        "test_choco_finds_each_solution_once[3-free]",
+        "test_choco_finds_each_solution_once[20-fixed]",
+        "test_choco_finds_each_solution_once[20-free]",
+    ),
+    "choco/patches/33-large-exponents.patch": (
+        "test_solution_set[choco-powers/large_exponents.json]",
     ),
     "chuffed/patches/01-round-division-towards-zero.patch": (
         "test_solution_set[chuffed-quotient/negative_mod.json]",

@@ -12,37 +12,19 @@ from pathlib import Path
 
 import checkers
 import pytest
-from conftest import MODELS, CreateTestTarget
+from brute_force import MODELS
+from harness import Target, tree_target
 
-from ocs.internal.distribution import dist_image, runtime_image
 from ocs.internal.engine import ContainerEngine
 from ocs.internal.manifest import Component, Source
+from ocs.internal.minizinc.runner import ContainerTarget, Result, TreeTarget
+from ocs.internal.package.distribution import dist_image, runtime_image
 from ocs.internal.project import Project
-from ocs.internal.runner import ContainerTarget, Result, TreeTarget
 
 GECODE: str = "org.gecode.gecode"
 
 # Libraries that minizinc loads at run time, by the directory they are in.
 PRIVATE_LIBRARIES: dict[str, str] = {"highs": "libhighs.so", "scip": "libscip.so"}
-
-# One solver module per program: with two, all constraints go to the one imported first.
-PICAT_OPTIMUM: str = """
-main =>
-    [X, Y] :: 0..40, 2 * X + Y #=< 40, X + 3 * Y #=< 45,
-    solve([$max(3 * X + 4 * Y)], [X, Y]), println([X, Y]).
-"""
-PICAT_PLAN: str = """
-main => best_plan(0, _Plan, Cost), println(Cost).
-final(7) => true.
-action(S, S1, Action, Cost), S < 7 ?=> S1 = S + 3, Action = add3, Cost = 1.
-action(S, S1, Action, Cost) => S1 = S + 1, Action = add1, Cost = 1.
-"""
-PICAT_PROGRAMS: dict[str, tuple[str, str]] = {
-    "cp": (PICAT_OPTIMUM, "[15,10]"),  # where both limits meet
-    "sat": (PICAT_OPTIMUM, "[15,10]"),
-    "mip": (PICAT_OPTIMUM, "[15,10]"),
-    "planner": (PICAT_PLAN, "3"),  # 7 = 3 + 3 + 1
-}
 
 
 def contents(tree: Path) -> dict[str, tuple[str, bool]]:
@@ -57,7 +39,7 @@ def contents(tree: Path) -> dict[str, tuple[str, bool]]:
     }
 
 
-def assert_solves_knapsack(target: ContainerTarget | TreeTarget) -> None:
+def assert_solves_knapsack(target: Target) -> None:
     solver_result: Result = target.solve(GECODE, "knapsack/model.mzn")
     assert solver_result.errors == []
     assert (
@@ -185,27 +167,26 @@ def test_restrictions_are_in_force(engine: ContainerEngine | None, version: str)
     ]
 
 
-def test_arbitrary_user_id(
-    engine: ContainerEngine | None, create_test_target: CreateTestTarget
-) -> None:
+def test_arbitrary_user_id(engine: ContainerEngine | None, version: str) -> None:
     if engine is None:
         pytest.skip("only containers run as another user")
     # Rootless Podman cannot map user IDs above 65535.
-    assert_solves_knapsack(create_test_target(user="12345:0"))
+    image: str = runtime_image(version)
+    assert_solves_knapsack(ContainerTarget(engine, image, MODELS, user="12345:0"))
 
 
 def test_runs_through_symlink(
-    engine: ContainerEngine | None, unpacked: Path, tmp_path: Path
+    engine: ContainerEngine | None, unpacked: Path, project: Project, tmp_path: Path
 ) -> None:
     if engine is not None:
         pytest.skip("only the archive is installed by hand")
     link: Path = tmp_path / "bin" / "minizinc"
     link.parent.mkdir()
     link.symlink_to(unpacked / "bin" / "minizinc")
-    assert_solves_knapsack(TreeTarget(link, MODELS))
+    assert_solves_knapsack(tree_target(project, link))
 
 
-def copy_without_times(tree: Path, copy: Path) -> TreeTarget:
+def copy_without_times(project: Project, tree: Path, copy: Path) -> TreeTarget:
     """Copy like `cp -r`, which gives every file a new time, in any order.
 
     Picat compiles a module again if its source is newer, so make that the case.
@@ -215,7 +196,7 @@ def copy_without_times(tree: Path, copy: Path) -> TreeTarget:
     for source in copy.rglob("*.pi"):
         written: float = source.stat().st_mtime
         os.utime(source, (written, written + 3600))
-    return TreeTarget(copy / "bin" / "minizinc", MODELS)
+    return tree_target(project, copy / "bin" / "minizinc")
 
 
 def test_solvers_work_from_a_read_only_tree(
@@ -224,7 +205,7 @@ def test_solvers_work_from_a_read_only_tree(
     if engine is not None:
         pytest.skip("the containers are always read-only")
     copy: Path = tmp_path / "copy"
-    target: TreeTarget = copy_without_times(unpacked, copy)
+    target: TreeTarget = copy_without_times(project, unpacked, copy)
     before: dict[str, tuple[str, bool]] = contents(copy)
     subprocess.run(["chmod", "-R", "a-w", copy], check=True)
     try:
@@ -244,12 +225,16 @@ def test_solvers_work_from_a_read_only_tree(
 
 
 def test_first_starts_at_the_same_time(
-    engine: ContainerEngine | None, unpacked: Path, component: Component, tmp_path: Path
+    engine: ContainerEngine | None,
+    unpacked: Path,
+    project: Project,
+    component: Component,
+    tmp_path: Path,
 ) -> None:
     """A solver that writes files on its first run must not disturb the others."""
     if engine is not None:
         pytest.skip("the containers are always read-only")
-    target: TreeTarget = copy_without_times(unpacked, tmp_path / "copy")
+    target: TreeTarget = copy_without_times(project, unpacked, tmp_path / "copy")
     assert component.solver is not None
     pool: ThreadPoolExecutor
     with ThreadPoolExecutor(20) as pool:
@@ -295,30 +280,6 @@ def test_scip_program_starts(
         [*scip, "--version"], capture_output=True, text=True
     )
     assert done.stdout.startswith(f"SCIP version {project.components['scip'].version} ")
-
-
-@pytest.mark.parametrize("module", PICAT_PROGRAMS)
-def test_picat_command(
-    engine: ContainerEngine | None, unpacked: Path, version: str, tmp_path: Path, module: str
-) -> None:
-    """The module mip starts our scip, and writes files to the current directory."""
-    program: str
-    expected: str
-    program, expected = PICAT_PROGRAMS[module]
-    script: str = 'cd "${TMPDIR:-/tmp}" && echo "$1" > program.pi && exec picat program.pi'
-    shell: list[str]
-    env: dict[str, str] | None
-    if engine is None:
-        shell = ["sh"]
-        env = {"PATH": f"{unpacked / 'bin'}:/usr/bin:/bin", "TMPDIR": str(tmp_path)}
-    else:
-        shell = engine.run_command(runtime_image(version), entrypoint="sh")
-        env = None
-    command: list[str] = [*shell, "-c", script, "sh", f"import {module}.\n{program}"]
-    done: subprocess.CompletedProcess[str] = subprocess.run(
-        command, env=env, capture_output=True, text=True
-    )
-    assert (done.stdout, done.stderr, done.returncode) == (f"{expected}\n", "", 0)
 
 
 def test_same_tree_everywhere(

@@ -228,13 +228,13 @@ def shopping_bag(
 
 
 def kitchen(
-    starts: Iterable[Sequence[int | None]], machines: int, ranges: Sequence[range]
+    starts: Iterable[Sequence[int | None]],
+    machines: int,
+    durations: range,
+    powers: range,
+    capacities: range,
 ) -> Iterator[dict[str, object]]:
     """The power changes only when a machine starts or stops."""
-    capacities: range
-    powers: range
-    durations: range
-    durations, powers, capacities = ranges
     needs: list[tuple[int, int]] = list(product(durations, powers))
     start: Sequence[int | None]
     for start in starts:
@@ -267,12 +267,13 @@ def kitchen_power(
     low_capacity: int,
     high_capacity: int,
 ) -> Iterator[dict[str, object]]:
-    ranges: tuple[range, range, range] = (
+    return kitchen(
+        product(times, repeat=machines),
+        machines,
         range(low_duration, high_duration + 1),
         range(low_power, high_power + 1),
         range(low_capacity, high_capacity + 1),
     )
-    return kitchen(product(times, repeat=machines), machines, ranges)
 
 
 def optional_power(
@@ -285,12 +286,13 @@ def optional_power(
     low_capacity: int,
     high_capacity: int,
 ) -> Iterator[dict[str, object]]:
-    ranges: tuple[range, range, range] = (
+    return kitchen(
+        product((None, *times), repeat=machines),
+        machines,
         range(low_duration, high_duration + 1),
         range(low_power, high_power + 1),
         range(low_capacity, high_capacity + 1),
     )
-    return kitchen(product((None, *times), repeat=machines), machines, ranges)
 
 
 def late_orders(
@@ -303,13 +305,15 @@ def late_orders(
     low_capacity: int,
     high_capacity: int,
 ) -> Iterator[dict[str, object]]:
-    ranges: Sequence[range] = (
+    solutions: Iterator[dict[str, object]] = kitchen(
+        [(last_start,) * orders],
+        orders,
         range(low_duration, high_duration + 1),
         range(low_power, high_power + 1),
         range(low_capacity, high_capacity + 1),
     )
     solution: dict[str, object]
-    for solution in kitchen([(last_start,) * orders], orders, ranges):
+    for solution in solutions:
         if solution.pop("enough"):
             yield solution
 
@@ -318,13 +322,15 @@ def power_budget(
     start: list[int], longest: int, power: int, high_budget: int, limit: int
 ) -> Iterator[dict[str, object]]:
     if power <= limit <= high_budget:
-        ranges: Sequence[range] = (
+        solutions: Iterator[dict[str, object]] = kitchen(
+            [start],
+            len(start),
             range(longest + 1),
             range(power, power + 1),
             range(limit, limit + 1),
         )
         solution: dict[str, object]
-        for solution in kitchen([start], len(start), ranges):
+        for solution in solutions:
             if solution["enough"]:
                 yield {"duration": solution["duration"], "budget": limit}
 
@@ -618,3 +624,39 @@ def follow_up(
             for hour in starts
         ):
             yield {"check": check, "delivery": delivery}
+
+
+def distant_boxes(far: int) -> Iterator[dict[str, object]]:
+    up: tuple[bool, ...]
+    right: tuple[bool, ...]
+    for right, up in product(product((False, True), repeat=2), repeat=2):
+        if (right[0], up[0]) != (right[1], up[1]):
+            yield {"right": right, "up": up}
+
+
+def distant_tasks(far: int, more: int) -> Iterator[dict[str, object]]:
+    extended: bool
+    late: tuple[bool, ...]
+    for late, extended in product(product((False, True), repeat=2), (False, True)):
+        if late[0] != late[1] or extended:
+            yield {"late": late, "extended": extended}
+
+
+def unused_van(
+    weight: list[int], used_vans: int, vans: int, lowest: int, highest: int
+) -> Iterator[dict[str, object]]:
+    van: tuple[int, ...]
+    for van in product(range(1, used_vans + 1), repeat=len(weight)):
+        load: list[int] = [
+            sum(w for w, v in zip(weight, van, strict=True) if v == n) for n in range(1, vans + 1)
+        ]
+        if all(lowest <= n <= highest for n in load):
+            yield {"van": van, "load": load}
+
+
+def whole_crew(latest: int, biggest_crew: int, people: int) -> Iterator[dict[str, object]]:
+    crew: int
+    start: int
+    for start, crew in product(range(latest + 1), range(biggest_crew + 1)):
+        if people + crew <= crew:
+            yield {"start": start, "crew": crew}

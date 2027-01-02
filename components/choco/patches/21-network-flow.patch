@@ -1,0 +1,38 @@
+Fix network_flow, and let the nodes start at any number.
+
+Choco stopped with an error at each network_flow, because it read an argument that does not exist.
+It did so too if the first node is not 1, also in network_flow_cost.
+Remove the patch when a release has the fix.
+
+--- a/parsers/src/main/java/org/chocosolver/parser/flatzinc/ast/FConstraint.java
++++ b/parsers/src/main/java/org/chocosolver/parser/flatzinc/ast/FConstraint.java
+@@ -1598,7 +1598,7 @@ public enum FConstraint {
+                 ends[j] = _arc[2 * j + 1];
+             }
+             int[] balance = exps.get(1).toIntArray();
+-            IntVar[] flow = exps.get(3).toIntVarArray(model);
++            IntVar[] flow = exps.get(2).toIntVarArray(model);
+             model.costFlow(starts, ends, balance, IntStream.range(0, starts.length).map(i -> 0).toArray(),
+                     flow, model.intVar(0), 1);
+         }
+--- a/parsers/src/main/minizinc/mzn_lib/fzn_network_flow.mzn
++++ b/parsers/src/main/minizinc/mzn_lib/fzn_network_flow.mzn
+@@ -6,6 +6,6 @@ predicate choco_fzn_network_flow(array[int] of int: arc,
+ predicate fzn_network_flow(array[int,1..2] of int: arc,
+ 	  	                   array[int] of int: balance,
+                            array[int] of var int: flow) =
+-          choco_fzn_network_flow(array1d(arc),
++          choco_fzn_network_flow([arc[i, j] - min(index_set(balance)) + 1 | i in index_set_1of2(arc), j in 1..2],
+                                  balance,
+                                  flow);
+--- a/parsers/src/main/minizinc/mzn_lib/fzn_network_flow_cost.mzn
++++ b/parsers/src/main/minizinc/mzn_lib/fzn_network_flow_cost.mzn
+@@ -8,7 +8,7 @@ predicate fzn_network_flow_cost(array[int,1..2] of int: arc,
+ 	  	                        array[int] of int: weight,
+ 	  	                        array[int] of var int: flow,
+ 	  	                        var int: cost)=
+-            choco_fzn_network_flow_cost(array1d(arc),
++            choco_fzn_network_flow_cost([arc[i, j] - min(index_set(balance)) + 1 | i in index_set_1of2(arc), j in 1..2],
+                                         balance,
+                                         weight,
+                                         flow,

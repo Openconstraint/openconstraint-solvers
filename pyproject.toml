@@ -24,7 +24,7 @@ pythonpath = ["tests/unit", "tests/conformance"]
 addopts = "--strict-markers --strict-config"
 
 [tool.ty.environment]
-# brute_force, checkers and the conformance conftest; the unit tests import them too
+# brute_force, checkers and the other shared modules; the unit tests import some of them too
 extra-paths = ["tests/conformance"]
 
 [tool.ty.src]

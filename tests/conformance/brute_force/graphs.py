@@ -81,9 +81,9 @@ def round_trip(
     trip: dict[int, int]
     for trip in round_trips(first, last):
         next_town: list[int] = [trip.get(town, town) for town in towns]
-        if (len(trip) == len(towns) or not all_towns) and low <= min(next_town):
-            if max(next_town) <= high:
-                yield {"next_town": next_town}
+        in_range: bool = low <= min(next_town) and max(next_town) <= high
+        if in_range and (len(trip) == len(towns) or not all_towns):
+            yield {"next_town": next_town}
 
 
 def optional_trip(first: int, last: int, high: int) -> Iterator[dict[str, object]]:

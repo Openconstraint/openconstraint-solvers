@@ -182,9 +182,9 @@ def falling_blocks(
                 [[(p[a] + offset[i - 1][a], size[i - 1][a]) for a in axes] for i in shape[k - 1]]
                 for p, k in zip(position, kind, strict=True)
             ]
-            no_overlap: bool = not any(
-                overlap(r, s) for a, b in combinations(placed, 2) for r, s in product(a, b)
-            )
+            # The rules for the bounding box forbid overlaps too, so no solution has one.
+            if any(overlap(r, s) for a, b in combinations(placed, 2) for r, s in product(a, b)):
+                continue
             rectangles: list[list[tuple[int, int]]] = [
                 rectangle for block in placed for rectangle in block
             ]
@@ -194,16 +194,15 @@ def falling_blocks(
             low: tuple[int, ...]
             for low, high in product(corners, repeat=2):
                 inside: bool = all(low[a] <= least[a] and most[a] <= high[a] for a in axes)
-                if no_overlap:
-                    yield {
-                        "position": position,
-                        "kind": kind,
-                        "low": low,
-                        "high": high,
-                        "no_overlap": True,
-                        "inside": inside,
-                        "tight": list(low) == least and list(high) == most,
-                    }
+                yield {
+                    "position": position,
+                    "kind": kind,
+                    "low": low,
+                    "high": high,
+                    "no_overlap": True,
+                    "inside": inside,
+                    "tight": list(low) == least and list(high) == most,
+                }
 
 
 def shopping_bag(
@@ -447,13 +446,12 @@ def optional_meetings(
 def interview_slots(
     interviews: int, hours: list[set[int]], length_of: list[int], strict: bool
 ) -> Iterator[dict[str, object]]:
-    considered: list[int] = [i for i in range(interviews) if strict or length_of[i]]
     start: tuple[int, ...]
     for start in product(*hours):
-        if all(
-            start[i] + length_of[i] <= start[j] or start[j] + length_of[j] <= start[i]
-            for i, j in combinations(considered, 2)
-        ):
+        held: list[list[tuple[int, int]]] = [
+            [(s, d)] for s, d in zip(start, length_of, strict=True)
+        ]
+        if packed(held)["strict" if strict else "not_strict"]:
             yield {"start": start}
 
 

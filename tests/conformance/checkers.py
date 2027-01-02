@@ -305,23 +305,24 @@ def evaluate_large_float_bound_solution(
     return cost if right and cost <= high_cost else None
 
 
-def evaluate_night_shifts_solution(solution: Mapping[str, object]) -> float | None:
+def evaluate_night_shifts_solution(solution: Mapping[str, object]) -> int | None:
     start: object = solution["start"]
-    if not isinstance(start, list) or len(start) != 3:
-        return None
-    if not all(_is_integer_in_domain(s, range(-5, 6)) for s in start):
+    if not _is_integer_sequence_in_domain(start, 3, range(-5, 6)):
         return None
     # A job takes two hours, so three jobs are busy at once if all start within one hour.
     return max(start) if max(start) - min(start) >= 2 else None
 
 
-def evaluate_loading_dock_solution(solution: Mapping[str, object]) -> float | None:
+def evaluate_loading_dock_solution(solution: Mapping[str, object]) -> int | None:
     first: object = solution["first"]
     second: object = solution["second"]
     third: object = solution["third"]
-    if not isinstance(first, int) or not isinstance(second, int) or not isinstance(third, int):
-        return None
-    if first not in (3, 4) or second not in (-5, -3, -1, 0) or third not in range(5):
+    if not (
+        _is_integer_in_domain(first, range(3, 5))
+        and _is_integer_in_domain(second, range(-5, 1))
+        and second in (-5, -3, -1, 0)
+        and _is_integer_in_domain(third, range(5))
+    ):
         return None
     # The start and the workers of each load.
     loads: tuple[tuple[int, int], ...] = ((second, 2), (first, 3), (third, 2))
@@ -332,7 +333,7 @@ def evaluate_loading_dock_solution(solution: Mapping[str, object]) -> float | No
     return 3 * second + 3 * third - first
 
 
-def evaluate_empty_seats_solution(solution: Mapping[str, object]) -> float | None:
+def evaluate_empty_seats_solution(solution: Mapping[str, object]) -> int | None:
     empty: object = solution["empty"]
     first: object = solution["first"]
     second: object = solution["second"]
@@ -348,7 +349,7 @@ def evaluate_empty_seats_solution(solution: Mapping[str, object]) -> float | Non
     return -2 * empty - 2 * first - second - 2 * extra
 
 
-def evaluate_early_start_solution(solution: Mapping[str, object]) -> float | None:
+def evaluate_early_start_solution(solution: Mapping[str, object]) -> int | None:
     day: object = solution["day"]
     helpers: object = solution["helpers"]
     hours: object = solution["hours"]
@@ -460,7 +461,7 @@ OPTIMA: dict[str, tuple[CaseData, float | None]] = {
 
 
 def check_optimal_solution(solver_result: Result, case: str, proven: bool = True) -> list[str]:
-    """Compare the solutions of an optimisation with its case of OPTIMA.
+    """Compare the solutions of an optimization with its case of OPTIMA.
 
     Every solution must be right and have its value as the objective of the solver, and the last one
     must be optimal. Unless proven is false, the solver must also say that it is.
@@ -479,7 +480,7 @@ def check_optimal_solution(solver_result: Result, case: str, proven: bool = True
     solution: dict[str, object]
     for solution in solver_result.solutions:
         last = value(solution, **data)
-        objective: object = solution.get("_objective")
+        objective: float | None = cast(float | None, solution.get("_objective"))
         if last is None:
             validation_errors.append(f"invalid: {solution}")
         elif (
@@ -487,7 +488,7 @@ def check_optimal_solution(solver_result: Result, case: str, proven: bool = True
             # An integer objective must be printed as one.
             or (type(last) is int and type(objective) is not int)
         ):
-            validation_errors.append(f"objective {str(objective)} instead of {last}: {solution}")
+            validation_errors.append(f"objective {objective} instead of {last}: {solution}")
     if last is None or abs(last - optimum) > TOLERANCE:
         validation_errors.append(f"the last value is {last}, not {optimum}")
     status: str | None = "OPTIMAL_SOLUTION" if proven else None

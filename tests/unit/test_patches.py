@@ -119,6 +119,7 @@ DETECTED_BY: dict[str, tuple[str, ...]] = {
         "test_solution_set[choco-vote_count/fewer_than_none_unsat.json]",
         "test_solution_set[choco-vote_count/large_quorum_unsat.json]",
     ),
+    "choco/patches/23-superset.patch": ("test_solution_set[choco-group_rights/two.json]",),
     "chuffed/patches/01-round-division-towards-zero.patch": (
         "test_solution_set[chuffed-quotient/negative_mod.json]",
         "test_all_solutions[chuffed-division_neg_divisor-fixed]",

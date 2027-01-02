@@ -59,6 +59,8 @@ jobs:
             components: pumpkin
           - name: huub
             components: huub
+          - name: choco
+            components: jre
     env:
       OCS_ENGINE: ${{ matrix.engine }}
     steps:

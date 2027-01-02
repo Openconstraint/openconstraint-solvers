@@ -79,7 +79,7 @@ class Rust:
             (dest / crate.directory / ".cargo-checksum.json").write_text(json.dumps(checksum))
 
     def write_notices(self, dest: Path) -> str:
-        """Write the linked crates' notices and return their line for SOURCE."""
+        """Write the linked crates' notices and return their lines for SOURCE."""
         (dest / "CRATES").write_text(self.crate_list, encoding="utf-8")
         path: Path
         text: bytes
@@ -133,8 +133,8 @@ def check_dependencies(
                 problems.append(f"{label} has no licence text")
             elif added.commit != info.commit and added.reason is None:
                 problems.append(
-                    f"{label}: the licence text is not from the crate's commit, {info.commit}, "
-                    "so it needs a reason"
+                    f"{label}: the licence text is not from the crate's commit, "
+                    f"{info.commit or 'which is not recorded'}, so it needs a reason"
                 )
             else:
                 texts[PurePosixPath(added.path)] = _fetch_text(added, cache)

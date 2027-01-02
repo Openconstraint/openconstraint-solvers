@@ -316,14 +316,18 @@ def test_pinned_text_is_downloaded_and_written(
     assert f"The licence text of alpha 1.0.0 is doc/LICENSE from\n{origin}.\n" in statement
 
 
-@pytest.mark.parametrize("files", [vcs_info("e" * 40), {}], ids=["other", "unknown"])
+@pytest.mark.parametrize(
+    ("files", "commit"),
+    [(vcs_info("e" * 40), "e" * 40), ({}, "which is not recorded")],
+    ids=["other", "unknown"],
+)
 def test_text_from_another_commit_needs_a_reason(
-    tmp_path: Path, cache: Path, files: dict[str, bytes]
+    tmp_path: Path, cache: Path, files: dict[str, bytes], commit: str
 ) -> None:
     crates: dict[str, bytes] = {"alpha": make_crate("alpha", files=files)}
     loaded: Component = component(tmp_path, cache, crates, license_texts=(license_text(),))
     (cache / sha256(LICENSE)).write_bytes(LICENSE)
-    with pytest.raises(SourceError, match="alpha-1.0.0.*not from the crate's commit.*reason"):
+    with pytest.raises(SourceError, match=f"alpha-1.0.0.*the crate's commit, {commit}, so.*reason"):
         check_crates(tmp_path, cache, loaded)
 
     reason: str = "The file was lost when the crate moved."

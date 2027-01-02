@@ -100,6 +100,7 @@ DETECTED_BY: dict[str, tuple[str, ...]] = {
         "test_solution_set[choco-sorted_grid/wide.json]",
     ),
     "choco/patches/16-areas-in-diffn.patch": ("test_solution_set[choco-distant_boxes/wide.json]",),
+    "choco/patches/17-tasks-without-duration.patch": ("test_optimum[choco-short_visit]",),
     "chuffed/patches/01-round-division-towards-zero.patch": (
         "test_solution_set[chuffed-quotient/negative_mod.json]",
         "test_all_solutions[chuffed-division_neg_divisor-fixed]",

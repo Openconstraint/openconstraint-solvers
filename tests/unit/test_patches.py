@@ -132,6 +132,9 @@ DETECTED_BY: dict[str, tuple[str, ...]] = {
         "test_solution_set[choco-unused_van/one_parcel.json]",
         "test_solution_set[choco-unused_van/two_parcels.json]",
     ),
+    "choco/patches/29-equality-of-mixed-domains.patch": (
+        "test_solution_set[choco-round_price/expensive.json]",
+    ),
     "chuffed/patches/01-round-division-towards-zero.patch": (
         "test_solution_set[chuffed-quotient/negative_mod.json]",
         "test_all_solutions[chuffed-division_neg_divisor-fixed]",

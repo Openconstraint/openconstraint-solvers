@@ -36,6 +36,7 @@ name.
 below 0.
 27-empty-arrays.patch: increasing, decreasing, sort, value_precede and value_precede_chain accept
 empty arrays.
+28-load-of-unreachable-bin.patch: the load of a bin that no item can be in is known.
 
 The package starts Choco with its own script, bin/fzn-choco, and not with the one of its authors.
 

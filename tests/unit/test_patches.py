@@ -128,6 +128,10 @@ DETECTED_BY: dict[str, tuple[str, ...]] = {
         "test_solution_set[choco-van_loads/no_parcels.json]",
     ),
     "choco/patches/27-empty-arrays.patch": ("test_solution_set[choco-no_guests/none.json]",),
+    "choco/patches/28-load-of-unreachable-bin.patch": (
+        "test_solution_set[choco-unused_van/one_parcel.json]",
+        "test_solution_set[choco-unused_van/two_parcels.json]",
+    ),
     "chuffed/patches/01-round-division-towards-zero.patch": (
         "test_solution_set[chuffed-quotient/negative_mod.json]",
         "test_all_solutions[chuffed-division_neg_divisor-fixed]",

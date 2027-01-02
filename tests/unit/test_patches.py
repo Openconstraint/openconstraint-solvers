@@ -83,6 +83,15 @@ DETECTED_BY: dict[str, tuple[str, ...]] = {
         "test_search_strategy[choco-empty_search]",
         "test_search_strategy[choco-empty_array]",
     ),
+    "choco/patches/14-more-search-annotations.patch": (
+        "test_search_strategy[choco-impact]",
+        "test_search_strategy[choco-indomain_split_random]",
+        "test_search_strategy[choco-outdomain_min]",
+        "test_search_strategy[choco-outdomain_max]",
+        "test_search_strategy[choco-outdomain_median]",
+        "test_search_strategy[choco-outdomain_random]",
+        "test_search_strategy[choco-set_search_outdomain]",
+    ),
     "chuffed/patches/01-round-division-towards-zero.patch": (
         "test_solution_set[chuffed-quotient/negative_mod.json]",
         "test_all_solutions[chuffed-division_neg_divisor-fixed]",

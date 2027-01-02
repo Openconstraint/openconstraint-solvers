@@ -1,1 +1,1 @@
-{"pack_price": 2, "most_packs": 2, "fee": 100000, "prices": {"set": [2, 3, 5]}}
+{"pack_price": 2, "most_packs": 2, "fee": 100000, "total_first": false, "prices": {"set": [2, 3, 5]}}

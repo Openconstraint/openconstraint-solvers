@@ -468,7 +468,7 @@ def repeated_rows(
 
 
 def round_price(
-    pack_price: int, most_packs: int, fee: int, prices: set[int]
+    pack_price: int, most_packs: int, fee: int, total_first: bool, prices: set[int]
 ) -> Iterator[dict[str, object]]:
     price: int
     fast: bool

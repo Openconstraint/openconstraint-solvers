@@ -4,6 +4,7 @@
 int: pack_price;
 int: most_packs;
 int: fee;
+bool: total_first;
 set of int: prices;
 var 0..most_packs: packs;
 var bool: fast;
@@ -11,5 +12,6 @@ var 0..pack_price * most_packs + fee: total;
 var prices: price;
 var bool: same;
 constraint total = pack_price * packs + fee * fast;
-constraint same <-> price = total;
+% MiniZinc puts the price first if it can choose the order.
+constraint if total_first then int_eq_reif(total, price, same) else same <-> price = total endif;
 solve :: int_search([packs], input_order, indomain_min) satisfy;

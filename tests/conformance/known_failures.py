@@ -140,6 +140,7 @@ KNOWN_FAILURES: tuple[tuple[str, set[str], str, int, str | None, int], ...] = (
         0,
     ),
     ("last_shift/guess.json", {"picat"}, "nondeterministic automaton", 0, "UNKNOWN", 0),
+    ("last_shift/no_days_unsat.json", {"picat"}, "regular without a variable", 0, "UNKNOWN", 0),
     (
         "optional_shirt_order/shortage_unsat.json",
         {"picat"},
@@ -197,6 +198,7 @@ KNOWN_FAILURES: tuple[tuple[str, set[str], str, int, str | None, int], ...] = (
     ("first_index/negative.json", {"gecode"}, "negative index in inverse", 1, "ERROR", 0),
     ("first_match/negative.json", {"gecode"}, "negative index in argmax", 1, "ERROR", 0),
     ("gift_exchange/negative.json", {"gecode"}, "negative index in inverse", 1, "ERROR", 0),
+    ("last_shift/no_days_unsat.json", HUUB, "regular without a variable", 1, "ERROR", 0),
     ("last_shift/paid.json", {"chuffed"}, "cost_regular", 1, "ERROR", 0),
     ("long_jump/negative.json", {"gecode"}, "negative index in arg_min/arg_max", 1, "ERROR", 0),
     ("mailing_list/no_club.json", CP_SAT, "set variable without a possible element", 1, "ERROR", 0),
@@ -255,6 +257,14 @@ KNOWN_FAILURES: tuple[tuple[str, set[str], str, int, str | None, int], ...] = (
     ),
     ("search_strategy/empty_search", PUMPKIN, "panic on an empty seq_search", 1, "ERROR", 0),
     (
+        "search_strategy/nested_empty_search",
+        PUMPKIN,
+        "panic on an empty seq_search",
+        1,
+        "ERROR",
+        0,
+    ),
+    (
         "search_strategy/indomain_split_random",
         PUMPKIN,
         "panic in indomain_split_random",
@@ -286,6 +296,7 @@ REQUIRED_ERRORS: tuple[tuple[str, set[str], str], ...] = (
         "without built-in Gecode, cannot parse regular expression",
     ),
     ("signal_order/longer.json", MIP, "arrays of different lengths"),
+    ("word_order/longer_first.json", MIP, "arrays of different lengths"),
     ("crane_work/reified.json", {"gecode"}, "gecode_cumulatives_flex"),
     ("optional_cranes/reified.json", {"gecode"}, "gecode_cumulatives_flex"),
 )

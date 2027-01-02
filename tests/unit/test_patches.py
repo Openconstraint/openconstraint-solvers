@@ -48,6 +48,7 @@ DETECTED_BY: dict[str, tuple[str, ...]] = {
     "choco/patches/05-bin-packing.patch": (
         # Only the library files were left out, as patch 26 changes the same lines of Java.
         "test_solution_set[choco-van_loads/zero_based.json]",
+        "test_solution_set[choco-van_loads/zero_based_limits.json]",
     ),
     "choco/patches/06-strict-disjunctive.patch": (
         "test_solution_set[choco-interview_slots/strict_empty.json]",
@@ -64,11 +65,13 @@ DETECTED_BY: dict[str, tuple[str, ...]] = {
         "test_solution_set[choco-set_order/singletons.json]",
     ),
     "choco/patches/10-regular-without-accepted-word.patch": (
+        "test_solution_set[choco-last_shift/no_days_unsat.json]",
         "test_solution_set[choco-nurse_rostering/day_after_night_unsat.json]",
     ),
     "choco/patches/11-lex-of-different-lengths.patch": (
         "test_solution_set[choco-signal_order/longer.json]",
         "test_solution_set[choco-signal_order/prefix.json]",
+        "test_solution_set[choco-word_order/longer_first.json]",
         "test_solution_set[choco-word_order/longer_unsat.json]",
         "test_solution_set[choco-word_order/prefix.json]",
     ),
@@ -83,6 +86,8 @@ DETECTED_BY: dict[str, tuple[str, ...]] = {
     "choco/patches/13-search-without-strategy.patch": (
         "test_search_strategy[choco-empty_search]",
         "test_search_strategy[choco-empty_array]",
+        "test_search_strategy[choco-nested_empty_search]",
+        "test_search_strategy[choco-nested_warm_start]",
     ),
     "choco/patches/14-more-search-annotations.patch": (
         "test_search_strategy[choco-impact]",
@@ -114,9 +119,14 @@ DETECTED_BY: dict[str, tuple[str, ...]] = {
     ),
     "choco/patches/21-network-flow.patch": (
         "test_solution_set[choco-mail_route/from_zero.json]",
+        "test_solution_set[choco-mail_route/from_zero_without_price.json]",
         "test_solution_set[choco-mail_route/without_price.json]",
     ),
     "choco/patches/22-counts-out-of-range.patch": (
+        "test_solution_set[choco-club_quorum/fewer_than_none_unsat.json]",
+        "test_solution_set[choco-club_quorum/more_than_all_unsat.json]",
+        "test_solution_set[choco-club_quorum/more_than_voters_unsat.json]",
+        "test_solution_set[choco-club_quorum/negative_limit_unsat.json]",
         "test_solution_set[choco-vote_count/fewer_than_none_unsat.json]",
         "test_solution_set[choco-vote_count/large_quorum_unsat.json]",
     ),
@@ -135,6 +145,7 @@ DETECTED_BY: dict[str, tuple[str, ...]] = {
     ),
     "choco/patches/29-equality-of-mixed-domains.patch": (
         "test_solution_set[choco-round_price/expensive.json]",
+        "test_solution_set[choco-round_price/total_first.json]",
     ),
     "choco/patches/30-repeated-variables.patch": (
         "test_solution_set[choco-own_count/four_unsat.json]",

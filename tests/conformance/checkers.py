@@ -350,12 +350,16 @@ def evaluate_empty_seats_solution(solution: Mapping[str, object]) -> int | None:
 
 
 def evaluate_short_visit_solution(solution: Mapping[str, object]) -> int | None:
-    start: object = solution.get("start")
-    length: object = solution.get("length_of_visit")
-    if not (_is_integer_in_domain(start, range(2)) and _is_integer_in_domain(length, range(3))):
+    late: object = solution.get("late_start")
+    early: object = solution.get("early_start")
+    if not (_is_integer_in_domain(late, range(2)) and _is_integer_in_domain(early, range(1, 3))):
         return None
-    # The other visit ends at 2, so a later one must be empty.
-    return start if length == 0 else None
+    # The other visit ends at 2, so one that starts before must be empty.
+    late_length: object = solution.get("late_length")
+    early_length: object = solution.get("early_length")
+    if late_length != 0 or early_length not in ((0,) if early < 2 else range(3)):
+        return None
+    return late - early
 
 
 def evaluate_free_members_solution(solution: Mapping[str, object]) -> int | None:
@@ -460,7 +464,7 @@ OPTIMA: dict[str, tuple[CaseData, float | None]] = {
     # Picat SAT found -1, and then printed a solution with the value -8 as the optimum.
     "early_start": (CaseData(), -1),
     # Choco proved 0: it took the visit without any length for one that needs the room.
-    "short_visit": (CaseData(), 1),
+    "short_visit": (CaseData(), 0),
     # Choco left the set open, and stopped with an error when it printed it.
     "free_members_opt": (CaseData(), 3),
     # The strategy is the data, and test_search_strategy_optimisation gives it.

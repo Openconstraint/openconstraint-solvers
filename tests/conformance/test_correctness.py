@@ -115,6 +115,8 @@ SEARCH_STRATEGIES: tuple[str, ...] = (
     "seq_search",
     "nested_search",
     "empty_search",
+    "nested_empty_search",
+    "nested_warm_start",
     "empty_array",
     "matrix_search",
     "partial_int",

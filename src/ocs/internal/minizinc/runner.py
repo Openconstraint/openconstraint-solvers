@@ -22,7 +22,7 @@ ADDRESS_SPACE_KB: int = 4_000_000
 # Limit for a Java solver outside a container, for the memory that all its processes really use.
 RESIDENT_KB: int = 4_000_000
 
-PROBE: str = resources.files("ocs.internal").joinpath("probe.sh").read_text(encoding="utf-8")
+PROBE: str = (resources.files("ocs.internal.minizinc") / "probe.sh").read_text(encoding="utf-8")
 
 
 @dataclass(frozen=True)

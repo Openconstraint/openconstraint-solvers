@@ -9,8 +9,8 @@ from ocs.internal.engine import ContainerEngine, open_engine
 from ocs.internal.keys import component_files
 from ocs.internal.manifest import Component, build_order
 from ocs.internal.project import BuildError, Project
-from ocs.internal.sources import SourceError
-from ocs.internal.inputs.verify import VerifiedComponent, verify_component, write_notices
+from ocs.internal.sources.download import SourceError
+from ocs.internal.sources.verify import VerifiedComponent, verify_component, write_notices
 
 
 def build_component(

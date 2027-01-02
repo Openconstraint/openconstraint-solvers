@@ -1,6 +1,6 @@
 import pytest
 
-from ocs.internal.inputs.spdx import allows
+from ocs.internal.sources.spdx import allows
 
 ALLOWED: set[str] = {"MIT", "Apache-2.0", "MPL-2.0", "Zlib", "Unicode-3.0"}
 

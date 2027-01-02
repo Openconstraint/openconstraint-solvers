@@ -5,9 +5,9 @@ import shutil
 from dataclasses import dataclass
 from pathlib import Path
 
-from ocs.internal import sources, strategies
 from ocs.internal.manifest import Component, Source, Toolchain
-from ocs.internal.sources import SourceError
+from ocs.internal.sources import download, strategies
+from ocs.internal.sources.download import SourceError
 
 
 @dataclass(frozen=True)
@@ -38,7 +38,7 @@ def verify_component(component: Component, toolchain: Toolchain, cache: Path) ->
         raise SourceError("\n".join(problems))
 
     archives: dict[str, Path] = {
-        source.name: sources.fetch(source, cache) for source in component.sources
+        source.name: download.fetch(source, cache) for source in component.sources
     }
     texts: dict[Path, bytes] = read_licenses(component, archives)
     dependencies: strategies.Dependencies = strategies.check_dependencies(
@@ -62,7 +62,7 @@ def read_licenses(component: Component, archives: dict[str, Path]) -> dict[Path,
     texts: dict[Path, bytes] = {}
     source: Source
     for source in component.sources:
-        found: dict[str, bytes] = sources.read_files(
+        found: dict[str, bytes] = download.read_files(
             archives[source.name], set(source.license_files)
         )
         path: str

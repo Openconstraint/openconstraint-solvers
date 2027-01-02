@@ -24,8 +24,8 @@ from support import (
 
 from ocs.cli import main
 from ocs.internal.manifest import Component, Source, Toolchain, load_component, load_toolchain
-from ocs.internal.sources import SourceError
-from ocs.internal.strategies.rust import Crate, Rust, check_dependencies, locked_crates
+from ocs.internal.sources.download import SourceError
+from ocs.internal.sources.strategies.rust import Crate, Rust, check_dependencies, locked_crates
 
 ALLOWED: set[str] = {"MIT", "Apache-2.0", "MPL-2.0", "Zlib", "Unicode-3.0"}
 
@@ -84,7 +84,7 @@ def test_crates_are_downloaded(
     loaded: Component = component(tmp_path, cache, {"alpha": data})
     (cache / sha256(data)).unlink()
     url: str = server.url + "/{name}/{name}-{version}.crate"
-    monkeypatch.setattr("ocs.internal.strategies.rust.URL", url)
+    monkeypatch.setattr("ocs.internal.sources.strategies.rust.URL", url)
     server.files["/alpha/alpha-1.0.0.crate"] = data
     check_crates(tmp_path, cache, loaded)
     assert server.requests == ["/alpha/alpha-1.0.0.crate"]
@@ -96,7 +96,9 @@ def test_wrong_checksum_is_refused(
     data: bytes = make_crate("alpha")
     loaded: Component = component(tmp_path, cache, {"alpha": data})
     (cache / sha256(data)).unlink()
-    monkeypatch.setattr("ocs.internal.strategies.rust.URL", server.url + "/{name}-{version}.crate")
+    monkeypatch.setattr(
+        "ocs.internal.sources.strategies.rust.URL", server.url + "/{name}-{version}.crate"
+    )
     server.files["/alpha-1.0.0.crate"] = make_crate("alpha", license="Apache-2.0")
     with pytest.raises(SourceError, match=f"expected {sha256(data)}"):
         check_crates(tmp_path, cache, loaded)
@@ -272,7 +274,7 @@ def test_pinned_text_is_downloaded_and_written(
         license_texts=(license_text(path="doc/LICENSE"),),
     )
     monkeypatch.setattr(
-        "ocs.internal.strategies.rust.TEXT_URL", server.url + "/{repo}/{commit}/{path}"
+        "ocs.internal.sources.strategies.rust.TEXT_URL", server.url + "/{repo}/{commit}/{path}"
     )
     server.files[f"/example/alpha/{'d' * 40}/doc/LICENSE"] = LICENSE
     dest: Path = tmp_path / "licenses"

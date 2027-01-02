@@ -15,11 +15,11 @@ import checkers
 import pytest
 from conftest import MODELS, CreateTestTarget, tree_target
 
-from ocs.internal.package.distribution import dist_image, runtime_image
 from ocs.internal.engine import ContainerEngine
 from ocs.internal.manifest import Component, Source
+from ocs.internal.minizinc.runner import ContainerTarget, Result, TreeTarget
+from ocs.internal.package.distribution import dist_image, runtime_image
 from ocs.internal.project import Project
-from ocs.internal.runner import ContainerTarget, Result, TreeTarget
 
 GECODE: str = "org.gecode.gecode"
 

@@ -11,7 +11,7 @@ from support import ARCHIVE, LICENSE, Pins, Server, write, write_toolchain
 @pytest.fixture
 def server(monkeypatch: pytest.MonkeyPatch) -> Iterator[Server]:
     """A local web server, which speaks no https."""
-    monkeypatch.setattr("ocs.internal.sources._require_https", lambda url: None)
+    monkeypatch.setattr("ocs.internal.sources.download._require_https", lambda url: None)
     server: Server = Server()
     thread: threading.Thread = threading.Thread(target=server.http.serve_forever, args=(0.01,))
     thread.start()

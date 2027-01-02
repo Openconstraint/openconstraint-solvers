@@ -6,8 +6,8 @@ import pytest
 from support import LICENSE, Server, files_in, jar_pin, write_java, write_toolchain
 
 from ocs.internal.manifest import Component, load_component, load_toolchain
-from ocs.internal.sources import SourceError
-from ocs.internal.strategies.java import Java, check_dependencies, jar_url, text_url
+from ocs.internal.sources.download import SourceError
+from ocs.internal.sources.strategies.java import Java, check_dependencies, jar_url, text_url
 
 COMMIT: str = "d" * 40
 
@@ -15,7 +15,7 @@ COMMIT: str = "d" * 40
 @pytest.fixture
 def maven(server: Server, monkeypatch: pytest.MonkeyPatch) -> Server:
     """Maven Central and GitHub, with the jar alpha and its licence file."""
-    java: str = "ocs.internal.strategies.java"
+    java: str = "ocs.internal.sources.strategies.java"
     monkeypatch.setattr(f"{java}.MAVEN_CENTRAL", server.url + "/maven2")
     texts: dict[str, str] = {"https://github.com/": server.url + "/{repo}/{commit}/{path}"}
     monkeypatch.setattr(f"{java}.TEXT_URLS", texts)

@@ -8,8 +8,8 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 
 from ocs.internal.manifest import Component, Jar, Toolchain
-from ocs.internal.sources import SourceError, fetch_url
-from ocs.internal.inputs.spdx import allows
+from ocs.internal.sources.download import SourceError, fetch_url
+from ocs.internal.sources.spdx import allows
 
 MAVEN_CENTRAL: str = "https://repo1.maven.org/maven2"
 # The address of one file in a repository, by the start of the repository's own address.

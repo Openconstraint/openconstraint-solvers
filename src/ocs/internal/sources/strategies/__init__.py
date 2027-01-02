@@ -3,7 +3,7 @@
 from pathlib import Path
 
 from ocs.internal.manifest import Component, Toolchain
-from ocs.internal.strategies import java, rust
+from ocs.internal.sources.strategies import java, rust
 
 
 class Native:

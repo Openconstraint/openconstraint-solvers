@@ -8,12 +8,12 @@ from pathlib import Path
 
 from ocs.assemble import assemble
 from ocs.build import build_components
-from ocs.internal.base import BaseImageError, update
-from ocs.internal.package.distribution import CollisionError
 from ocs.internal.engine import NAMES, EngineError, default_engine
 from ocs.internal.manifest import ManifestError, load_toolchain
+from ocs.internal.package.base import BaseImageError, update
+from ocs.internal.package.distribution import CollisionError
 from ocs.internal.project import BuildError, Project, load_project
-from ocs.internal.sources import SourceError
+from ocs.internal.sources.download import SourceError
 from ocs.licenses import check_licenses
 from ocs.publish import publish
 from ocs.test import run_tests

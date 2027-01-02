@@ -10,7 +10,7 @@ wrong-answer mark. A fix gives a strict XPASS until the entry is removed.
 
 import pytest
 
-from ocs.internal.runner import Result
+from ocs.internal.minizinc.runner import Result
 
 ENUMERATING: set[str] = {"chuffed", "gecode", "picat", "picat-cp", "pumpkin"}
 MIP: set[str] = {"cbc", "highs", "scip"}

@@ -20,7 +20,7 @@ from conftest import (
 from known_failures import get_expected_error_message, mark_known_failure
 
 from ocs.internal.manifest import Component
-from ocs.internal.runner import Result
+from ocs.internal.minizinc.runner import Result
 
 # Models with float variables. A solver without them must refuse them.
 FLOAT_MODELS: frozenset[str] = frozenset(

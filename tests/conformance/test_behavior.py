@@ -16,7 +16,7 @@ from conftest import (
 from known_failures import mark_known_failure
 
 from ocs.internal.manifest import Component
-from ocs.internal.runner import ContainerTarget, Result, TreeTarget
+from ocs.internal.minizinc.runner import ContainerTarget, Result, TreeTarget
 
 # One worker runs these one after the other, so that they do not disturb each other's timing.
 timing: pytest.MarkDecorator = pytest.mark.xdist_group("timing")

@@ -14,8 +14,8 @@ from pathlib import Path, PurePosixPath
 from typing import IO
 
 from ocs.internal.manifest import SHA256, Component, LicenseText, Toolchain
-from ocs.internal.sources import SourceError, fetch_url, open_archive, read_files
-from ocs.internal.inputs.spdx import allows
+from ocs.internal.sources.download import SourceError, fetch_url, open_archive, read_files
+from ocs.internal.sources.spdx import allows
 
 URL: str = "https://static.crates.io/crates/{name}/{name}-{version}.crate"
 CRATES_IO: str = "registry+https://github.com/rust-lang/crates.io-index"

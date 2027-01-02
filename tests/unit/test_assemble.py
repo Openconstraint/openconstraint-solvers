@@ -11,9 +11,14 @@ from support import FakeContainerEngine, files_in, use_engine
 
 from ocs.assemble import assemble
 from ocs.cli import main
-from ocs.internal.base import copy_of
-from ocs.internal.package.distribution import CollisionError, merge_trees, write_archive, write_manifest
 from ocs.internal.manifest import Source
+from ocs.internal.package.base import copy_of
+from ocs.internal.package.distribution import (
+    CollisionError,
+    merge_trees,
+    write_archive,
+    write_manifest,
+)
 from ocs.internal.project import BuildError, Project, load_project
 
 

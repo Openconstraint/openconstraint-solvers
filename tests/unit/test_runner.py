@@ -12,7 +12,7 @@ from support import write_script
 
 from ocs.internal.engine import ContainerEngine
 from ocs.internal.minizinc.output import decode_minizinc_value, parse_minizinc_output
-from ocs.internal.runner import ContainerTarget, Result, TreeTarget
+from ocs.internal.minizinc.runner import ContainerTarget, Result, TreeTarget
 
 
 class SolveOptions(TypedDict, total=False):
@@ -132,7 +132,7 @@ def test_invalid_utf8_makes_a_bad_line(fake: FakeSolve, line: str) -> None:
 def test_runner_loads_probe_outside_repository(tmp_path: Path) -> None:
     # A fresh interpreter loads the probe for the first time in tmp_path.
     subprocess.run(
-        [sys.executable, "-c", "from ocs.internal.runner import PROBE"],
+        [sys.executable, "-c", "from ocs.internal.minizinc.runner import PROBE"],
         cwd=tmp_path,
         check=True,
     )
@@ -142,7 +142,7 @@ def test_runner_loads_probe_outside_repository(tmp_path: Path) -> None:
 def test_container_runs_the_packaged_probe_with_separate_arguments(
     engine: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    probe: str = resources.files("ocs.internal").joinpath("probe.sh").read_text(encoding="utf-8")
+    probe: str = (resources.files("ocs.internal.minizinc") / "probe.sh").read_text(encoding="utf-8")
     argument: str = 'label = "$HOME; *";'
     target: ContainerTarget = ContainerTarget(ContainerEngine(engine), "image", tmp_path)
 
@@ -243,7 +243,7 @@ def test_terminate(fake: FakeSolve) -> None:
 def test_program_that_never_ends_is_stopped(
     fake: FakeSolve, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr("ocs.internal.runner.DEADLINE", 0.5)
+    monkeypatch.setattr("ocs.internal.minizinc.runner.DEADLINE", 0.5)
     result: Result = fake("setsid sleep 30 & wait")
     assert (result.exit_code, result.leftover) == (137, 1)
 
@@ -251,7 +251,7 @@ def test_program_that_never_ends_is_stopped(
 def test_program_that_takes_too_much_memory_is_stopped(
     fake: FakeSolve, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr("ocs.internal.runner.ADDRESS_SPACE_KB", 200_000)
+    monkeypatch.setattr("ocs.internal.minizinc.runner.ADDRESS_SPACE_KB", 200_000)
     # tail keeps the whole line, because it has no end.
     result: Result = fake("head -c 400000000 /dev/zero | tail -n 1 > /dev/null")
     assert result.exit_code != 0
@@ -268,7 +268,7 @@ def run_python_as_java_solver(tmp_path: Path, code: str) -> Result:
 def test_java_solver_that_uses_too_much_memory_is_stopped(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr("ocs.internal.runner.RESIDENT_KB", 100_000)
+    monkeypatch.setattr("ocs.internal.minizinc.runner.RESIDENT_KB", 100_000)
     code: str = 'import time; data = b"x" * 300_000_000; time.sleep(30)'
     result: Result = run_python_as_java_solver(tmp_path, code)
     assert (result.exit_code, result.leftover) == (137, 0)

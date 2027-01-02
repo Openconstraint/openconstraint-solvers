@@ -149,16 +149,16 @@ Some authors leave the licence file of their repository out of the crate. `licen
 
 **[V]** In OCS 0.1.0 (2026-12-30), [licence inspection](../src/ocs/licenses.py),
 [compilation](../src/ocs/build.py) and [publication](../src/ocs/publish.py) use the same
-[input checks](../src/ocs/internal/inputs/verify.py). They check the licence allowlist,
-[archive hashes](../src/ocs/internal/inputs/sources.py) and licence file hashes.
+[input checks](../src/ocs/internal/sources/verify.py). They check the licence allowlist,
+[archive hashes](../src/ocs/internal/sources/download.py) and licence file hashes.
 Before compiling a component, OCS checks its entire dependency tree, including
 components whose images are already available. Each dependency contributes its
 own notices under `licenses/<component>/contains/<dependency>/`.
 
-**[V]** The [Rust strategy](../src/ocs/internal/strategies/rust.py) reads pinned
+**[V]** The [Rust strategy](../src/ocs/internal/sources/strategies/rust.py) reads pinned
 Cargo locks and verifies Git pins, crate checksums and licences.
 It stages the checked crates in `vendor/` for offline builds and adds the crate
-texts, `CRATES` and a line in `SOURCE`. The [native strategy](../src/ocs/internal/strategies/__init__.py)
+texts, `CRATES` and a line in `SOURCE`. The [native strategy](../src/ocs/internal/sources/strategies/__init__.py)
 needs no extra files. The [Pumpkin recipe](../components/pumpkin/Containerfile)
 still generates `LINKED` for the [package test](../tests/conformance/test_package.py).
 

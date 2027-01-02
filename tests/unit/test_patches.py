@@ -44,6 +44,10 @@ DETECTED_BY: dict[str, tuple[str, ...]] = {
         "test_solution_set[choco-long_jump/negative.json]",
         "test_solution_set[choco-long_jump/offset.json]",
     ),
+    "choco/patches/05-bin-packing.patch": (
+        # Only the library files were left out, as patch 26 changes the same lines of Java.
+        "test_solution_set[choco-van_loads/zero_based.json]",
+    ),
     "chuffed/patches/01-round-division-towards-zero.patch": (
         "test_solution_set[chuffed-quotient/negative_mod.json]",
         "test_all_solutions[chuffed-division_neg_divisor-fixed]",

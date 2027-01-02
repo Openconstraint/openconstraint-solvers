@@ -11,8 +11,9 @@ from pathlib import Path
 ROOT: Path = Path(__file__).parents[2]
 
 # We saw each of these tests fail on a build without the patch, or without one of its changes where
-# a comment says so: on 2027-01-01 for Huub, Pumpkin, SCIP, Chuffed 10 to 12 and the two
-# scip-cumulative patches, and on 2026-12-25 or 2026-12-26 for the others.
+# a comment says so: on 2027-01-02 for bounds-in-a-gap, on 2027-01-01 for Huub, Pumpkin, SCIP,
+# Chuffed 10 to 12 and the two scip-cumulative patches, and on 2026-12-25 or 2026-12-26 for the
+# others.
 DETECTED_BY: dict[str, tuple[str, ...]] = {
     # Which of these limits ends during pre-processing depends on the machine and its load, so
     # usually only some of them fail. No test reaches the lines that keep an earlier solution.
@@ -139,6 +140,10 @@ DETECTED_BY: dict[str, tuple[str, ...]] = {
         "test_search_strategy[gecode-restart_geometric]",
         "test_search_strategy[gecode-restart_linear]",
         "test_search_strategy[gecode-restart_constant]",
+    ),
+    # MiniZinc crashed with every solver.
+    "minizinc/patches/bounds-in-a-gap.patch": (
+        "test_solution_set[gecode-voucher_price/gap_unsat.json]",
     ),
     "minizinc/patches/condition-decomposed-later.patch": (
         "test_solution_set[chuffed-filtered_items/zero.json]",

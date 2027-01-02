@@ -168,6 +168,18 @@ MiniZinc 2.11.1 crashes on some models with a linear condition, whichever solver
 
 Remove the patch when a release has a fix.
 
+### MiniZinc and sums in the gap of a domain
+
+MiniZinc 2.11.1 crashes on some models without a solution, whichever solver is chosen. Found on 2027-01-01, and patched in our build on 2027-01-02.
+
+- **What went wrong:** "Memory violation detected (segmentation fault)", before the solver starts. An example is `x = y + 1` followed by `x + x >= 0`, with `x` in `{-1, 3}` and `y` in `0..1` **[T]**.
+- **When:** if an equation defines a variable whose domain has a gap, all values of the other side lie in that gap, and a later constraint on the variable reads its domain. Without such a constraint, MiniZinc noticed the empty domain at the end and answered "unsatisfiable". We know of no wrong answer from this **[T]**.
+- **Cause:** [`flatten_linexp_binop`](https://github.com/MiniZinc/libminizinc/blob/2.11.1/lib/flatten/flatten_linear.cpp) restricts the domain of `x` to the bounds of `y + 1`. `domainIntersects`, its check for a common value, compares only the smallest and largest values. So MiniZinc stored an empty domain, and `check_domain_constraints` then read the largest value of an empty list **[T]**. This is not the error of the section above, which is in the optimiser. On 2027-01-02 `develop` still had the same code **[V]**. We have not reported this upstream yet.
+- **What we do:** [`bounds-in-a-gap.patch`](../components/minizinc/patches/bounds-in-a-gap.patch) calculates the new domain first, and reports that there is no solution if it is empty **[T]**.
+- **Correctness:** the `voucher_price` model. Without the patch, `gap_unsat` crashed with all ten solver configurations, and now all give the right answer. We also compared 2,000 small random models of linear constraints over domains with gaps, 1,057 of them with a solution, on Gecode and Chuffed. Our build gave the solutions that we calculated by brute force. MiniZinc without the patch crashed on 3 of them, and wrote exactly the same FlatZinc for the other 1,997 **[T]**.
+
+Remove the patch when a release has a fix.
+
 ### MiniZinc and intersections that never end
 
 MiniZinc 2.11.1 can use up all memory while it calculates the intersection of constant sets, whichever solver is chosen. Found on 2026-12-24, and patched in our build since the same day.

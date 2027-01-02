@@ -1,6 +1,9 @@
 This build of MiniZinc is modified. The changes are the files in components/minizinc/patches/ of
 https://github.com/Openconstraint/openconstraint-solvers, under the same licence as MiniZinc:
 
+bounds-in-a-gap.patch: a crash on x = y + 1 is gone. It happened if all values of y + 1 lie in a
+gap of the domain of x.
+
 condition-decomposed-later.patch: filters on optional variables work for solvers without set
 variables.
 

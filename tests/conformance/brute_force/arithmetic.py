@@ -27,6 +27,13 @@ def unit_factor(fixed_factor: int, high: int) -> Iterator[dict[str, object]]:
             yield {"factor": fixed_factor, "x": x, "y": y, "a": a, "b": b}
 
 
+def voucher_price(prices: set[int], heaviest: int) -> Iterator[dict[str, object]]:
+    weight: int
+    for weight in range(heaviest + 1):
+        if weight + 1 in prices:
+            yield {"price": weight + 1, "weight": weight}
+
+
 def parts_order(target: int) -> Iterator[dict[str, object]]:
     units: tuple[int, ...]
     for units in product(range(-1, 2), repeat=3):

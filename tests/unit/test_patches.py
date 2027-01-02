@@ -152,6 +152,9 @@ DETECTED_BY: dict[str, tuple[str, ...]] = {
         "test_choco_finds_each_solution_once[20-fixed]",
         "test_choco_finds_each_solution_once[20-free]",
     ),
+    "choco/patches/33-large-exponents.patch": (
+        "test_solution_set[choco-powers/large_exponents.json]",
+    ),
     "chuffed/patches/01-round-division-towards-zero.patch": (
         "test_solution_set[chuffed-quotient/negative_mod.json]",
         "test_all_solutions[chuffed-division_neg_divisor-fixed]",

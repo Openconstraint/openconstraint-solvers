@@ -1,0 +1,18 @@
+Do not take 2 ^ 32 for 1.
+
+Choco shifts a bit to get a power of 2, but Java uses only the last five bits of the distance. So
+powers from 2 ^ 32 on gave small numbers, and wrong solutions.
+Remove the patch when a release has the fix.
+
+--- a/solver/src/main/java/org/chocosolver/util/tools/MathUtils.java
++++ b/solver/src/main/java/org/chocosolver/util/tools/MathUtils.java
+@@ -80,7 +80,8 @@ public final class MathUtils {
+      * @return the power result
+      */
+     public static int pow(int value, int exp) {
+-        return value == 2 && exp >= 0 ? 1 << exp : (int) Math.pow(value, exp);
++        // 1 << 32 is 1: a shift uses only the last five bits. The cast below gives Integer.MAX_VALUE instead.
++        return value == 2 && exp >= 0 && exp < 31 ? 1 << exp : (int) Math.pow(value, exp);
+     }
+ 
+     public static double log(double value, double exponent) {

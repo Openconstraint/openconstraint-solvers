@@ -45,6 +45,7 @@ wrong values.
 satisfaction problem is wanted.
 32-repeated-solutions.patch: Choco decides the helper variables of MiniZinc last, and so finds each
 solution only once.
+33-large-exponents.patch: powers of 2 from 2 ^ 32 on are not taken for small numbers.
 
 The package starts Choco with its own script, bin/fzn-choco, and not with the one of its authors.
 

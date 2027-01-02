@@ -9,6 +9,8 @@ libraries that are not in this package.
 03-count-different-solutions.patch: a limit on the number of solutions does not count a solution twice.
 04-arg-min-max.patch: arg_min and arg_max work with arrays that start at any index.
 05-bin-packing.patch: the first bin of bin_packing_capa and bin_packing_load can have any number.
+06-strict-disjunctive.patch: disjunctive_strict does not lose solutions if a task can start before
+0.
 
 The package starts Choco with its own script, bin/fzn-choco, and not with the one of its authors.
 

@@ -48,6 +48,9 @@ DETECTED_BY: dict[str, tuple[str, ...]] = {
         # Only the library files were left out, as patch 26 changes the same lines of Java.
         "test_solution_set[choco-van_loads/zero_based.json]",
     ),
+    "choco/patches/06-strict-disjunctive.patch": (
+        "test_solution_set[choco-interview_slots/strict_empty.json]",
+    ),
     "chuffed/patches/01-round-division-towards-zero.patch": (
         "test_solution_set[chuffed-quotient/negative_mod.json]",
         "test_all_solutions[chuffed-division_neg_divisor-fixed]",

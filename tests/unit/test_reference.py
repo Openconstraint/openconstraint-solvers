@@ -5,7 +5,7 @@ from itertools import product
 from pathlib import Path
 
 import brute_force
-import checkers
+import optima
 import pytest
 from brute_force.arithmetic import trunc_div_mod
 
@@ -285,8 +285,8 @@ def test_cumulative() -> None:
 
 def test_every_model_belongs_to_a_test() -> None:
     """A model whose function or case is missing would otherwise not be tested at all."""
-    cases: set[str] = {case.partition("/")[0] for case in [*brute_force.CASES, *checkers.OPTIMA]}
-    sources: str = "".join(path.read_text() for path in CONFORMANCE.glob("test_*.py"))
+    cases: set[str] = {case.partition("/")[0] for case in [*brute_force.CASES, *optima.OPTIMA]}
+    sources: str = "".join(path.read_text() for path in CONFORMANCE.rglob("test_*.py"))
     models: set[str] = {path.name for path in brute_force.MODELS.iterdir()}
     assert sorted(model for model in models - cases if f'"{model}/' not in sources) == []
 

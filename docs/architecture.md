@@ -81,6 +81,7 @@ src/ocs/                 Python CLI, developer and CI use only
 tests/
   models/                one directory for each model: model.mzn, and a JSON file for each instance
   conformance/           conformance cases, brute force and solution checkers
+    solvers/             tests for one solver only
   unit/                  fast tests of ocs itself
 docs/
 ```

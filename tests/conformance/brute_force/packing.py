@@ -228,13 +228,13 @@ def shopping_bag(
 
 
 def kitchen(
-    starts: Iterable[Sequence[int | None]], machines: int, ranges: Sequence[range]
+    starts: Iterable[Sequence[int | None]],
+    machines: int,
+    durations: range,
+    powers: range,
+    capacities: range,
 ) -> Iterator[dict[str, object]]:
     """The power changes only when a machine starts or stops."""
-    capacities: range
-    powers: range
-    durations: range
-    durations, powers, capacities = ranges
     needs: list[tuple[int, int]] = list(product(durations, powers))
     start: Sequence[int | None]
     for start in starts:
@@ -267,12 +267,13 @@ def kitchen_power(
     low_capacity: int,
     high_capacity: int,
 ) -> Iterator[dict[str, object]]:
-    ranges: tuple[range, range, range] = (
+    return kitchen(
+        product(times, repeat=machines),
+        machines,
         range(low_duration, high_duration + 1),
         range(low_power, high_power + 1),
         range(low_capacity, high_capacity + 1),
     )
-    return kitchen(product(times, repeat=machines), machines, ranges)
 
 
 def optional_power(
@@ -285,12 +286,13 @@ def optional_power(
     low_capacity: int,
     high_capacity: int,
 ) -> Iterator[dict[str, object]]:
-    ranges: tuple[range, range, range] = (
+    return kitchen(
+        product((None, *times), repeat=machines),
+        machines,
         range(low_duration, high_duration + 1),
         range(low_power, high_power + 1),
         range(low_capacity, high_capacity + 1),
     )
-    return kitchen(product((None, *times), repeat=machines), machines, ranges)
 
 
 def late_orders(
@@ -303,13 +305,15 @@ def late_orders(
     low_capacity: int,
     high_capacity: int,
 ) -> Iterator[dict[str, object]]:
-    ranges: Sequence[range] = (
+    solutions: Iterator[dict[str, object]] = kitchen(
+        [(last_start,) * orders],
+        orders,
         range(low_duration, high_duration + 1),
         range(low_power, high_power + 1),
         range(low_capacity, high_capacity + 1),
     )
     solution: dict[str, object]
-    for solution in kitchen([(last_start,) * orders], orders, ranges):
+    for solution in solutions:
         if solution.pop("enough"):
             yield solution
 
@@ -318,13 +322,15 @@ def power_budget(
     start: list[int], longest: int, power: int, high_budget: int, limit: int
 ) -> Iterator[dict[str, object]]:
     if power <= limit <= high_budget:
-        ranges: Sequence[range] = (
+        solutions: Iterator[dict[str, object]] = kitchen(
+            [start],
+            len(start),
             range(longest + 1),
             range(power, power + 1),
             range(limit, limit + 1),
         )
         solution: dict[str, object]
-        for solution in kitchen([start], len(start), ranges):
+        for solution in solutions:
             if solution["enough"]:
                 yield {"duration": solution["duration"], "budget": limit}
 

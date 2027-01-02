@@ -281,6 +281,7 @@ KNOWN_FAILURES: tuple[tuple[str, set[str], str, int, str | None, int], ...] = (
 # These fail only with the model's own search: with `-f` they must pass. Case and solver.
 ONLY_WITHOUT_FREE_SEARCH: set[tuple[str, str]] = {("division_mixed", "pumpkin")}
 
+# By case and solver: the reason, and the exit code, status and number of solutions.
 BY_CASE: dict[tuple[str, str], tuple[str, int, str | None, int]] = {
     (case, solver): (reason, exit_code, status, count)
     for case, solvers, reason, exit_code, status, count in KNOWN_FAILURES
@@ -303,15 +304,10 @@ REQUIRED_ERRORS: tuple[tuple[str, set[str], str], ...] = (
 
 
 def get_expected_error_message(solver: str, case: str) -> str | None:
-    errors: dict[tuple[str, str], str] = {
-        (name, affected): text for name, solvers, text in REQUIRED_ERRORS for affected in solvers
-    }
-    return errors.get((case, solver))
-
-
-def get_known_failure(solver: str, case: str) -> tuple[str, int, str | None, int] | None:
-    """The reason, and the exit code, status and number of solutions that we observed."""
-    return BY_CASE.get((case, solver))
+    return next(
+        (text for name, solvers, text in REQUIRED_ERRORS if name == case and solver in solvers),
+        None,
+    )
 
 
 def mark_known_failure(
@@ -322,16 +318,19 @@ def mark_known_failure(
     validation_errors: list[str],
     free_search: bool = False,
 ) -> None:
-    failure: tuple[str, int, str | None, int] | None = get_known_failure(solver, case)
+    """Expect the test to fail from here on, if this is a known failure with the known result."""
+    failure: tuple[str, int, str | None, int] | None = BY_CASE.get((case, solver))
     if failure is None or (free_search and (case, solver) in ONLY_WITHOUT_FREE_SEARCH):
         return
     reason: str
-    observed: list[int | str | None]
-    reason, *observed = failure
+    known: list[int | str | None]
+    reason, *known = failure
     if solver_result.exit_code or solver_result.errors or validation_errors:
-        assert [
+        found: list[int | str | None] = [
             solver_result.exit_code,
             solver_result.status,
             len(solver_result.solutions),
-        ] == observed
+        ]
+        # pytest shows the values of an assertion only in test files and conftest.py.
+        assert found == known, f"{found} instead of {known}, the known failure: {reason}"
     request.node.add_marker(pytest.mark.xfail(reason=reason, strict=True))

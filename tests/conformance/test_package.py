@@ -6,14 +6,14 @@ import os
 import re
 import shutil
 import subprocess
-from collections.abc import Callable, Sequence
+from collections.abc import Sequence
 from concurrent.futures import Future, ThreadPoolExecutor
 from pathlib import Path
-from typing import Protocol
 
 import checkers
 import pytest
-from conftest import MODELS, CreateTestTarget, tree_target
+from brute_force import MODELS
+from harness import Target, tree_target
 
 from ocs.internal.engine import ContainerEngine
 from ocs.internal.manifest import Component, Source
@@ -25,25 +25,6 @@ GECODE: str = "org.gecode.gecode"
 
 # Libraries that minizinc loads at run time, by the directory they are in.
 PRIVATE_LIBRARIES: dict[str, str] = {"highs": "libhighs.so", "scip": "libscip.so"}
-
-# One solver module per program: with two, all constraints go to the one imported first.
-PICAT_OPTIMUM: str = """
-main =>
-    [X, Y] :: 0..40, 2 * X + Y #=< 40, X + 3 * Y #=< 45,
-    solve([$max(3 * X + 4 * Y)], [X, Y]), println([X, Y]).
-"""
-PICAT_PLAN: str = """
-main => best_plan(0, _Plan, Cost), println(Cost).
-final(7) => true.
-action(S, S1, Action, Cost), S < 7 ?=> S1 = S + 3, Action = add3, Cost = 1.
-action(S, S1, Action, Cost) => S1 = S + 1, Action = add1, Cost = 1.
-"""
-PICAT_PROGRAMS: dict[str, tuple[str, str]] = {
-    "cp": (PICAT_OPTIMUM, "[15,10]"),  # where both limits meet
-    "sat": (PICAT_OPTIMUM, "[15,10]"),
-    "mip": (PICAT_OPTIMUM, "[15,10]"),
-    "planner": (PICAT_PLAN, "3"),  # 7 = 3 + 3 + 1
-}
 
 
 def contents(tree: Path) -> dict[str, tuple[str, bool]]:
@@ -58,7 +39,7 @@ def contents(tree: Path) -> dict[str, tuple[str, bool]]:
     }
 
 
-def assert_solves_knapsack(target: ContainerTarget | TreeTarget) -> None:
+def assert_solves_knapsack(target: Target) -> None:
     solver_result: Result = target.solve(GECODE, "knapsack/model.mzn")
     assert solver_result.errors == []
     assert (
@@ -186,27 +167,26 @@ def test_restrictions_are_in_force(engine: ContainerEngine | None, version: str)
     ]
 
 
-def test_arbitrary_user_id(
-    engine: ContainerEngine | None, create_test_target: CreateTestTarget
-) -> None:
+def test_arbitrary_user_id(engine: ContainerEngine | None, version: str) -> None:
     if engine is None:
         pytest.skip("only containers run as another user")
     # Rootless Podman cannot map user IDs above 65535.
-    assert_solves_knapsack(create_test_target(user="12345:0"))
+    image: str = runtime_image(version)
+    assert_solves_knapsack(ContainerTarget(engine, image, MODELS, user="12345:0"))
 
 
 def test_runs_through_symlink(
-    engine: ContainerEngine | None, unpacked: Path, tmp_path: Path
+    engine: ContainerEngine | None, unpacked: Path, project: Project, tmp_path: Path
 ) -> None:
     if engine is not None:
         pytest.skip("only the archive is installed by hand")
     link: Path = tmp_path / "bin" / "minizinc"
     link.parent.mkdir()
     link.symlink_to(unpacked / "bin" / "minizinc")
-    assert_solves_knapsack(tree_target(link))
+    assert_solves_knapsack(tree_target(project, link))
 
 
-def copy_without_times(tree: Path, copy: Path) -> TreeTarget:
+def copy_without_times(project: Project, tree: Path, copy: Path) -> TreeTarget:
     """Copy like `cp -r`, which gives every file a new time, in any order.
 
     Picat compiles a module again if its source is newer, so make that the case.
@@ -216,7 +196,7 @@ def copy_without_times(tree: Path, copy: Path) -> TreeTarget:
     for source in copy.rglob("*.pi"):
         written: float = source.stat().st_mtime
         os.utime(source, (written, written + 3600))
-    return tree_target(copy / "bin" / "minizinc")
+    return tree_target(project, copy / "bin" / "minizinc")
 
 
 def test_solvers_work_from_a_read_only_tree(
@@ -225,7 +205,7 @@ def test_solvers_work_from_a_read_only_tree(
     if engine is not None:
         pytest.skip("the containers are always read-only")
     copy: Path = tmp_path / "copy"
-    target: TreeTarget = copy_without_times(unpacked, copy)
+    target: TreeTarget = copy_without_times(project, unpacked, copy)
     before: dict[str, tuple[str, bool]] = contents(copy)
     subprocess.run(["chmod", "-R", "a-w", copy], check=True)
     try:
@@ -245,12 +225,16 @@ def test_solvers_work_from_a_read_only_tree(
 
 
 def test_first_starts_at_the_same_time(
-    engine: ContainerEngine | None, unpacked: Path, component: Component, tmp_path: Path
+    engine: ContainerEngine | None,
+    unpacked: Path,
+    project: Project,
+    component: Component,
+    tmp_path: Path,
 ) -> None:
     """A solver that writes files on its first run must not disturb the others."""
     if engine is not None:
         pytest.skip("the containers are always read-only")
-    target: TreeTarget = copy_without_times(unpacked, tmp_path / "copy")
+    target: TreeTarget = copy_without_times(project, unpacked, tmp_path / "copy")
     assert component.solver is not None
     pool: ThreadPoolExecutor
     with ThreadPoolExecutor(20) as pool:
@@ -296,130 +280,6 @@ def test_scip_program_starts(
         [*scip, "--version"], capture_output=True, text=True
     )
     assert done.stdout.startswith(f"SCIP version {project.components['scip'].version} ")
-
-
-@pytest.mark.parametrize("module", PICAT_PROGRAMS)
-def test_picat_command(
-    engine: ContainerEngine | None, unpacked: Path, version: str, tmp_path: Path, module: str
-) -> None:
-    """The module mip starts our scip, and writes files to the current directory."""
-    program: str
-    expected: str
-    program, expected = PICAT_PROGRAMS[module]
-    script: str = 'cd "${TMPDIR:-/tmp}" && echo "$1" > program.pi && exec picat program.pi'
-    shell: list[str]
-    env: dict[str, str] | None
-    if engine is None:
-        shell = ["sh"]
-        env = {"PATH": f"{unpacked / 'bin'}:/usr/bin:/bin", "TMPDIR": str(tmp_path)}
-    else:
-        shell = engine.run_command(runtime_image(version), entrypoint="sh")
-        env = None
-    command: list[str] = [*shell, "-c", script, "sh", f"import {module}.\n{program}"]
-    done: subprocess.CompletedProcess[str] = subprocess.run(
-        command, env=env, capture_output=True, text=True
-    )
-    assert (done.stdout, done.stderr, done.returncode) == (f"{expected}\n", "", 0)
-
-
-# What MiniZinc sends before the name of the model, and what Choco must get after it. Choco reads
-# the word after a plain -a as its value, loses solutions with several threads, needs -a for more
-# than one solution, and takes one -limit only.
-CHOCO_OPTIONS: dict[str, str] = {
-    "": "",
-    "-a": "-a=true",
-    "-n 2": "-a=true -limit=[2sols]",
-    "-t 5000": "-limit=[5000ms]",
-    "-f": "-f=true",
-    "-p 4": "-p 4",
-    "-r 3": "-seed 3",
-    "-s": "-stasol=true",
-    "-a -p 4": "-a=true",
-    "-p 4 -a": "-a=true",
-    "-n 2 -p 4": "-a=true -limit=[2sols]",
-    "-a -n 2": "-a=true -limit=[2sols]",
-    "-n 2 -t 5000": "-a=true -limit=[2sols,5000ms]",
-    "-t 5000 -a -f -r 3": "-a=true -limit=[5000ms] -f=true -seed 3",
-    "-s -f -p 4 -t 5000": "-p 4 -limit=[5000ms] -stasol=true -f=true",
-}
-
-
-class RunLauncher(Protocol):
-    def __call__(
-        self, *arguments: str, java_options: str = ""
-    ) -> subprocess.CompletedProcess[str]: ...
-
-
-@pytest.fixture
-def choco_launcher(
-    engine: ContainerEngine | None,
-    unpacked: Path,
-    version: str,
-    tmp_path: Path,
-    select_solver: Callable[[str], str],
-) -> RunLauncher:
-    """Runs fzn-choco with a Java of the user that only prints its arguments, one per line."""
-    select_solver("choco")
-    home: Path = tmp_path / "my java"
-    java: Path = home / "bin" / "java"
-    java.parent.mkdir(parents=True)
-    java.write_text("""#!/bin/sh\nprintf '%s\\n' "$@"\n""")
-    path: Path
-    for path in (home, java.parent, java):
-        path.chmod(0o755)  # a container runs as another user
-
-    def run(*arguments: str, java_options: str = "") -> subprocess.CompletedProcess[str]:
-        command: Sequence[str | Path]
-        env: dict[str, str] = {"OCS_JAVA_OPTS": java_options}
-        if engine is None:
-            command = [unpacked / "bin" / "fzn-choco"]
-            env |= {"PATH": "/usr/bin:/bin", "OCS_JAVA_HOME": str(home)}
-        else:
-            env["OCS_JAVA_HOME"] = "/my java"
-            command = engine.run_command(
-                runtime_image(version),
-                mounts={home: "/my java"},
-                env=env,
-                entrypoint="fzn-choco",
-            )
-        return subprocess.run([*command, *arguments], env=env, capture_output=True, text=True)
-
-    return run
-
-
-@pytest.mark.parametrize(("options", "expected"), CHOCO_OPTIONS.items(), ids=CHOCO_OPTIONS)
-def test_choco_launcher(choco_launcher: RunLauncher, options: str, expected: str) -> None:
-    model: str = "/my models/a *.fzn"
-    done: subprocess.CompletedProcess[str] = choco_launcher(*options.split(), model)
-    assert (done.stderr, done.returncode) == ("", 0)
-    lines: list[str] = done.stdout.splitlines()
-    main_class: int = lines.index("org.chocosolver.parser.flatzinc.ChocoFZN")
-    assert lines[main_class + 1 :] == [model, *expected.split()]
-    assert lines[: main_class - 1] == [
-        *("-XX:+UseSerialGC", "-Xss64m", "-XX:MaxRAMPercentage=70", "-cp")
-    ]
-    assert lines[main_class - 1].endswith("/lib/minizinc/choco/*")
-    # Our startup cache works only with our own Java.
-    assert not any("AOT" in line for line in lines)
-
-
-def test_choco_java_options_override_ours(choco_launcher: RunLauncher) -> None:
-    done: subprocess.CompletedProcess[str] = choco_launcher(
-        "a.fzn", java_options="-Xss8m -XX:MaxRAMPercentage=40"
-    )
-    lines: list[str] = done.stdout.splitlines()
-    added: int = lines.index("-XX:MaxRAMPercentage=40")
-    assert lines[added - 1] == "-Xss8m"
-    assert lines.index("-XX:MaxRAMPercentage=70") < added - 1
-    assert added < lines.index("-cp")
-
-
-@pytest.mark.parametrize("option", ["-lcg", "-v", "--cp-profiler"])
-def test_choco_launcher_refuses_other_options(choco_launcher: RunLauncher, option: str) -> None:
-    """Such as -lcg, with which Choco 6.0.5 gives wrong answers."""
-    done: subprocess.CompletedProcess[str] = choco_launcher(option, "a.fzn")
-    assert (done.stdout, done.returncode) == ("", 2)
-    assert option in done.stderr
 
 
 def test_same_tree_everywhere(

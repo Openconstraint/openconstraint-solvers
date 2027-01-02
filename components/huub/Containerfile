@@ -1,0 +1,72 @@
+# check=skip=InvalidDefaultArgInFrom
+ARG BUILD_IMAGE
+FROM ${BUILD_IMAGE} AS build
+
+# Install the pinned Rust toolchain. COPYRIGHT-library.html covers the linked standard library.
+COPY sources/rust.tar.gz /sources/
+RUN mkdir -p /rust-dist \
+ && tar -xzf /sources/rust.tar.gz -C /rust-dist --strip-components=1 \
+ && /rust-dist/install.sh --prefix=/rust --disable-ldconfig \
+      --components=rustc,cargo,rust-std-x86_64-unknown-linux-gnu \
+ && rm -rf /rust-dist
+ENV PATH=/rust/bin:$PATH
+
+# Rust asks for libgcc_s, and CaDiCaL for libstdc++. Redirect both to the static GCC libraries.
+RUN set -eux; \
+    mkdir -p /static; \
+    for lib in libgcc.a libgcc_eh.a libstdc++.a; do \
+        archive=$(gcc -print-file-name="$lib"); \
+        test -f "$archive"; \
+        ln -s "$archive" /static/; \
+    done; \
+    echo 'INPUT(-lgcc_eh -lgcc)' > /static/libgcc_s.so; \
+    echo 'INPUT(/static/libstdc++.a)' > /static/libstdc++.so
+ENV RUSTFLAGS="-L native=/static -C link-arg=-Wl,--as-needed"
+
+# OCS stages the crates.io packages in /vendor.
+COPY sources/huub.tar.gz /sources/
+COPY patches/ /patches/
+COPY vendor/ /vendor/
+WORKDIR /src
+ENV CARGO_HOME=/cargo CARGO_NET_OFFLINE=true
+RUN mkdir -p /cargo \
+ && tar -xzf /sources/huub.tar.gz --strip-components=1 \
+ && for patch in /patches/*.patch; do \
+      patch -d /src -p1 --fuzz=0 < "${patch}" || exit 1; \
+    done \
+ && printf '%s\n' \
+      '[source.crates-io]' \
+      'replace-with = "vendored"' \
+      '[source.vendored]' \
+      'directory = "/vendor"' > /cargo/config.toml
+
+# Compile and install in one layer so Cargo's target directory stays out of the cache.
+# Huub's own xtask writes the solver configuration.
+# The package tests use LINKED to check that each dependency has a notice.
+ARG JOBS=4
+RUN set -eux; \
+    install_solver() { \
+        install -D -t /tree/bin target/release/huub; \
+        strip /tree/bin/huub; \
+        /tree/bin/huub --version > target/version; \
+        grep -q '100\.1\.0' target/version; \
+        mkdir -p /tree/share/minizinc/huub /tree/share/minizinc/solvers; \
+        cp -r share/minizinc/huub/. /tree/share/minizinc/huub/; \
+        target/release/xtask mzn-config --executable ../../../bin/huub \
+            --output-path /tree/share/minizinc/solvers/huub.msc; \
+    }; \
+    write_linked_report() { \
+        mkdir -p /tree/licenses/huub; \
+        cargo tree --locked -p huub-cli -e normal --prefix none -f '{p}' > target/linked; \
+        sed -i 's/ (\*)$//' target/linked; \
+        sort -u target/linked > /tree/licenses/huub/LINKED; \
+    }; \
+    cargo build --release --locked -j "$JOBS" -p huub-cli; \
+    cargo build --release --locked -j "$JOBS" -p xtask; \
+    install_solver; \
+    write_linked_report; \
+    rm -rf target
+
+FROM scratch
+COPY --from=build /tree/ /tree/
+COPY licenses/ /tree/licenses/

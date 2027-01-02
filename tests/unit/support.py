@@ -55,6 +55,8 @@ class Pins(TypedDict):
 def _toml(value: object) -> str:
     if isinstance(value, dict):
         return "{" + ", ".join(f"{json.dumps(k)} = {_toml(v)}" for k, v in value.items()) + "}"
+    if isinstance(value, list):
+        return "[" + ", ".join(map(_toml, value)) + "]"
     return json.dumps(value)
 
 
@@ -171,6 +173,7 @@ def write_rust(
     directory: str = "demo",
     extra_lock: str = "",
     unlinked_crates: Sequence[str] = (),
+    license_texts: Sequence[Mapping[str, str]] = (),
 ) -> Path:
     """Write a component with a Cargo.lock. Its archive and its crates are already in the cache."""
     lock: str = 'version = 4\n\n[[package]]\nname = "solver"\nversion = "0.1.0"\n'
@@ -181,6 +184,12 @@ def write_rust(
     archive: bytes = make_tar(
         "demo-1.2.3", {"LICENSE": LICENSE, "Cargo.lock": (lock + extra_lock).encode()}
     )
+    rust: dict[str, object] = {
+        "cargo_locks": {"demo": "Cargo.lock"},
+        "unlinked_crates": list(unlinked_crates),
+    }
+    if license_texts:
+        rust["license_texts"] = [dict(text) for text in license_texts]
     cache.mkdir(parents=True, exist_ok=True)
     for data in (archive, *crates.values()):
         (cache / sha256(data)).write_bytes(data)
@@ -190,8 +199,25 @@ def write_rust(
         sha256=sha256(archive),
         license_files={"LICENSE": sha256(LICENSE)},
         build_system="rust",
-        rust={"cargo_locks": {"demo": "Cargo.lock"}, "unlinked_crates": list(unlinked_crates)},
+        rust=rust,
     )
+
+
+def license_text(**changes: str) -> dict[str, str]:
+    """A licence text for alpha 1.0.0, from the commit that vcs_info() names."""
+    return {
+        "crate": "alpha",
+        "version": "1.0.0",
+        "repo": "https://github.com/example/alpha",
+        "commit": "d" * 40,
+        "path": "LICENSE",
+        "sha256": sha256(LICENSE),
+    } | changes
+
+
+def vcs_info(commit: str = "d" * 40) -> dict[str, bytes]:
+    """The file in which cargo records the commit that a crate was made from."""
+    return {".cargo_vcs_info.json": json.dumps({"git": {"sha1": commit}}).encode()}
 
 
 class Server:

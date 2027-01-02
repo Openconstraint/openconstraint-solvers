@@ -1,0 +1,48 @@
+This build of Huub is modified. The changes are the files in components/huub/patches/ of
+https://github.com/Openconstraint/openconstraint-solvers, under the same licence as Huub:
+
+01-no-overlap.patch: no_overlap does not lose solutions when a box has no size.
+02-disjunctive.patch: disjunctive does not accept overlapping tasks, and allows tasks without a
+duration.
+03-integer-comparisons.patch: a comparison with an integer is evaluated against its domain.
+04-unification-and-element-index.patch: making variables equal does not drop constraints, as in
+"x in s", and the index of an array stays inside the array.
+05-linear-without-terms.patch: a linear constraint is not ignored when all its terms have gone.
+06-all-different.patch: all_different does not repeat values or lose solutions.
+07-precede-chains.patch: value_precede_chain does not accept wrong solutions, and
+seq_precede_chain does not crash on negative values.
+08-minimum-over-a-gap.patch: a minimum or maximum does not crash on gaps in domains.
+09-cumulative-before-time-zero.patch: cumulative does not lose solutions at negative times.
+10-regular-with-one-variable.patch: regular does not crash on a single variable.
+11-linear-limits.patch: linear constraints and objectives with unbounded variables do not
+overflow.
+12-alias-of-itself.patch: a variable that depends on itself does not overflow the stack.
+13-division-and-power.patch: division and power do not accept wrong solutions.
+14-eager-reasons.patch: reasons are asked for at once, which avoids a crash in CaDiCaL.
+15-cumulative-and-no-overlap.patch: cumulative and diffn do not accept wrong solutions.
+
+Huub contains the SAT solver CaDiCaL, through the crate pindakaas-cadical. CaDiCaL's licence is in
+crates/. It has code from another project whose notice is only in the source files, so it is repeated
+here.
+
+contrib/craigtracer.cpp and contrib/craigtracer.hpp come from CaDiCraig, under the MIT licence or the
+Apache License 2.0:
+
+    Copyright 2013 Stefan Kupferschmid
+    Copyright 2023 Florian Pollitt
+    Copyright 2023 Tobias Faller
+
+    Permission is hereby granted, free of charge, to any person obtaining a copy of this software and
+    associated documentation files (the "Software"), to deal in the Software without restriction,
+    including without limitation the rights to use, copy, modify, merge, publish, distribute,
+    sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is
+    furnished to do so, subject to the following conditions:
+
+    The above copyright notice and this permission notice shall be included in all copies or
+    substantial portions of the Software.
+
+    THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT
+    NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+    NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM,
+    DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT
+    OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.

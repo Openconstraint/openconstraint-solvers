@@ -12,9 +12,11 @@ https://eclipseclp.org, which has a licence of its own, the Cisco-style Mozilla 
 Its text is at the end of this file. Only fzn_parser.pi says so.
 
 This build of Picat's engine leaves out FANN, a library for neural networks, so the module nn does
-not work. It also changes the bytecode in emu/picat_bc.h, so that 2 * X is right in a condition, and
-no solutions are lost if the sign of a variable is known, and emu/espresso_bp.c, so that the search
-for an optimum does not crash. The changes are the files in components/picat/patches/ of
+not work. It also changes the bytecode in emu/picat_bc.h, so that 2 * X is right in a condition, no
+solutions are lost if the sign of a variable is known, a condition on the negation of a variable is
+not forgotten, and the search for an optimum does not fail on a fixed variable or leave the sign of
+a sum open. And it changes emu/espresso_bp.c, so that a number with 0 bits does not cause a crash or
+a false "unsatisfiable". The changes are the files in components/picat/patches/ of
 https://github.com/Openconstraint/openconstraint-solvers, under the same licence as those files.
 Nothing else is changed.
 

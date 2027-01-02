@@ -92,16 +92,20 @@ def seat_swap(first: int, last: int, low: int, high: int) -> Iterator[dict[str, 
         yield {"seat": seat, "in_pairs": in_pairs}
 
 
+def trend_of[Value: (int, list[int])](values: Iterable[Value]) -> list[bool]:
+    """Whether the values never fall, always rise, never rise, and always fall."""
+    pairs: list[tuple[Value, Value]] = list(pairwise(values))
+    return [
+        all(a <= b for a, b in pairs),
+        all(a < b for a, b in pairs),
+        all(a >= b for a, b in pairs),
+        all(a > b for a, b in pairs),
+    ]
+
+
 def weather_trend(first: int, last: int, low: int, high: int) -> Iterator[dict[str, object]]:
     def trend(values: Sequence[int]) -> list[bool]:
-        pairs: list[tuple[int, int]] = list(pairwise(values))
-        return [
-            all(a <= b for a, b in pairs),
-            all(a < b for a, b in pairs),
-            all(a >= b for a, b in pairs),
-            all(a > b for a, b in pairs),
-            len(set(values)) == 1,
-        ]
+        return [*trend_of(values), len(set(values)) == 1]
 
     temperature: tuple[int, ...]
     for temperature in product(range(low, high + 1), repeat=last - first + 1):
@@ -154,13 +158,7 @@ def set_order(
         second: tuple[set[int], ...]
         for second in product(choices, repeat=second_length):
             words: list[list[list[int]]] = [list(map(sorted, sets)) for sets in (first, second)]
-            pairs: list[tuple[list[int], list[int]]] = list(pairwise(words[0] + words[1]))
-            trend: list[bool] = [
-                all(a <= b for a, b in pairs),
-                all(a < b for a, b in pairs),
-                all(a >= b for a, b in pairs),
-                all(a > b for a, b in pairs),
-            ]
+            trend: list[bool] = trend_of(words[0] + words[1])
             yield {"first": first, "second": second, **in_order(*words), "trend": trend}
 
 
@@ -262,18 +260,12 @@ def exam_ranking(first: int, last: int, low: int, high: int) -> Iterator[dict[st
     result: tuple[int | None, ...]
     for result in product((None, *range(low, high + 1)), repeat=last - first + 1):
         points: list[int] = [low - 1 if r is None else r for r in result]
-        pairs: list[tuple[int, int]] = list(pairwise(r for r in result if r is not None))
         yield {
             "result": result,
             "points": points,
             "ordered": sorted(points),
             "ranking": [i for _, i in sorted((p, i) for i, p in enumerate(points, start=first))],
-            "trend": [
-                all(a <= b for a, b in pairs),
-                all(a < b for a, b in pairs),
-                all(a >= b for a, b in pairs),
-                all(a > b for a, b in pairs),
-            ],
+            "trend": trend_of(r for r in result if r is not None),
         }
 
 

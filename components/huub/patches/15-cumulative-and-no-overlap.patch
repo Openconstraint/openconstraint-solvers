@@ -1,0 +1,29 @@
+Check the last value of a cumulative and of a diffn.
+
+The same mistake as in 02. Both accepted solutions of models that have none, if a domain has a gap
+or a variable appears more than once.
+
+Not fixed upstream at cf381aef, and not reported.
+
+--- a/crates/huub/src/constraints/cumulative.rs
++++ b/crates/huub/src/constraints/cumulative.rs
+@@ -829,6 +829,8 @@ where
+ 			&& self.durations.iter().all(|v| v.val(ctx).is_some())
+ 			&& self.usages.iter().all(|v| v.val(ctx).is_some())
+ 		{
++			// The propagation can fix the last variable itself, and has not checked it.
++			self.propagate(ctx)?;
+ 			return Ok(SimplificationStatus::Subsumed);
+ 		}
+ 
+--- a/crates/huub/src/constraints/int_no_overlap.rs
++++ b/crates/huub/src/constraints/int_no_overlap.rs
+@@ -608,6 +608,8 @@ where
+ 		if self.origin.iter_elem().all(|v| v.val(ctx).is_some())
+ 			&& self.size.iter_elem().all(|v| v.val(ctx).is_some())
+ 		{
++			// The propagation can fix the last variable itself, and has not checked it.
++			self.propagate(ctx)?;
+ 			return Ok(SimplificationStatus::Subsumed);
+ 		}
+ 		Ok(SimplificationStatus::NoFixpoint)

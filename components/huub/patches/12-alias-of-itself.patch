@@ -1,0 +1,94 @@
+Do not define a variable by itself.
+
+count([x, y], 0) = x makes x equal to the test x = 0. Huub stored that as the definition of x and
+followed it until the stack overflowed. Keep the values of x that agree with the test instead.
+
+Not fixed upstream at cf381aef, and not reported.
+
+--- a/crates/huub/src/model/resolved.rs
++++ b/crates/huub/src/model/resolved.rs
+@@ -116,15 +116,31 @@ impl View<bool> {
+ 		use BoolView::*;
+ 
+ 		let mut result = self;
+-		// If the current Lit is an alias, then resolve it.
+-		while let Decision(lit) = result.0 {
+-			if let Some(alias) = model.bool_vars[lit.idx()].alias {
+-				debug_assert_ne!(alias, result);
+-				debug_assert_ne!(alias, !result);
+-				result = if lit.is_negated() { !alias } else { alias };
+-			} else {
+-				break;
+-			}
++		loop {
++			result = match result.0 {
++				// If the current Lit is an alias, then resolve it.
++				Decision(lit) => {
++					let Some(alias) = model.bool_vars[lit.idx()].alias else {
++						break;
++					};
++					debug_assert_ne!(alias, result);
++					debug_assert_ne!(alias, !result);
++					if lit.is_negated() { !alias } else { alias }
++				}
++				// If the integer of a comparison is an alias, then compare its target.
++				IntEq(iv, val) | IntGreaterEq(iv, val) | IntLess(iv, val) | IntNotEq(iv, val) => {
++					let Domain::Alias(target) = model.int_vars[iv.idx()].domain else {
++						break;
++					};
++					match result.0 {
++						IntEq(..) => target.eq(val),
++						IntGreaterEq(..) => target.geq(val),
++						IntLess(..) => target.lt(val),
++						_ => target.ne(val),
++					}
++				}
++				Const(_) => break,
++			};
+ 		}
+ 		// If the current literal is an integer view, check whether it is already fixed.
+ 		match result.0 {
+--- a/crates/huub/src/model/view/integer.rs
++++ b/crates/huub/src/model/view/integer.rs
+@@ -170,6 +170,16 @@ impl Resolved<View<IntVal>> {
+ 				let x = View::<IntVal>(x);
+ 				return x.fix(ctx, y, []);
+ 			}
++			(Linear(lin_x), Linear(lin_y)) if lin_x.var == lin_y.var => {
++				// Both are views of one variable, which cannot be an alias of itself:
++				// x_scale * x + x_offset = y_scale * x + y_offset has one solution at most.
++				let scale = lin_x.scale.get() - lin_y.scale.get();
++				let offset = lin_y.offset - lin_x.offset;
++				if scale == 0 || offset % scale != 0 {
++					return Err(ctx.declare_conflict([]));
++				}
++				return Resolved(lin_x.var).fix(ctx, offset / scale, []);
++			}
+ 			(Linear(lin_x), Linear(lin_y)) => {
+ 				// Decide which variable to redefine based on the other.
+ 				let can_define_x = lin_y.scale.get() % lin_x.scale.get() == 0
+@@ -242,6 +252,24 @@ impl Resolved<View<IntVal>> {
+ 						else {
+ 							unreachable!()
+ 						};
++						// The Boolean can be a test of the variable itself, as in `x = (x < 3)`.
++						// The variable cannot be an alias of that test, so keep the values that
++						// agree with it.
++						let test = |x: IntVal| match b.var.0 {
++							BoolView::IntEq(iv, v) if iv == lin.var => Some(x == v),
++							BoolView::IntNotEq(iv, v) if iv == lin.var => Some(x != v),
++							BoolView::IntGreaterEq(iv, v) if iv == lin.var => Some(x >= v),
++							BoolView::IntLess(iv, v) if iv == lin.var => Some(x < v),
++							_ => None,
++						};
++						if let (Some(at_lb), Some(at_ub)) = (test(i_lb), test(i_ub)) {
++							let agree: IntSet = [(i_lb, !at_lb), (i_ub, at_ub)]
++								.into_iter()
++								.filter(|&(_, agrees)| agrees)
++								.map(|(x, _)| x..=x)
++								.collect();
++							return Resolved(lin.var).restrict_domain(ctx, &agree, []);
++						}
+ 						let target = View(Bool(LinearBoolView::new(
+ 							NonZero::new(i_ub - i_lb).unwrap(),
+ 							i_lb,

@@ -24,11 +24,15 @@ ENV RUSTFLAGS="-L native=/static -C link-arg=-Wl,--as-needed"
 
 # OCS stages the crates.io packages in /vendor. Add the pinned Git dependency there too.
 COPY sources/pumpkin.tar.gz sources/rust-fnv.tar.gz /sources/
+COPY patches/ /patches/
 COPY vendor/ /vendor/
 WORKDIR /src
 ENV CARGO_HOME=/cargo CARGO_NET_OFFLINE=true
 RUN mkdir -p /cargo /vendor/fnv \
  && tar -xzf /sources/pumpkin.tar.gz --strip-components=1 \
+ && for patch in /patches/*.patch; do \
+      patch -d /src -p1 --fuzz=0 < "${patch}" || exit 1; \
+    done \
  && tar -xzf /sources/rust-fnv.tar.gz -C /vendor/fnv --strip-components=1 \
  && echo '{"files":{}}' > /vendor/fnv/.cargo-checksum.json \
  && printf '%s\n' \

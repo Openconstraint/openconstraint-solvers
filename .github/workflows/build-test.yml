@@ -57,6 +57,8 @@ jobs:
             components: picat picat-cp
           - name: pumpkin
             components: pumpkin
+          - name: huub
+            components: huub
     env:
       OCS_ENGINE: ${{ matrix.engine }}
     steps:

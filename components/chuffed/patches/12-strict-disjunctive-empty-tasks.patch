@@ -1,0 +1,16 @@
+Handle tasks without a duration in disjunctive_strict.
+
+The propagator for fixed durations needs durations above 0. With a duration of 0 it found no
+solution or crashed. Use it only if all durations are above 0.
+
+--- a/chuffed/flatzinc/mznlib/fzn_disjunctive_strict.mzn
++++ b/chuffed/flatzinc/mznlib/fzn_disjunctive_strict.mzn
+@@ -10,7 +10,7 @@
+ predicate fzn_disjunctive_strict(array[int] of var int: s,
+                                  array[int] of var int: d) =
+         forall(i in index_set(d))(d[i] >= 0)
+-    /\  if is_fixed(d) then
++    /\  if is_fixed(d) /\ forall(i in index_set(d))(fix(d[i]) > 0) then
+             chuffed_disjunctive_strict(s, fix(d))
+         else
+             forall(i, j in index_set(d) where i < j) (

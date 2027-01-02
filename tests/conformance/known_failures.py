@@ -1,4 +1,5 @@
-"""Reproductions on the pinned builds, 2026-12-25, Pumpkin's on 2026-12-28.
+"""Reproductions on the pinned builds, 2026-12-25, Pumpkin's on 2026-12-28,
+Huub's on 2027-01-01.
 See docs/solver-matrix.md.
 
 Each entry identifies one case, the affected solvers and the observed result.
@@ -18,6 +19,7 @@ ALL: set[str] = ENUMERATING | MIP
 CP_SAT: set[str] = {"or-tools"}
 # Like CP_SAT, for the entries of its own.
 PUMPKIN: set[str] = {"pumpkin"}
+HUUB: set[str] = {"huub"}
 
 # Case, solvers, reason, and the exit code, status and number of solutions that we observed.
 # A wrong set of solutions gives no status from the MIP solvers, which cannot look for all of them.
@@ -35,7 +37,7 @@ KNOWN_FAILURES: tuple[tuple[str, set[str], str, int, str | None, int], ...] = (
     ),
     (
         "island_bridges/no_circle.json",
-        {"gecode", "picat", "picat-cp"} | CP_SAT | PUMPKIN,
+        {"gecode", "picat", "picat-cp"} | CP_SAT | PUMPKIN | HUUB,
         "dag accepts missing edge sources",
         0,
         "ALL_SOLUTIONS",
@@ -59,7 +61,7 @@ KNOWN_FAILURES: tuple[tuple[str, set[str], str, int, str | None, int], ...] = (
     ),
     (
         "marked_columns/one_column.json",
-        ENUMERATING | CP_SAT,
+        ENUMERATING | CP_SAT | HUUB,
         "orbitope ignores an empty row",
         0,
         "ALL_SOLUTIONS",
@@ -78,7 +80,7 @@ KNOWN_FAILURES: tuple[tuple[str, set[str], str, int, str | None, int], ...] = (
     ("round_trip/outside_unsat.json", MIP, "subcircuit leaves the graph", 0, None, 1),
     (
         "seat_swap/outside.json",
-        ENUMERATING | CP_SAT,
+        ENUMERATING | CP_SAT | HUUB,
         "symmetric inverse outside the index set",
         0,
         "ALL_SOLUTIONS",
@@ -97,7 +99,7 @@ KNOWN_FAILURES: tuple[tuple[str, set[str], str, int, str | None, int], ...] = (
     # Each of these has at least one solution.
     (
         "code_pair/rejected.json",
-        ALL | CP_SAT,
+        ALL | CP_SAT | HUUB,
         "negated nondeterministic MDD",
         0,
         "UNSATISFIABLE",
@@ -108,14 +110,6 @@ KNOWN_FAILURES: tuple[tuple[str, set[str], str, int, str | None, int], ...] = (
         "kitchen_power/zero_duration.json",
         PUMPKIN,
         "cumulative rejects a task without a duration",
-        0,
-        "UNSATISFIABLE",
-        0,
-    ),
-    (
-        "meeting_room/both_empty.json",
-        {"chuffed"},
-        "strict disjunction of empty tasks",
         0,
         "UNSATISFIABLE",
         0,
@@ -217,7 +211,6 @@ KNOWN_FAILURES: tuple[tuple[str, set[str], str, int, str | None, int], ...] = (
         "ERROR",
         0,
     ),
-    ("price_lookup/gap_unsat.json", {"chuffed"}, "element with no possible value", 1, "ERROR", 0),
     ("road_trip/directed_cost.json", {"chuffed"}, "bounded directed path", 1, "ERROR", 0),
     ("division_mixed", PUMPKIN, "panic in the multiplication propagator", 1, "ERROR", 18),
     *(
@@ -271,7 +264,7 @@ BY_CASE: dict[tuple[str, str], tuple[str, int, str | None, int]] = {
 REQUIRED_ERRORS: tuple[tuple[str, set[str], str], ...] = (
     (
         "last_shift/pattern.json",
-        ALL | CP_SAT,
+        ALL | CP_SAT | HUUB,
         "without built-in Gecode, cannot parse regular expression",
     ),
     ("signal_order/longer.json", MIP, "arrays of different lengths"),

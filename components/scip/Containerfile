@@ -4,6 +4,7 @@ FROM ${BUILD_IMAGE} AS build
 ARG JOBS=4
 COPY sources/ /sources/
 COPY files/ /files/
+COPY patches/ /patches/
 # PaPILO, a presolver, halves SCIP's time on some models. It needs Boost's headers, in SCIP too. Its
 # own hash map does not compile with GCC 14, and is not faster than the standard one.
 # What is off would bring in the LGPL, Fortran or many more libraries.
@@ -12,6 +13,9 @@ COPY files/ /files/
 RUN for name in scip soplex papilo boost; do \
       mkdir -p "/src/${name}" \
       && tar -xzf "/sources/${name}.tar.gz" -C "/src/${name}" --strip-components=1 || exit 1; \
+    done \
+ && for patch in /patches/*.patch; do \
+      patch -d /src/scip -p1 --fuzz=0 < "${patch}" || exit 1; \
     done \
  && cmake -S /src/soplex -B /build/soplex -DCMAKE_BUILD_TYPE=Release \
       -DCMAKE_INSTALL_PREFIX=/deps -DCMAKE_POSITION_INDEPENDENT_CODE=ON \

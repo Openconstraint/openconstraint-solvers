@@ -1,0 +1,32 @@
+Do not accept overlapping tasks in disjunctive, and allow tasks without a duration.
+
+The simplification dropped the constraint as soon as all start times were fixed. But its own
+propagation can fix the last one, past a gap in the domain, and nothing had checked that value. Run
+the propagation again before dropping the constraint.
+
+The propagator for fixed durations needs durations above 0. With a duration of 0,
+disjunctive_strict found no answer or crashed. Use it only if all durations are above 0.
+
+Not fixed upstream at cf381aef, and not reported.
+
+--- a/crates/huub/src/constraints/disjunctive.rs
++++ b/crates/huub/src/constraints/disjunctive.rs
+@@ -207,6 +207,7 @@ where
+ 			.iter()
+ 			.all(|v| v.val(ctx).is_some())
+ 		{
++			self.propagate(ctx)?;
+ 			return Ok(SimplificationStatus::Subsumed);
+ 		}
+ 
+--- a/share/minizinc/huub/fzn_disjunctive_strict.mzn
++++ b/share/minizinc/huub/fzn_disjunctive_strict.mzn
+@@ -2,7 +2,7 @@ predicate fzn_disjunctive_strict(
+ 	array[int] of var int: s,
+ 	array[int] of var int: d
+ ) = forall(i in index_set(d))(d[i] >= 0)
+-	/\ if is_fixed(d) then
++	/\ if is_fixed(d) /\ forall(i in index_set(d))(fix(d[i]) > 0) then
+ 		huub_disjunctive_strict(s, fix(d))
+ 	else
+ 		forall(i, j in index_set(d) where i < j) (

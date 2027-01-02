@@ -5,7 +5,7 @@ from pathlib import Path
 from typing import Protocol
 
 import pytest
-from support import Changes, write, write_toolchain
+from support import Changes, license_text, write, write_toolchain
 
 from ocs.internal.keys import KEY_FORMAT, component_files, component_keys, component_tag
 from ocs.internal.manifest import Component, Toolchain, load_components, load_toolchain
@@ -129,14 +129,23 @@ def test_lock_comments_rebuild_nothing(root: Path, keys: KeysOf) -> None:
 
 
 @pytest.mark.parametrize(
-    ("old", "new"), [('"Cargo.lock"', '"src/Cargo.lock"'), ('["unused"]', '["unused", "other"]')]
+    ("old", "new"),
+    [
+        ('"Cargo.lock"', '"src/Cargo.lock"'),
+        ('["unused"]', '["unused", "other"]'),
+        ('"path" = "LICENSE"', '"path" = "COPYING"'),
+    ],
 )
 def test_rust_settings_rebuild_dependents(root: Path, keys: KeysOf, old: str, new: str) -> None:
     directory: Path = write(
         root / "components",
         "cbc",
         build_system="rust",
-        rust={"cargo_locks": {"demo": "Cargo.lock"}, "unlinked_crates": ["unused"]},
+        rust={
+            "cargo_locks": {"demo": "Cargo.lock"},
+            "unlinked_crates": ["unused"],
+            "license_texts": [license_text()],
+        },
     )
     lock: Path = directory / "sources.lock.toml"
     before: dict[str, str] = keys()

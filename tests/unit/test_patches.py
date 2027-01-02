@@ -10,8 +10,11 @@ from pathlib import Path
 
 ROOT: Path = Path(__file__).parents[2]
 
-# We saw each of these tests fail on 2026-12-25 or 2026-12-26 on a build without the patch,
-# or without one of its changes where a comment says so.
+# We saw each of these tests fail on a build without the patch, or without one of its changes where
+# a comment says so: on 2027-01-02 for bounds-in-a-gap, fixed-variable-in-diagram,
+# forgotten-negation, open-sign-of-sum and the second test of espresso-without-bits, on 2027-01-01
+# for Huub, Pumpkin, SCIP, Chuffed 10 to 12 and the two scip-cumulative patches, and on 2026-12-25
+# or 2026-12-26 for the others.
 DETECTED_BY: dict[str, tuple[str, ...]] = {
     # Which of these limits ends during pre-processing depends on the machine and its load, so
     # usually only some of them fail. No test reaches the lines that keep an earlier solution.
@@ -79,6 +82,19 @@ DETECTED_BY: dict[str, tuple[str, ...]] = {
         "test_solution_set[chuffed-chuffed_powers/wrapped_bound.json]",
     ),
     "chuffed/patches/09-integer-range.patch": ("test_chuffed_refuses_large_integers",),
+    "chuffed/patches/10-element-without-values.patch": (
+        "test_solution_set[chuffed-price_lookup/gap_unsat.json]",
+        "test_solution_set[chuffed-number_rules/element_unsat.json]",
+    ),
+    "chuffed/patches/11-regular-short-arrays.patch": (
+        "test_solution_set[chuffed-last_shift/one_day.json]",
+        "test_solution_set[chuffed-last_shift/no_days.json]",
+    ),
+    "chuffed/patches/12-strict-disjunctive-empty-tasks.patch": (
+        "test_solution_set[chuffed-interview_slots/strict_empty.json]",
+        "test_solution_set[chuffed-interview_slots/strict_one_empty.json]",
+        "test_solution_set[chuffed-meeting_room/both_empty.json]",
+    ),
     "gecode/patches/01-channel-set-to-booleans.patch": (
         "test_solution_set[gecode-prize_tour/little_time.json]",
     ),
@@ -125,6 +141,10 @@ DETECTED_BY: dict[str, tuple[str, ...]] = {
         "test_search_strategy[gecode-restart_geometric]",
         "test_search_strategy[gecode-restart_linear]",
         "test_search_strategy[gecode-restart_constant]",
+    ),
+    # MiniZinc crashed with every solver.
+    "minizinc/patches/bounds-in-a-gap.patch": (
+        "test_solution_set[gecode-voucher_price/gap_unsat.json]",
     ),
     "minizinc/patches/condition-decomposed-later.patch": (
         "test_solution_set[chuffed-filtered_items/zero.json]",
@@ -181,6 +201,12 @@ DETECTED_BY: dict[str, tuple[str, ...]] = {
         "test_solution_set[gecode-medium_parcel/function.json]",
         "test_solution_set[gecode-medium_parcel/total_function.json]",
         "test_solution_set[or-tools-medium_parcel/function.json]",
+    ),
+    # Without the patch, SCIP answers all of these wrongly.
+    "minizinc/patches/scip-cumulative-before-zero.patch": (
+        "test_solution_set[scip-team_starts/early_unsat.json]",
+        "test_solution_set[scip-team_starts/no_staff_unsat.json]",
+        "test_optimum[scip-night_shifts]",
     ),
     "minizinc/patches/scip-order-of-rows.patch": (
         "test_solution_set[scip-badge_grid/equal_rows.json]",
@@ -265,6 +291,72 @@ DETECTED_BY: dict[str, tuple[str, ...]] = {
         "test_solution_set[chuffed-parcel_price/light.json]",
         "test_solution_set[chuffed-unit_factor/one.json]",
     ),
+    "pumpkin/patches/01-set-in-constant.patch": (
+        "test_solution_set[pumpkin-chosen_member/outside_unsat.json]",
+    ),
+    # Without the patch, SCIP never ends on the oversized task and the test harness kills it.
+    "scip/patches/01-cumulative-no-dual-presolve.patch": (
+        "test_optimum[scip-loading_dock]",
+        "test_solution_set[scip-team_starts/oversized_unsat.json]",
+        "test_solution_set[scip-team_starts/understaffed_unsat.json]",
+        "test_solution_set[scip-team_starts/repeated_team.json]",
+    ),
+    # Without the patch, SCIP never ends and the test harness kills it.
+    "scip/patches/02-cumulative-time-table-position.patch": (
+        "test_solution_set[scip-follow_up/busy_delivery.json]",
+    ),
+    # We saw these fail on 2027-01-01. Without any patch, the test of 03 passes: only 05 needs it.
+    "huub/patches/01-no-overlap.patch": ("test_solution_set[huub-picture_wall/line.json]",),
+    "huub/patches/02-disjunctive.patch": (
+        "test_solution_set[huub-interview_slots/gap_unsat.json]",
+        "test_solution_set[huub-interview_slots/strict_empty.json]",
+        "test_solution_set[huub-meeting_room/both_empty.json]",
+    ),
+    "huub/patches/03-integer-comparisons.patch": (
+        "test_solution_set[huub-absent_number/three_players.json]",
+    ),
+    "huub/patches/04-unification-and-element-index.patch": (
+        "test_solution_set[huub-chosen_member/outside_unsat.json]",
+        "test_solution_set[huub-number_rules/element_unsat.json]",
+    ),
+    "huub/patches/05-linear-without-terms.patch": (
+        "test_solution_set[huub-number_rules/absolute_unsat.json]",
+    ),
+    "huub/patches/06-all-different.patch": (
+        "test_solution_set[huub-locker_numbers/six.json]",
+        "test_solution_set[huub-locker_numbers/seven_by_domain.json]",
+    ),
+    "huub/patches/07-precede-chains.patch": (
+        "test_solution_set[huub-guest_numbers/mixed.json]",
+        "test_solution_set[huub-team_partition/five_in_three.json]",
+    ),
+    "huub/patches/08-minimum-over-a-gap.patch": (
+        "test_solution_set[huub-number_rules/maximum_unsat.json]",
+    ),
+    "huub/patches/09-cumulative-before-time-zero.patch": (
+        "test_solution_set[huub-kitchen_power/before_midnight.json]",
+    ),
+    "huub/patches/10-regular-with-one-variable.patch": (
+        "test_solution_set[huub-last_shift/one_day.json]",
+    ),
+    "huub/patches/11-linear-limits.patch": (
+        "test_solution_set[huub-unbounded_balance/negative.json]",
+        "test_optimum[huub-unbounded_profit]",
+    ),
+    "huub/patches/12-alias-of-itself.patch": (
+        "test_solution_set[huub-number_rules/count_unsat.json]",
+    ),
+    "huub/patches/13-division-and-power.patch": (
+        "test_solution_set[huub-number_rules/division_unsat.json]",
+        "test_solution_set[huub-number_rules/power_unsat.json]",
+    ),
+    "huub/patches/14-eager-reasons.patch": (
+        "test_solution_set[huub-ticket_numbers/no_repeats_unsat.json]",
+    ),
+    "huub/patches/15-cumulative-and-no-overlap.patch": (
+        "test_solution_set[huub-diagonal_stalls/crowded_unsat.json]",
+        "test_solution_set[huub-team_starts/understaffed_unsat.json]",
+    ),
     "or-tools/patches/01-inverse.patch": (
         "test_solution_set[or-tools-first_index/negative.json]",
         "test_solution_set[or-tools-gift_exchange/negative.json]",
@@ -305,11 +397,20 @@ DETECTED_BY: dict[str, tuple[str, ...]] = {
         "test_solution_set[picat-exact_multiple/negative_double.json]",
         "test_solution_set[picat-parcel_price/refund.json]",
     ),
-    "picat/patches/espresso-without-bits.patch": ("test_optimum[picat-signed_choice/five]",),
+    # The second test notices a patch that fails on an empty table instead of returning a clause.
+    "picat/patches/espresso-without-bits.patch": (
+        "test_optimum[picat-signed_choice/five]",
+        "test_solution_set[picat-fixed_switches/three.json]",
+    ),
+    "picat/patches/fixed-variable-in-diagram.sed": ("test_optimum[picat-empty_seats]",),
+    "picat/patches/forgotten-negation.sed": (
+        "test_solution_set[picat-number_rules/count_unsat.json]",
+    ),
     "picat/patches/known-sign.sed": (
         "test_optimum[picat-negative_optimum/1]",
         "test_optimum[picat-negative_optimum/-1]",
     ),
+    "picat/patches/open-sign-of-sum.sed": ("test_optimum[picat-early_start]",),
     "picat-cp/patches/all-solutions.patch": (
         "test_solution_set[picat-cp-optional_totals/signed.json]",
         "test_solution_set[picat-cp-sparse_search/gaps.json]",

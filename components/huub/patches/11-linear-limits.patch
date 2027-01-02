@@ -1,0 +1,58 @@
+Keep linear constraints with unbounded variables inside 64 bits.
+
+A variable without bounds gets all 64-bit integers. Making two such variables equal, as in
+balance + spent = -4, overflowed and gave "unsatisfiable". An objective without bounds crashed.
+
+Also report a conflict that the encoder of Boolean sums finds before it adds a clause. That crashed.
+
+Not fixed upstream at cf381aef, and not reported.
+
+--- a/crates/huub/src/constraints/int_linear.rs
++++ b/crates/huub/src/constraints/int_linear.rs
+@@ -374,6 +374,9 @@ where
+ 			[a, b] if self.comparator == LinComparator::Equal && self.reif.is_none() => {
+ 				match self.rhs.try_into() {
+ 					Ok(rhs) => {
++						// The unification can define either one by the other, so neither
++						// negated view may overflow.
++						let _ = a.bounding_neg(ctx)?.bounding_add(ctx, rhs)?;
+ 						let b = b.bounding_neg(ctx)?.bounding_add(ctx, rhs)?;
+ 						a.unify(ctx, b)?;
+ 					}
+@@ -488,7 +491,10 @@ where
+ 				}
+ 			} else {
+ 				match new_ub.try_into() {
+-					Ok(new_ub) => v.tighten_max(ctx, new_ub, reason)?,
++					Ok(new_ub) if new_ub < ub[i] => v.tighten_max(ctx, new_ub, reason)?,
++					// Nothing to tighten. A view with a negative scale cannot even represent
++					// the limits of `IntVal`.
++					Ok(_) => {}
+ 					Err(_) if new_ub < IntVal::MIN.into() => return Err(ctx.declare_conflict([])),
+ 					Err(_) => {
+ 						debug_assert!(new_ub > IntVal::MAX.into());
+@@ -525,7 +531,8 @@ where
+ 					}
+ 				} else {
+ 					match new_lb.try_into() {
+-						Ok(new_lb) => v.tighten_min(ctx, new_lb, reason)?,
++						Ok(new_lb) if new_lb > lb[i] => v.tighten_min(ctx, new_lb, reason)?,
++						Ok(_) => {}
+ 						Err(_) if new_lb > IntVal::MAX.into() => {
+ 							return Err(ctx.declare_conflict([]));
+ 						}
+@@ -569,7 +576,13 @@ where
+ 			};
+ 
+ 			let (op, lin) = match BoolLinAggregator::default().aggregate(slv, &bool_lin) {
+-				Err(Unsatisfiable) => return Err(slv.error.take().unwrap()),
++				// The aggregator can find the conflict itself, before it adds a clause.
++				Err(Unsatisfiable) => {
++					return Err(slv
++						.error
++						.take()
++						.unwrap_or_else(|| LoweringError::Lowering(slv.declare_conflict([]))));
++				}
+ 				Ok(BoolLinVariant::Cardinality(card)) => (map_cmp(card.comparator()), card.into()),
+ 				Ok(BoolLinVariant::CardinalityOne(card))
+ 					if card.comparator() == pindakaas::bool_linear::Comparator::Equal =>

@@ -131,11 +131,21 @@ unlinked_crates = ["defmt-parser", "difflib", "r-efi"]
 
 [rust.cargo_locks]
 pumpkin = "Cargo.lock"
+
+[[rust.license_texts]]               # optional, this one is from Huub
+crate   = "pindakaas"
+version = "0.2.3"
+repo    = "https://github.com/pindakaashq/pindakaas"
+commit  = "a64bf0bb265bfc74135b924002e64b2f9d72763a"
+path    = "LICENSE"
+sha256  = "1f256ecad192880510e84ad60474eab7589218784b9a50bc7ceee34c2b91f1d5"
 ```
 
 `ocs` checks each crates.io download against the checksum in the Cargo lock file. For a Git dependency, the repository URL (without `git+` or the query string) and the full commit after `#` must match the same `[[source]]` entry. The build gets the unpacked crates in `vendor/`, which is reserved like `deps/`.
 
 Every crate needs an allowed licence expression. Only crates listed in `unlinked_crates` may lack licence text. A package test checks that none of them is linked.
+
+Some authors leave the licence file of their repository out of the crate. `license_texts` then pins that file, for one version of one crate, and `ocs` ships it with the crate's notices. The commit must be the one that cargo recorded in the crate. Any other commit needs a `reason`, which also goes into `SOURCE`. An entry that is not needed is an error, so an update cannot keep an old one. [Huub](solver-matrix.md#huub) uses this.
 
 **[V]** In OCS 0.1.0 (2026-12-30), [licence inspection](../src/ocs/licenses.py),
 [compilation](../src/ocs/build.py) and [publication](../src/ocs/publish.py) use the same
@@ -212,13 +222,15 @@ responses stop publication. An ordinary build handles Docker and Podman
 pull errors separately. It builds locally without a warning for a missing
 manifest and warns when the registry cannot answer.
 
-**[T]** On 2026-12-29, Skopeo 1.25.2 received `403 Forbidden` when querying
-`components/huub` anonymously. **[O]** How does GHCR respond with the publish
-job's credentials before a package's first push? A 403 does not establish
-that a tag is absent. Check the full package path in the error, the GHCR
-login used by Skopeo and the workflow's package read and write access.
-Retry only after resolving the access problem or confirming that the same
-lookup with CI credentials returns a definite result.
+**[T]** GHCR answers `manifest unknown` to the publish job for a package that
+does not exist yet, as it does for a missing tag of an existing package. On
+2027-01-01 a [temporary workflow](https://github.com/Openconstraint/openconstraint-solvers/actions/runs/53151650090)
+with the same login asked for `components/huub`, once with the package
+permission `write` and once with `read`, using Skopeo 1.13.3. So the first
+publication of a component needs no extra step. Without a login the answer is
+`403 Forbidden`, which does not establish that a tag is absent. If that stops a
+publication, check the GHCR login used by Skopeo and the workflow's package
+permissions.
 
 ### Files inside a component image
 
@@ -504,7 +516,7 @@ Two GitHub behaviours matter here **[V]**:
 
 **A copy in our registry.** The AWS public registry limits anonymous pulls. On 2026-12-25 it refused one with `toomanyrequests: Data limit exceeded`, and a [run on `master`](https://github.com/Openconstraint/openconstraint-solvers/actions/runs/51765068988) failed **[T]**. `ocs assemble` therefore builds from the first of these that it finds: a local image, our copy `ghcr.io/openconstraint/minizinc-solvers/base-image`, the image at AWS. All have the same digest, so the content is the same. AWS stays the fallback, because our copy needs a login, as our components do.
 
-**Updates.** Every day at 03:43 in the `Europe/Berlin` time zone, the workflow `Base image` runs `ocs update-base-image`. If Debian 13 slim has a new digest, the command copies the image to our registry and pins it. The workflow then opens a pull request from a branch named after the image, `update/base-image-<start of the digest>`. It never pushes to that branch again, so an open pull request keeps its checks, its approval and its place in the merge queue. A newer image gets a new pull request, and the older one is closed by hand. The command adds the copy also if only that is missing. A new Debian release, such as 14, is never chosen automatically. The base image is not part of a component's key, so no solver is built again.
+**Updates.** The `Base image` workflow is scheduled daily at 10:43 in the `Europe/Berlin` time zone and runs `ocs update-base-image`. If Debian 13 slim has a new digest, the command copies the image to our registry and pins it. The workflow then opens a pull request from a branch named after the image, `update/base-image-<start of the digest>`. It never pushes to that branch again, so an open pull request keeps its checks, its approval and its place in the merge queue. A newer image gets a new pull request, and the older one is closed by hand. The command adds the copy also if only that is missing. A new Debian release, such as 14, is never chosen automatically. The base image is not part of a component's key, so no solver is built again.
 
 Run `just run-base-image` to start the workflow manually on `master`.
 

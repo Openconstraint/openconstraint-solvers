@@ -1,0 +1,7 @@
+version = "100.1.0"
+build_system = "rust"
+licenses = ["MPL-2.0", "MIT", "Apache-2.0"]
+
+[solver]
+id = "solutions.huub"
+capabilities = ["all_solutions", "intermediate_solutions", "set_vars"]

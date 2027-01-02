@@ -1,6 +1,6 @@
 """Integers, division, powers and floats."""
 
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from fractions import Fraction
 from itertools import permutations, product
 from math import gcd
@@ -25,6 +25,13 @@ def unit_factor(fixed_factor: int, high: int) -> Iterator[dict[str, object]]:
         if not a or y == fixed_factor * x:
             b: bool = y == (fixed_factor + 2) * x
             yield {"factor": fixed_factor, "x": x, "y": y, "a": a, "b": b}
+
+
+def voucher_price(prices: set[int], heaviest: int) -> Iterator[dict[str, object]]:
+    weight: int
+    for weight in range(heaviest + 1):
+        if weight + 1 in prices:
+            yield {"price": weight + 1, "weight": weight}
 
 
 def parts_order(target: int) -> Iterator[dict[str, object]]:
@@ -153,6 +160,40 @@ def quotient(
         r: int
         q, r = trunc_div_mod(x, y)
         yield {"x": x, "y": y, "quotient": q, "remainder": r if with_remainder else 0}
+
+
+def number_rules(
+    first_values: set[int], second_values: set[int], rule: str
+) -> Iterator[dict[str, object]]:
+    rules: dict[str, Callable[[int, int], bool]] = {
+        "absolute": lambda x, y: min(x, y) == 1 and abs(x) != x,
+        "division": lambda x, y: x != 0 and y == 1,
+        "power": lambda x, y: x**y == x,
+        "count": lambda x, y: [x, y].count(0) == x,
+        "maximum": lambda x, y: max(x, y) == 1,
+        "element": lambda x, y: 1 <= x <= 4 and [3, -3, 0, 1][x - 1] <= y,
+    }
+    y: int
+    x: int
+    for x, y in product(first_values, second_values):
+        if rules[rule](x, y):
+            yield {"x": x, "y": y}
+
+
+def fixed_switches(highest: int) -> Iterator[dict[str, object]]:
+    y: int
+    x: int
+    for x, y in product(range(3), range(highest + 1)):
+        a: int = int(x == -1)
+        b: int = int(x < y)
+        if a == int(y != 2) and b == x and b == int(y != b):
+            yield {"x": x, "y": y, "a": a, "b": b}
+
+
+def unbounded_balance(budget: int, low: int, high: int) -> Iterator[dict[str, object]]:
+    spent: int
+    for spent in range(low, high + 1):
+        yield {"balance": budget - spent, "spent": spent}
 
 
 def float_trend(high: int) -> Iterator[dict[str, object]]:

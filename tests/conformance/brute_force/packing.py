@@ -182,9 +182,9 @@ def falling_blocks(
                 [[(p[a] + offset[i - 1][a], size[i - 1][a]) for a in axes] for i in shape[k - 1]]
                 for p, k in zip(position, kind, strict=True)
             ]
-            no_overlap: bool = not any(
-                overlap(r, s) for a, b in combinations(placed, 2) for r, s in product(a, b)
-            )
+            # The rules for the bounding box forbid overlaps too, so no solution has one.
+            if any(overlap(r, s) for a, b in combinations(placed, 2) for r, s in product(a, b)):
+                continue
             rectangles: list[list[tuple[int, int]]] = [
                 rectangle for block in placed for rectangle in block
             ]
@@ -194,16 +194,15 @@ def falling_blocks(
             low: tuple[int, ...]
             for low, high in product(corners, repeat=2):
                 inside: bool = all(low[a] <= least[a] and most[a] <= high[a] for a in axes)
-                if no_overlap:
-                    yield {
-                        "position": position,
-                        "kind": kind,
-                        "low": low,
-                        "high": high,
-                        "no_overlap": True,
-                        "inside": inside,
-                        "tight": list(low) == least and list(high) == most,
-                    }
+                yield {
+                    "position": position,
+                    "kind": kind,
+                    "low": low,
+                    "high": high,
+                    "no_overlap": True,
+                    "inside": inside,
+                    "tight": list(low) == least and list(high) == most,
+                }
 
 
 def shopping_bag(
@@ -444,6 +443,50 @@ def optional_meetings(
     return meetings_in(starts, meetings, range(low_length, high_length + 1))
 
 
+def interview_slots(
+    interviews: int, hours: list[set[int]], length_of: list[int], strict: bool
+) -> Iterator[dict[str, object]]:
+    start: tuple[int, ...]
+    for start in product(*hours):
+        held: list[list[tuple[int, int]]] = [
+            [(s, d)] for s, d in zip(start, length_of, strict=True)
+        ]
+        if packed(held)["strict" if strict else "not_strict"]:
+            yield {"start": start}
+
+
+def diagonal_stalls(
+    stalls: int, places: list[set[int]], width: list[int], depth: list[int]
+) -> Iterator[dict[str, object]]:
+    place: tuple[int, ...]
+    for place in product(*places):
+        boxes: list[list[tuple[int, int]]] = [
+            [(p, w), (p, d)] for p, w, d in zip(place, width, depth, strict=True)
+        ]
+        if packed(boxes)["strict"]:
+            yield {"place": place}
+
+
+def team_starts(
+    teams: int,
+    tasks: int,
+    hours: list[set[int]],
+    team: list[int],
+    length_of: list[int],
+    workers: list[int],
+    staff: int,
+) -> Iterator[dict[str, object]]:
+    start: tuple[int, ...]
+    for start in product(*hours):
+        busy: list[tuple[int, int, int]] = [
+            (start[t - 1], start[t - 1] + length, count)
+            for t, length, count in zip(team, length_of, workers, strict=True)
+        ]
+        # The number of busy workers rises only when a task starts.
+        if all(sum(n for a, b, n in busy if a <= s < b) <= staff for s, _, _ in busy):
+            yield {"start": start}
+
+
 def project_phase(
     tasks: int, first_day: int, last_day: int, high_length: int
 ) -> Iterator[dict[str, object]]:
@@ -559,3 +602,19 @@ def cumulative01() -> Iterator[dict[str, object]]:
         used: list[int] = [sum(u for s, d, u in tasks if s <= t < s + d) for t in range(5)]
         if max(used) <= 2:
             yield {"B": b}
+
+
+def follow_up(
+    check_hours: set[int], delivery_hours: set[int], workers: list[int], staff: int
+) -> Iterator[dict[str, object]]:
+    check: int
+    delivery: int
+    for check, delivery in product(sorted(check_hours), sorted(delivery_hours)):
+        # In the order of the workers: the second check, the delivery and the first check.
+        starts: tuple[int, int, int] = (check + check, delivery, check)
+        if all(
+            sum(count for start, count in zip(starts, workers, strict=True) if start == hour)
+            <= staff
+            for hour in starts
+        ):
+            yield {"check": check, "delivery": delivery}

@@ -21,6 +21,9 @@ SHA256: re.Pattern[str] = re.compile(r"[0-9a-f]{64}")
 IMAGE_WITH_DIGEST: re.Pattern[str] = re.compile(r"[^\s@]+@sha256:[0-9a-f]{64}")
 NAME: re.Pattern[str] = re.compile(r"[a-z0-9]+(-[a-z0-9]+)*")  # used in paths and image names
 VERSION: re.Pattern[str] = re.compile(r"[A-Za-z0-9][A-Za-z0-9._]*")  # used in image tags
+# These become parts of a URL.
+GITHUB_REPO: re.Pattern[str] = re.compile(r"https://github\.com/[A-Za-z0-9._-]+/[A-Za-z0-9._-]+")
+TEXT_PATH: re.Pattern[str] = re.compile(r"[A-Za-z0-9._/-]+")
 
 
 class ManifestError(ValueError):
@@ -36,6 +39,23 @@ class Source:
     url: str
     sha256: str
     license_files: dict[str, str]
+
+
+@dataclass(frozen=True)
+class LicenseText:
+    """The licence file in the repository of a crate that does not carry its own."""
+
+    crate: str
+    version: str
+    repo: str
+    commit: str
+    path: str
+    sha256: str
+    reason: str | None  # needed if the commit is not the one that the crate was made from
+
+    @property
+    def directory(self) -> str:
+        return f"{self.crate}-{self.version}"
 
 
 @dataclass(frozen=True)
@@ -55,6 +75,7 @@ class Component:
     sources: tuple[Source, ...]
     cargo_locks: dict[str, str]  # source name to lock file path in its archive
     unlinked_crates: tuple[str, ...]  # crates of a lock file that are not in our binaries
+    license_texts: tuple[LicenseText, ...]  # for linked crates that carry no licence text
     solver: Solver | None
     dir: Path
 
@@ -154,12 +175,41 @@ def _load_sources(tables: object, where: str) -> tuple[Source, ...]:
     return tuple(sources.values())
 
 
+def _is_relative(path: str) -> bool:
+    return not any(part in {"", ".", ".."} for part in path.split("/"))
+
+
+def _load_license_texts(tables: object, where: str) -> tuple[LicenseText, ...]:
+    if not isinstance(tables, list):
+        raise ManifestError(f"{where} must be a list of tables")
+    texts: dict[str, LicenseText] = {}
+    table: object
+    for table in tables:
+        if not isinstance(table, dict):
+            raise ManifestError(f"{where} must be a list of tables")
+        required: set[str] = {"crate", "version", "repo", "commit", "path", "sha256"}
+        _check_keys(table, required, {"reason"}, where)
+        text: LicenseText = LicenseText(
+            crate=_text(table, "crate", where),
+            version=_text(table, "version", where),
+            repo=_text(table, "repo", where, GITHUB_REPO),
+            commit=_text(table, "commit", where, COMMIT),
+            path=_text(table, "path", where, TEXT_PATH),
+            sha256=_text(table, "sha256", where, SHA256),
+            reason=_text(table, "reason", where) if "reason" in table else None,
+        )
+        _check(_is_relative(text.path), f"{where}: invalid path {text.path!r}")
+        _check(text.directory not in texts, f"{where}: {text.directory} is there twice")
+        texts[text.directory] = text
+    return tuple(texts.values())
+
+
 def _load_rust(
     table: object, sources: tuple[Source, ...], where: str
-) -> tuple[dict[str, str], tuple[str, ...]]:
+) -> tuple[dict[str, str], tuple[str, ...], tuple[LicenseText, ...]]:
     if not isinstance(table, dict):
         raise ManifestError(f"{where}: rust must be a table")
-    _check_keys(table, {"cargo_locks"}, {"unlinked_crates"}, f"{where}: rust")
+    _check_keys(table, {"cargo_locks"}, {"unlinked_crates", "license_texts"}, f"{where}: rust")
     locks: object = table["cargo_locks"]
     if not isinstance(locks, dict) or not locks:
         raise ManifestError(f"{where}: rust.cargo_locks must be a non-empty table")
@@ -169,10 +219,14 @@ def _load_rust(
     for name in locks:
         _check(name in names, f"{where}: rust.cargo_locks names unknown source {name!r}")
         path: str = _text(locks, name, f"{where}: rust.cargo_locks")
-        if any(part in {"", ".", ".."} for part in path.split("/")):
+        if not _is_relative(path):
             raise ManifestError(f"{where}: invalid Cargo lock path {path!r} for {name}")
         cargo_locks[name] = path
-    return cargo_locks, _texts(table, "unlinked_crates", f"{where}: rust")
+    return (
+        cargo_locks,
+        _texts(table, "unlinked_crates", f"{where}: rust"),
+        _load_license_texts(table.get("license_texts", []), f"{where}: rust.license_texts"),
+    )
 
 
 def _load_solver(table: object, where: str) -> Solver:
@@ -214,8 +268,9 @@ def load_component(component_dir: Path) -> Component:
     sources: tuple[Source, ...] = _load_sources(lock["source"], str(lock_path))
     cargo_locks: dict[str, str] = {}
     unlinked: tuple[str, ...] = ()
+    license_texts: tuple[LicenseText, ...] = ()
     if build_system == "rust":
-        cargo_locks, unlinked = _load_rust(lock["rust"], sources, str(lock_path))
+        cargo_locks, unlinked, license_texts = _load_rust(lock["rust"], sources, str(lock_path))
 
     return Component(
         name=component_dir.name,
@@ -226,6 +281,7 @@ def load_component(component_dir: Path) -> Component:
         sources=sources,
         cargo_locks=cargo_locks,
         unlinked_crates=unlinked,
+        license_texts=license_texts,
         solver=_load_solver(raw["solver"], f"{where}: solver") if "solver" in raw else None,
         dir=component_dir,
     )

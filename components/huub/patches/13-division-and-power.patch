@@ -1,0 +1,28 @@
+Check the last value of a division and of a power.
+
+The same mistake as in 02: x div x = 0 and pow(2, y) = 2 had wrong solutions.
+
+Not fixed upstream at cf381aef, and not reported.
+
+--- a/crates/huub/src/constraints/int_div.rs
++++ b/crates/huub/src/constraints/int_div.rs
+@@ -247,6 +247,8 @@ where
+ 			&& self.denominator.val(ctx).is_some()
+ 			&& self.result.val(ctx).is_some()
+ 		{
++			// The propagation can fix the last variable itself, and has not checked it.
++			self.propagate(ctx)?;
+ 			return Ok(SimplificationStatus::Subsumed);
+ 		}
+ 
+--- a/crates/huub/src/constraints/int_pow.rs
++++ b/crates/huub/src/constraints/int_pow.rs
+@@ -452,6 +452,8 @@ where
+ 			&& self.exponent.val(ctx).is_some()
+ 			&& self.result.val(ctx).is_some()
+ 		{
++			// The propagation can fix the last variable itself, and has not checked it.
++			self.propagate(ctx)?;
+ 			return Ok(SimplificationStatus::Subsumed);
+ 		}
+ 

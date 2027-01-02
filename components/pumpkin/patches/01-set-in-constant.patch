@@ -1,0 +1,65 @@
+Accept set_in with a constant.
+
+MiniZinc can fix a variable after it made a set_in constraint on it, and then the constraint has a
+number as its first argument. Pumpkin failed with "unexpected expression". Such a constraint now
+holds or makes the model unsatisfiable.
+
+--- a/pumpkin-solver/src/bin/pumpkin-solver/flatzinc/compiler/handle_set_in.rs
++++ b/pumpkin-solver/src/bin/pumpkin-solver/flatzinc/compiler/handle_set_in.rs
+@@ -10,7 +10,8 @@
+             exprs,
+             annos: _,
+         } = constraint_item;
+-        if id != "set_in" {
++        // A constant is checked when the constraints are posted.
++        if id != "set_in" || matches!(exprs[0], flatzinc::Expr::Int(_)) {
+             continue;
+         }
+ 
+--- a/pumpkin-solver/src/bin/pumpkin-solver/flatzinc/compiler/post_constraints.rs
++++ b/pumpkin-solver/src/bin/pumpkin-solver/flatzinc/compiler/post_constraints.rs
+@@ -336,8 +336,13 @@
+             "bool_not" => compile_bool_not(context, exprs, constraint_tag)?,
+             "set_in_reif" => compile_set_in_reif(context, exprs, constraint_tag)?,
+             "set_in" => {
+-                // 'set_in' constraints are handled in pre-processing steps.
++                // 'set_in' constraints on variables are handled in pre-processing steps.
+                 // TODO: remove it from the AST, so it does not need to be matched here
++
++                // MiniZinc can fix the variable after it made the constraint.
++                if let flatzinc::Expr::Int(value) = &exprs[0] {
++                    compile_set_in_constant(context, *value, &exprs[1], constraint_tag)?
++                }
+             }
+ 
+             "pumpkin_cumulative" => compile_cumulative(context, exprs, options, constraint_tag)?,
+@@ -447,6 +452,29 @@
+ 
+     Ok(())
+ }
++
++fn compile_set_in_constant(
++    context: &mut CompilationContext<'_>,
++    value: i128,
++    set: &flatzinc::Expr,
++    constraint_tag: ConstraintTag,
++) -> Result<(), FlatZincError> {
++    let value = i32::try_from(value)?;
++    let contains = match context.resolve_set_constant(set)? {
++        Set::Interval {
++            lower_bound,
++            upper_bound,
++        } => (lower_bound..=upper_bound).contains(&value),
++        Set::Sparse { values } => values.contains(&value),
++    };
++
++    if !contains {
++        let never = context.solver.get_false_literal().get_true_predicate();
++        context.solver.add_clause([never], constraint_tag);
++    }
++
++    Ok(())
++}
+ 
+ fn compile_set_in_reif(
+     context: &mut CompilationContext<'_>,

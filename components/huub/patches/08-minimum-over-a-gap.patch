@@ -1,0 +1,20 @@
+Do not crash if a bound of a minimum or maximum moves over a gap.
+
+Then no variable can be the minimum any more. Propagate again, which finds the conflict.
+
+Not fixed upstream at cf381aef, and not reported.
+
+--- a/crates/huub/src/constraints/int_array_minimum.rs
++++ b/crates/huub/src/constraints/int_array_minimum.rs
+@@ -52,6 +52,11 @@ where
+ 
+ 		// Filter out variables that are too large to be the minimum
+ 		let max_min = self.min.max(ctx);
++		if self.vars.iter().all(|v| v.min(ctx) > max_min) {
++			// A bound moved past a gap in a domain after the propagator had read it,
++			// and no variable can be the minimum. Propagating again finds the conflict.
++			self.propagate(ctx)?;
++		}
+ 		self.vars.retain(|v| v.min(ctx) <= max_min);
+ 		debug_assert!(!self.vars.is_empty());
+ 

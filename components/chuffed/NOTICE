@@ -18,6 +18,9 @@ minimum spanning trees with their cost.
 08-int-pow-signs.patch: int_pow accepts a negative base and an exponent of 0 or less.
 09-integer-range.patch: an integer that does not fit into an int is an error instead of being read
 as another number.
+10-element-without-values.patch: an element constraint with no possible value does not crash.
+11-regular-short-arrays.patch: regular works with fewer than two variables instead of crashing.
+12-strict-disjunctive-empty-tasks.patch: disjunctive_strict allows tasks without a duration.
 
 Chuffed contains code from other projects. Their notices are only in the source files, so they
 are repeated here.

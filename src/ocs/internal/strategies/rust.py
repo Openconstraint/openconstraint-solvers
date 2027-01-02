@@ -14,12 +14,14 @@ from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 from typing import IO
 
-from ocs.internal.manifest import SHA256, Component, Toolchain
+from ocs.internal.manifest import SHA256, Component, LicenseText, Toolchain
 from ocs.internal.sources import SourceError, fetch_url, open_archive, read_files
 
 URL: str = "https://static.crates.io/crates/{name}/{name}-{version}.crate"
 CRATES_IO: str = "registry+https://github.com/rust-lang/crates.io-index"
 DOWNLOADS: int = 8
+# The address of one file on GitHub. The repository is its owner and name.
+TEXT_URL: str = "https://raw.githubusercontent.com/{repo}/{commit}/{path}"
 
 # Names and versions become parts of paths and URLs.
 NAME: re.Pattern[str] = re.compile(r"[A-Za-z0-9_-]+")
@@ -50,10 +52,20 @@ class Crate:
 
 
 @dataclass(frozen=True)
+class CrateInfo:
+    """What a crate says about itself."""
+
+    expression: str  # empty if it has no licence expression
+    commit: str | None  # recorded by cargo when the crate was published
+    texts: dict[PurePosixPath, bytes]
+
+
+@dataclass(frozen=True)
 class Rust:
     archives: dict[Crate, Path]
     crate_list: str
     texts: dict[Path, bytes]
+    added_texts: tuple[LicenseText, ...]
 
     def prepare_dependencies(self, dest: Path) -> None:
         """Unpack the checked crates as cargo vendor would."""
@@ -67,7 +79,7 @@ class Rust:
             (dest / crate.directory / ".cargo-checksum.json").write_text(json.dumps(checksum))
 
     def write_notices(self, dest: Path) -> str:
-        """Write the linked crates' notices and return their line for SOURCE."""
+        """Write the linked crates' notices and return their lines for SOURCE."""
         (dest / "CRATES").write_text(self.crate_list, encoding="utf-8")
         path: Path
         text: bytes
@@ -75,7 +87,14 @@ class Rust:
             target: Path = dest / "crates" / path
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_bytes(text)
-        return "It also contains Rust crates from https://crates.io, listed in CRATES.\n"
+        statement: str = "It also contains Rust crates from https://crates.io, listed in CRATES.\n"
+        added: LicenseText
+        for added in self.added_texts:
+            statement += f"The licence text of {added.crate} {added.version} is {added.path} from\n"
+            statement += f"{added.repo} at {added.commit}.\n"
+            if added.reason:
+                statement += f"{added.reason}\n"
+        return statement
 
 
 def check_dependencies(
@@ -91,12 +110,13 @@ def check_dependencies(
     downloads: dict[Crate, Path] = _download(crates, cache)
     lines: list[str] = []
     notices: dict[Path, bytes] = {}
+    unused: dict[str, LicenseText] = {text.directory: text for text in component.license_texts}
     crate: Crate
     archive: Path
     for crate, archive in downloads.items():
-        expression: str
-        texts: dict[PurePosixPath, bytes]
-        expression, texts = _inspect(archive, crate)
+        info: CrateInfo = _inspect(archive, crate)
+        expression: str = info.expression
+        texts: dict[PurePosixPath, bytes] = info.texts
         label: str = f"{component.name}: crate {crate.directory}"
         if not expression:
             problems.append(f"{label} has no licence expression")
@@ -108,15 +128,33 @@ def check_dependencies(
         if crate.name in component.unlinked_crates:
             continue
         if not any(map(_is_own_licence, texts)):
-            problems.append(f"{label} has no licence text")
+            added: LicenseText | None = unused.pop(crate.directory, None)
+            if added is None:
+                problems.append(f"{label} has no licence text")
+            elif added.commit != info.commit and added.reason is None:
+                problems.append(
+                    f"{label}: the licence text is not from the crate's commit, "
+                    f"{info.commit or 'which is not recorded'}, so it needs a reason"
+                )
+            else:
+                texts[PurePosixPath(added.path)] = _fetch_text(added, cache)
         lines.append(f"{crate.name} {crate.version} {expression}\n")
         path: PurePosixPath
         text: bytes
         for path, text in texts.items():
             notices[Path(crate.directory, "__".join(path.parts))] = text
+    problems += [
+        f"{component.name}: license_texts has {directory}, which needs none" for directory in unused
+    ]
     if problems:
         raise SourceError("\n".join(problems))
-    return Rust(downloads, "".join(lines), notices)
+    return Rust(downloads, "".join(lines), notices, component.license_texts)
+
+
+def _fetch_text(text: LicenseText, cache: Path) -> bytes:
+    repo: str = text.repo.removeprefix("https://github.com/")
+    url: str = TEXT_URL.format(repo=repo, commit=text.commit, path=text.path)
+    return fetch_url(url, text.sha256, cache).read_bytes()
 
 
 def _read_toml(data: bytes, label: str) -> dict[str, object]:
@@ -212,9 +250,19 @@ def _is_own_licence(path: PurePosixPath) -> bool:
     return not any(NOT_OWN_LICENCE.fullmatch(part) for part in path.parts)
 
 
-def _inspect(archive: Path, crate: Crate) -> tuple[str, dict[PurePosixPath, bytes]]:
-    """The crate's licence expression, empty if it has none, and its licence texts."""
+def _recorded_commit(data: bytes, label: str) -> str | None:
+    try:
+        info: object = json.loads(data)
+    except ValueError as error:
+        raise SourceError(f"{label}: {error}") from error
+    git: object = info.get("git") if isinstance(info, dict) else None
+    commit: object = git.get("sha1") if isinstance(git, dict) else None
+    return commit if isinstance(commit, str) else None
+
+
+def _inspect(archive: Path, crate: Crate) -> CrateInfo:
     expression: str = ""
+    commit: str | None = None
     texts: dict[PurePosixPath, bytes] = {}
     tar: tarfile.TarFile
     with open_archive(archive) as tar:
@@ -228,7 +276,8 @@ def _inspect(archive: Path, crate: Crate) -> tuple[str, dict[PurePosixPath, byte
                 continue
             path: PurePosixPath = full.relative_to(crate.directory)
             is_manifest: bool = path == PurePosixPath("Cargo.toml")
-            if not is_manifest and not _is_licence_text(path):
+            is_vcs_info: bool = path == PurePosixPath(".cargo_vcs_info.json")
+            if not is_manifest and not is_vcs_info and not _is_licence_text(path):
                 continue
             content: IO[bytes] | None = tar.extractfile(member)
             assert content is not None  # a regular file has content
@@ -239,9 +288,11 @@ def _inspect(archive: Path, crate: Crate) -> tuple[str, dict[PurePosixPath, byte
                     raise SourceError(f"{member.name} has no package table")
                 value: object = package.get("license", "")
                 expression = value if isinstance(value, str) else ""
+            elif is_vcs_info:
+                commit = _recorded_commit(content.read(), member.name)
             else:
                 texts[path] = content.read()
-    return expression, texts
+    return CrateInfo(expression, commit, texts)
 
 
 def allows(expression: str, allowed: Collection[str]) -> bool:

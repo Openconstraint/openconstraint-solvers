@@ -135,7 +135,7 @@ def _is_number_close_to(value: object, expected: float) -> bool:
 # For minimisation, return the cost of the assignment, or None if it is infeasible.
 def evaluate_tsp_solution(solution: Mapping[str, object]) -> int | None:
     successor: object = solution["successor"]
-    if not _is_integer_sequence_in_domain(values=successor, size=5, domain=range(1, 6)):
+    if not _is_integer_sequence_in_domain(successor, 5, range(1, 6)):
         return None
     distance: list[list[int]] = [
         [0, 2, 7, 5, 4],
@@ -188,7 +188,7 @@ def evaluate_job_shop_solution(solution: Mapping[str, object]) -> int | None:
         return None
     machine: tuple[int, ...]
     for machine in ((0, 3, 4), (1, 2, 5)):
-        order: list[int] = sorted(machine, key=lambda i: start[i])
+        order: list[int] = sorted(machine, key=start.__getitem__)
         if any(end[i] > start[j] for i, j in pairwise(order)):
             return None
     return max(end)
@@ -229,7 +229,7 @@ def evaluate_negative_optimum_solution(solution: Mapping[str, object], sign: int
         and _is_integer_in_domain(rest, range(-3, 4))
     ):
         return None
-    if double != 2 * x or rest != sign * x:
+    if 2 * x != double or sign * x != rest:
         return None
     return 2 * rest + sign * double
 
@@ -242,10 +242,21 @@ def evaluate_signed_choice_solution(
     if not (
         _is_integer_in_domain(step, range(-2, len(values) - 2))
         and _is_integer_in_domain(value, range(min(values), max(values) + 1))
-        and value == values[step + 2]
+        and values[step + 2] == value
     ):
         return None
     return step_weight * step + value_weight * value
+
+
+def evaluate_unbounded_profit_solution(solution: Mapping[str, object]) -> int | None:
+    x: object = solution["x"]
+    if (
+        not _is_integer_sequence_in_domain(x, 2, range(-2, 5))
+        or x[0] not in (-2, -1, 1)
+        or x[1] < 0
+    ):
+        return None
+    return x[0] - x[1]
 
 
 def evaluate_search_strategy_solution(solution: Mapping[str, object]) -> int | None:
@@ -294,6 +305,70 @@ def evaluate_large_float_bound_solution(
     return cost if right and cost <= high_cost else None
 
 
+def evaluate_night_shifts_solution(solution: Mapping[str, object]) -> int | None:
+    start: object = solution["start"]
+    if not _is_integer_sequence_in_domain(start, 3, range(-5, 6)):
+        return None
+    # A job takes two hours, so three jobs are busy at once if all start within one hour.
+    return max(start) if max(start) - min(start) >= 2 else None
+
+
+def evaluate_loading_dock_solution(solution: Mapping[str, object]) -> int | None:
+    first: object = solution["first"]
+    second: object = solution["second"]
+    third: object = solution["third"]
+    if not (
+        _is_integer_in_domain(first, range(3, 5))
+        and _is_integer_in_domain(second, range(-5, 1))
+        and second in (-5, -3, -1, 0)
+        and _is_integer_in_domain(third, range(5))
+    ):
+        return None
+    # The start and the workers of each load.
+    loads: tuple[tuple[int, int], ...] = ((second, 2), (first, 3), (third, 2))
+    hour: int
+    for hour, _ in loads:
+        if sum(workers for start, workers in loads if start <= hour < start + 2) > 4:
+            return None
+    return 3 * second + 3 * third - first
+
+
+def evaluate_empty_seats_solution(solution: Mapping[str, object]) -> int | None:
+    empty: object = solution["empty"]
+    first: object = solution["first"]
+    second: object = solution["second"]
+    extra: object = solution["extra"]
+    if not (
+        _is_integer_in_domain(empty, range(2))
+        and _is_integer_in_domain(first, range(2))
+        and _is_integer_in_domain(second, range(2))
+        and _is_integer_in_domain(extra, range(2))
+        and first + second + empty == 2
+    ):
+        return None
+    return -2 * empty - 2 * first - second - 2 * extra
+
+
+def evaluate_early_start_solution(solution: Mapping[str, object]) -> int | None:
+    day: object = solution["day"]
+    helpers: object = solution["helpers"]
+    hours: object = solution["hours"]
+    bonus: object = solution["bonus"]
+    early: object = solution["early"]
+    late: object = solution["late"]
+    if not (
+        _is_integer_in_domain(day, range(1, 3))
+        and _is_integer_in_domain(helpers, range(3))
+        and _is_integer_in_domain(hours, range(1, 5))
+        and _is_integer_in_domain(bonus, range(2))
+        and _is_integer_in_domain(early, range(2))
+        and _is_integer_in_domain(late, range(2))
+        and early == (1 if day == 1 else 0)
+    ):
+        return None
+    return -day - 2 * helpers - hours + 2 * bonus - 2 * early - late
+
+
 # By model: the objective value of a solution, or None if it is wrong. It takes the data.
 OBJECTIVES: dict[str, Callable[..., float | None]] = {
     "tsp": evaluate_tsp_solution,
@@ -304,6 +379,11 @@ OBJECTIVES: dict[str, Callable[..., float | None]] = {
     "knapsack": evaluate_knapsack_solution,
     "negative_optimum": evaluate_negative_optimum_solution,
     "signed_choice": evaluate_signed_choice_solution,
+    "unbounded_profit": evaluate_unbounded_profit_solution,
+    "night_shifts": evaluate_night_shifts_solution,
+    "loading_dock": evaluate_loading_dock_solution,
+    "empty_seats": evaluate_empty_seats_solution,
+    "early_start": evaluate_early_start_solution,
     "search_strategy_opt": evaluate_search_strategy_solution,
     "float_bound_opt": evaluate_float_bound_solution,
     "float_objective": evaluate_float_objective_solution,
@@ -350,6 +430,16 @@ OPTIMA: dict[str, tuple[CaseData, float | None]] = {
         CaseData(values=[0, 1, -5, 25, -125], step_weight=3, value_weight=1),
         28,
     ),
+    # Huub 100.1.0 crashed on the unbounded objective.
+    "unbounded_profit": (CaseData(), -6),
+    # SCIP proved -5, where all three jobs run at once.
+    "night_shifts": (CaseData(), -3),
+    # SCIP proved 0: it took the objective of a start that it replaced by another one for 0.
+    "loading_dock": (CaseData(), 2),
+    # Picat SAT stopped at -5, because a step of its search failed on a variable that was fixed.
+    "empty_seats": (CaseData(), -6),
+    # Picat SAT found -1, and then printed a solution with the value -8 as the optimum.
+    "early_start": (CaseData(), -1),
     # The strategy is the data, and test_search_strategy_optimisation gives it.
     "search_strategy_opt": (CaseData(), 4),
     # CP-SAT must refuse the float variable, not take it for the objective and drop its bounds.
@@ -371,7 +461,7 @@ OPTIMA: dict[str, tuple[CaseData, float | None]] = {
 
 
 def check_optimal_solution(solver_result: Result, case: str, proven: bool = True) -> list[str]:
-    """Compare the solutions of an optimisation with its case of OPTIMA.
+    """Compare the solutions of an optimization with its case of OPTIMA.
 
     Every solution must be right and have its value as the objective of the solver, and the last one
     must be optimal. Unless proven is false, the solver must also say that it is.
@@ -390,7 +480,7 @@ def check_optimal_solution(solver_result: Result, case: str, proven: bool = True
     solution: dict[str, object]
     for solution in solver_result.solutions:
         last = value(solution, **data)
-        objective: object = solution.get("_objective")
+        objective: float | None = cast(float | None, solution.get("_objective"))
         if last is None:
             validation_errors.append(f"invalid: {solution}")
         elif (
@@ -398,7 +488,7 @@ def check_optimal_solution(solver_result: Result, case: str, proven: bool = True
             # An integer objective must be printed as one.
             or (type(last) is int and type(objective) is not int)
         ):
-            validation_errors.append(f"objective {str(objective)} instead of {last}: {solution}")
+            validation_errors.append(f"objective {objective} instead of {last}: {solution}")
     if last is None or abs(last - optimum) > TOLERANCE:
         validation_errors.append(f"the last value is {last}, not {optimum}")
     status: str | None = "OPTIMAL_SOLUTION" if proven else None

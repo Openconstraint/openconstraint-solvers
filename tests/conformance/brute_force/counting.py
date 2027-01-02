@@ -316,6 +316,27 @@ def badge_numbers(people: int) -> Iterator[dict[str, object]]:
             }
 
 
+def absent_number(
+    players: int, numbers: set[int], limits: set[int], absent: int
+) -> Iterator[dict[str, object]]:
+    limit: int
+    picks: tuple[int, ...]
+    for limit in limits:
+        for picks in product(numbers, repeat=players):
+            if (*picks, limit).count(absent) <= limit:
+                yield {"picks": list(picks), "limit": limit}
+
+
+def locker_numbers(
+    people: int, liked: list[set[int]], by_domain: bool
+) -> Iterator[dict[str, object]]:
+    """by_domain only chooses how to propagate."""
+    locker: tuple[int, ...]
+    for locker in product(*liked):
+        if len(set(locker)) == people:
+            yield {"locker": locker}
+
+
 def pigeonhole() -> Iterator[dict[str, object]]:
     hole: tuple[int, ...]
     for hole in product(range(1, 5), repeat=5):

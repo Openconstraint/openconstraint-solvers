@@ -27,6 +27,7 @@ stopping the solver.
 19-cumulative-overflow.patch: large products in cumulative do not overflow.
 20-table-with-repeated-rows.patch: a table with repeated rows accepts only its rows.
 21-network-flow.patch: network_flow works, and the first node can have any number.
+22-counts-out-of-range.patch: an impossible count has no solution, instead of stopping the solver.
 
 The package starts Choco with its own script, bin/fzn-choco, and not with the one of its authors.
 

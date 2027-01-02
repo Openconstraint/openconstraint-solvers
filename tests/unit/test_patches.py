@@ -115,6 +115,10 @@ DETECTED_BY: dict[str, tuple[str, ...]] = {
         "test_solution_set[choco-mail_route/from_zero.json]",
         "test_solution_set[choco-mail_route/without_price.json]",
     ),
+    "choco/patches/22-counts-out-of-range.patch": (
+        "test_solution_set[choco-vote_count/fewer_than_none_unsat.json]",
+        "test_solution_set[choco-vote_count/large_quorum_unsat.json]",
+    ),
     "chuffed/patches/01-round-division-towards-zero.patch": (
         "test_solution_set[chuffed-quotient/negative_mod.json]",
         "test_all_solutions[chuffed-division_neg_divisor-fixed]",

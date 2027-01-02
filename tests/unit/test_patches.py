@@ -140,6 +140,11 @@ DETECTED_BY: dict[str, tuple[str, ...]] = {
         "test_solution_set[choco-repeated_cell/positive.json]",
         "test_solution_set[choco-whole_crew/one_more_unsat.json]",
     ),
+    "choco/patches/31-restarts-for-all-solutions.patch": (
+        # Only its statement was left out, as patch 32 changes the lines next to it.
+        "test_solution_set[choco-queens_with_restarts/constant.json]",
+        "test_solution_set[choco-queens_with_restarts/luby.json]",
+    ),
     "chuffed/patches/01-round-division-towards-zero.patch": (
         "test_solution_set[chuffed-quotient/negative_mod.json]",
         "test_all_solutions[chuffed-division_neg_divisor-fixed]",

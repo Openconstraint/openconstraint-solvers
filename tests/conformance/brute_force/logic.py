@@ -451,3 +451,11 @@ def repeated_rows(
     for first, second in product(first_values, second_values):
         if [first, second] in pair:
             yield {"first": first, "second": second}
+
+
+def round_price(pack_price: int, most_packs: int, prices: set[int]) -> Iterator[dict[str, object]]:
+    price: int
+    packs: int
+    for packs, price in product(range(most_packs + 1), prices):
+        total: int = pack_price * packs
+        yield {"packs": packs, "total": total, "price": price, "same": price == total}

@@ -634,3 +634,23 @@ def distant_tasks(late: int, high: int) -> Iterator[dict[str, object]]:
     for start, capacity in product(product((0, late), repeat=2), (1, high)):
         if start[0] != start[1] or capacity >= 2:
             yield {"start": start, "capacity": capacity}
+
+
+def unused_van(
+    weight: list[int], used_vans: int, vans: int, lowest: int, highest: int
+) -> Iterator[dict[str, object]]:
+    van: tuple[int, ...]
+    for van in product(range(1, used_vans + 1), repeat=len(weight)):
+        load: list[int] = [
+            sum(w for w, v in zip(weight, van, strict=True) if v == n) for n in range(1, vans + 1)
+        ]
+        if all(lowest <= n <= highest for n in load):
+            yield {"van": van, "load": load}
+
+
+def whole_crew(latest: int, biggest_crew: int, people: int) -> Iterator[dict[str, object]]:
+    crew: int
+    start: int
+    for start, crew in product(range(latest + 1), range(biggest_crew + 1)):
+        if people + crew <= crew:
+            yield {"start": start, "crew": crew}

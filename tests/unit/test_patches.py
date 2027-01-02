@@ -135,6 +135,11 @@ DETECTED_BY: dict[str, tuple[str, ...]] = {
     "choco/patches/29-equality-of-mixed-domains.patch": (
         "test_solution_set[choco-round_price/expensive.json]",
     ),
+    "choco/patches/30-repeated-variables.patch": (
+        "test_solution_set[choco-own_count/four_unsat.json]",
+        "test_solution_set[choco-repeated_cell/positive.json]",
+        "test_solution_set[choco-whole_crew/one_more_unsat.json]",
+    ),
     "chuffed/patches/01-round-division-towards-zero.patch": (
         "test_solution_set[chuffed-quotient/negative_mod.json]",
         "test_all_solutions[chuffed-division_neg_divisor-fixed]",

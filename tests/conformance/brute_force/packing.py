@@ -618,3 +618,19 @@ def follow_up(
             for hour in starts
         ):
             yield {"check": check, "delivery": delivery}
+
+
+def distant_boxes(far: int) -> Iterator[dict[str, object]]:
+    y: tuple[int, ...]
+    x: tuple[int, ...]
+    for x, y in product(product((0, far), repeat=2), repeat=2):
+        if (x[0], y[0]) != (x[1], y[1]):
+            yield {"x": x, "y": y}
+
+
+def distant_tasks(late: int, high: int) -> Iterator[dict[str, object]]:
+    capacity: int
+    start: tuple[int, ...]
+    for start, capacity in product(product((0, late), repeat=2), (1, high)):
+        if start[0] != start[1] or capacity >= 2:
+            yield {"start": start, "capacity": capacity}

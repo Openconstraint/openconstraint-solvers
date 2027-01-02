@@ -433,3 +433,21 @@ def enumerate() -> Iterator[dict[str, object]]:
     for a, b, c in product((1, 2, 3), repeat=3):
         if a < b or c == 1:
             yield {"x": [a, b, c]}
+
+
+def limited_price(rule_price: list[int], possible: set[int]) -> Iterator[dict[str, object]]:
+    applies: tuple[bool, ...]
+    for applies in product((False, True), repeat=2):
+        price: int = next(p for p, a in zip(rule_price, (*applies, True), strict=True) if a)
+        if price in possible:
+            yield {"applies": applies, "price": price}
+
+
+def repeated_rows(
+    pair: list[list[int]], first_values: set[int], second_values: set[int]
+) -> Iterator[dict[str, object]]:
+    second: int
+    first: int
+    for first, second in product(first_values, second_values):
+        if [first, second] in pair:
+            yield {"first": first, "second": second}

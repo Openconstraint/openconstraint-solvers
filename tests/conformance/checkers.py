@@ -349,6 +349,15 @@ def evaluate_empty_seats_solution(solution: Mapping[str, object]) -> int | None:
     return -2 * empty - 2 * first - second - 2 * extra
 
 
+def evaluate_short_visit_solution(solution: Mapping[str, object]) -> int | None:
+    start: object = solution.get("start")
+    length: object = solution.get("length_of_visit")
+    if not (_is_integer_in_domain(start, range(2)) and _is_integer_in_domain(length, range(3))):
+        return None
+    # The other visit ends at 2, so a later one must be empty.
+    return start if length == 0 else None
+
+
 def evaluate_early_start_solution(solution: Mapping[str, object]) -> int | None:
     day: object = solution["day"]
     helpers: object = solution["helpers"]
@@ -384,6 +393,7 @@ OBJECTIVES: dict[str, Callable[..., float | None]] = {
     "loading_dock": evaluate_loading_dock_solution,
     "empty_seats": evaluate_empty_seats_solution,
     "early_start": evaluate_early_start_solution,
+    "short_visit": evaluate_short_visit_solution,
     "search_strategy_opt": evaluate_search_strategy_solution,
     "float_bound_opt": evaluate_float_bound_solution,
     "float_objective": evaluate_float_objective_solution,
@@ -440,6 +450,8 @@ OPTIMA: dict[str, tuple[CaseData, float | None]] = {
     "empty_seats": (CaseData(), -6),
     # Picat SAT found -1, and then printed a solution with the value -8 as the optimum.
     "early_start": (CaseData(), -1),
+    # Choco proved 0: it took the visit without any length for one that needs the room.
+    "short_visit": (CaseData(), 1),
     # The strategy is the data, and test_search_strategy_optimisation gives it.
     "search_strategy_opt": (CaseData(), 4),
     # CP-SAT must refuse the float variable, not take it for the objective and drop its bounds.

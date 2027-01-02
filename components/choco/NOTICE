@@ -16,6 +16,7 @@ libraries that are not in this package.
 09-order-of-sets-in-condition.patch: two sets can be compared in a condition.
 10-regular-without-accepted-word.patch: regular has no solution if it accepts no word, instead of
 stopping the solver.
+11-lex-of-different-lengths.patch: lex_less and lex_lesseq compare arrays of different lengths.
 
 The package starts Choco with its own script, bin/fzn-choco, and not with the one of its authors.
 

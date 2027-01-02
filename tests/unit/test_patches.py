@@ -65,6 +65,12 @@ DETECTED_BY: dict[str, tuple[str, ...]] = {
     "choco/patches/10-regular-without-accepted-word.patch": (
         "test_solution_set[choco-nurse_rostering/day_after_night_unsat.json]",
     ),
+    "choco/patches/11-lex-of-different-lengths.patch": (
+        "test_solution_set[choco-signal_order/longer.json]",
+        "test_solution_set[choco-signal_order/prefix.json]",
+        "test_solution_set[choco-word_order/longer_unsat.json]",
+        "test_solution_set[choco-word_order/prefix.json]",
+    ),
     "chuffed/patches/01-round-division-towards-zero.patch": (
         "test_solution_set[chuffed-quotient/negative_mod.json]",
         "test_all_solutions[chuffed-division_neg_divisor-fixed]",

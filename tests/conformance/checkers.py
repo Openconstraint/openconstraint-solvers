@@ -358,6 +358,14 @@ def evaluate_short_visit_solution(solution: Mapping[str, object]) -> int | None:
     return start if length == 0 else None
 
 
+def evaluate_free_members_solution(solution: Mapping[str, object]) -> int | None:
+    leader: object = solution.get("leader")
+    members: object = solution.get("members")
+    if not (isinstance(members, set) and members <= {1, 2, 3} and leader in members):
+        return None
+    return leader if _is_integer_in_domain(leader, range(1, 4)) else None
+
+
 def evaluate_early_start_solution(solution: Mapping[str, object]) -> int | None:
     day: object = solution["day"]
     helpers: object = solution["helpers"]
@@ -394,6 +402,7 @@ OBJECTIVES: dict[str, Callable[..., float | None]] = {
     "empty_seats": evaluate_empty_seats_solution,
     "early_start": evaluate_early_start_solution,
     "short_visit": evaluate_short_visit_solution,
+    "free_members_opt": evaluate_free_members_solution,
     "search_strategy_opt": evaluate_search_strategy_solution,
     "float_bound_opt": evaluate_float_bound_solution,
     "float_objective": evaluate_float_objective_solution,
@@ -452,6 +461,8 @@ OPTIMA: dict[str, tuple[CaseData, float | None]] = {
     "early_start": (CaseData(), -1),
     # Choco proved 0: it took the visit without any length for one that needs the room.
     "short_visit": (CaseData(), 1),
+    # Choco left the set open, and stopped with an error when it printed it.
+    "free_members_opt": (CaseData(), 3),
     # The strategy is the data, and test_search_strategy_optimisation gives it.
     "search_strategy_opt": (CaseData(), 4),
     # CP-SAT must refuse the float variable, not take it for the objective and drop its bounds.

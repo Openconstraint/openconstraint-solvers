@@ -34,6 +34,7 @@ MODELS_WITHOUT_DATA: tuple[str, ...] = (
     "enumerate",
     "pairs",
     "pigeonhole",
+    "second_guest",
     "split",
 )
 CASES: list[str] = sorted([*INSTANCES, *MODELS_WITHOUT_DATA])

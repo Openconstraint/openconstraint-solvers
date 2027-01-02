@@ -24,6 +24,16 @@ def reused_inverse(guarded: bool) -> Iterator[dict[str, object]]:
             yield {"x": x, "b": b}
 
 
+def queens_with_restarts(restart: str) -> Iterator[dict[str, object]]:
+    # Restarts may not change the solutions.
+    queen: tuple[int, ...]
+    for queen in permutations(range(1, 6)):
+        rising: set[int] = {row - column for column, row in enumerate(queen)}
+        falling: set[int] = {row + column for column, row in enumerate(queen)}
+        if len(rising) == len(falling) == 5:
+            yield {"queen": queen}
+
+
 def race_order(
     runners: int, faster: int, slower: int, not_winner: int
 ) -> Iterator[dict[str, object]]:

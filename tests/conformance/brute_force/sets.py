@@ -319,9 +319,9 @@ def group_rights(rights: int) -> Iterator[dict[str, object]]:
             }
 
 
-def earlier_team(people: int, strict: bool) -> Iterator[dict[str, object]]:
+def earlier_team(people: int, strict: bool, known: set[int]) -> Iterator[dict[str, object]]:
     second: set[int]
     first: set[int]
     for first, second in product(subsets(range(1, people + 1)), repeat=2):
-        if sorted(first) < sorted(second) or (first == second and not strict):
+        if known <= first and (sorted(first) < sorted(second) or (first == second and not strict)):
             yield {"first": first, "second": second}

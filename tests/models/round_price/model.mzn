@@ -1,13 +1,15 @@
-% Is the price of some packs the same as one of these prices? The pack costs so much that Choco
-% stores only the bounds of the total.
+% Is the price of some packs the same as one of these prices? The fee for a fast delivery is so high
+% that Choco stores only the bounds of the total.
 % Choco 6.0.5 said that two different prices are the same, and then stopped at its own check.
 int: pack_price;
 int: most_packs;
+int: fee;
 set of int: prices;
 var 0..most_packs: packs;
-var 0..pack_price * most_packs: total;
+var bool: fast;
+var 0..pack_price * most_packs + fee: total;
 var prices: price;
 var bool: same;
-constraint total = pack_price * packs;
+constraint total = pack_price * packs + fee * fast;
 constraint same <-> price = total;
 solve :: int_search([packs], input_order, indomain_min) satisfy;

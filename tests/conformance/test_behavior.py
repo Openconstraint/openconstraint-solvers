@@ -216,10 +216,7 @@ def test_choco_finds_all_solutions_with_every_option(
 def test_choco_stops_at_the_number_of_solutions(
     create_test_target: CreateTestTarget, select_solver: Callable[[str], str], options: str
 ) -> None:
-    """It must not say that these are all solutions, even if they are: it did not look for more.
-
-    Choco finds some of the 15 solutions twice, and counted them twice for -n.
-    """
+    """It must not say that these are all solutions, even if they are: it did not look for more."""
     solver: str = select_solver("choco")
     solver_result: Result = create_test_target().solve(
         solver, "enumerate/model.mzn", *options.split()
@@ -228,6 +225,49 @@ def test_choco_stops_at_the_number_of_solutions(
     assert len(found) == len(solver_result.solutions) == int(options.split()[1])
     assert all(map(checkers.is_valid_enumeration_solution, solver_result.solutions))
     assert (solver_result.status, solver_result.errors, solver_result.exit_code) == (None, [], 0)
+
+
+@fixed_or_free_search
+def test_choco_counts_a_repeated_solution_once(
+    create_test_target: CreateTestTarget,
+    select_solver: Callable[[str], str],
+    solver_args: tuple[str, ...],
+) -> None:
+    """Choco finds two of the four seats twice, and counted them twice for -n."""
+    solver: str = select_solver("choco")
+    solver_result: Result = create_test_target().solve(
+        solver, "second_guest/model.mzn", "-n", "4", *solver_args
+    )
+    seats: list[int] = [cast(int, solution["second"]) for solution in solver_result.solutions]
+    assert sorted(seats) == [0, 1, 2, 3]
+    assert (solver_result.status, solver_result.errors, solver_result.exit_code) == (None, [], 0)
+
+
+@fixed_or_free_search
+@pytest.mark.parametrize("nights", [3, 20])
+def test_choco_finds_each_solution_once(
+    create_test_target: CreateTestTarget,
+    select_solver: Callable[[str], str],
+    nights: int,
+    solver_args: tuple[str, ...],
+) -> None:
+    """Choco went through all values of the helper variables that MiniZinc leaves free.
+
+    MiniZinc drops the copies, so this asks for them. For 20 nights, the search never ended.
+    """
+    solver: str = select_solver("choco")
+    options: tuple[str, ...] = ("-a", "--non-unique", "--time-limit", "10000", *solver_args)
+    solver_result: Result = create_test_target().solve(
+        solver, "night_guards/model.mzn", *options, "-D", f"nights = {nights};"
+    )
+    found: list[tuple[int, ...]] = [
+        tuple(cast(list[int], solution["last_night"])) for solution in solver_result.solutions
+    ]
+    assert all(max(last_night) >= nights for last_night in found)
+    # All pairs, except those in which both guards leave before the last night.
+    assert len(found) == len(set(found)) == (nights + 3) ** 2 - nights**2
+    assert solver_result.status == "ALL_SOLUTIONS"
+    assert (solver_result.errors, solver_result.exit_code) == ([], 0)
 
 
 @timing

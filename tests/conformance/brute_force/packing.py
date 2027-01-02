@@ -621,19 +621,19 @@ def follow_up(
 
 
 def distant_boxes(far: int) -> Iterator[dict[str, object]]:
-    y: tuple[int, ...]
-    x: tuple[int, ...]
-    for x, y in product(product((0, far), repeat=2), repeat=2):
-        if (x[0], y[0]) != (x[1], y[1]):
-            yield {"x": x, "y": y}
+    up: tuple[bool, ...]
+    right: tuple[bool, ...]
+    for right, up in product(product((False, True), repeat=2), repeat=2):
+        if (right[0], up[0]) != (right[1], up[1]):
+            yield {"right": right, "up": up}
 
 
-def distant_tasks(late: int, high: int) -> Iterator[dict[str, object]]:
-    capacity: int
-    start: tuple[int, ...]
-    for start, capacity in product(product((0, late), repeat=2), (1, high)):
-        if start[0] != start[1] or capacity >= 2:
-            yield {"start": start, "capacity": capacity}
+def distant_tasks(far: int, more: int) -> Iterator[dict[str, object]]:
+    extended: bool
+    late: tuple[bool, ...]
+    for late, extended in product(product((False, True), repeat=2), (False, True)):
+        if late[0] != late[1] or extended:
+            yield {"late": late, "extended": extended}
 
 
 def unused_van(

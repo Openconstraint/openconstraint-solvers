@@ -20,6 +20,7 @@ stopping the solver.
 12-lex2-in-condition.patch: lex2 and strict_lex2 can be in a condition.
 13-search-without-strategy.patch: search annotations that give no strategy do not stop the solver.
 14-more-search-annotations.patch: all choices of MiniZinc's search annotations are accepted.
+15-lex2.patch: lex2 and strict_lex2 sort the columns too, and accept every matrix.
 
 The package starts Choco with its own script, bin/fzn-choco, and not with the one of its authors.
 

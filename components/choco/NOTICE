@@ -25,6 +25,7 @@ stopping the solver.
 17-tasks-without-duration.patch: cumulative does not lose solutions if a task can have no duration.
 18-if-then-else.patch: if-then-else does not accept wrong results.
 19-cumulative-overflow.patch: large products in cumulative do not overflow.
+20-table-with-repeated-rows.patch: a table with repeated rows accepts only its rows.
 
 The package starts Choco with its own script, bin/fzn-choco, and not with the one of its authors.
 

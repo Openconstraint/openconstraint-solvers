@@ -33,7 +33,7 @@ Remove the patch when a release has the fix.
          }
          if (search == Search.warm_start_int || search == Search.warm_start_bool) {
              IntVar[] scope = exps[0].toIntVarArray(model); // deal with set var?
-@@ -157,11 +161,11 @@ public class FGoal {
+@@ -157,7 +161,7 @@ public class FGoal {
              case int_search:
              case bool_search: {
                  IntVar[] scope = exps[0].toIntVarArray(model);
@@ -42,8 +42,3 @@ Remove the patch when a release has the fix.
              }
              case set_search: {
                  SetVar[] scope = exps[0].toSetVarArray(model);
--                return SetSearch.build(scope, vchoice, assignment, model);
-+                return scope.length == 0 ? null : SetSearch.build(scope, vchoice, assignment, model);
-             }
-             default:
-                 System.err.println("Unknown search annotation " + e);

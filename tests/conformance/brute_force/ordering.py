@@ -668,14 +668,18 @@ def repeated_cell(above: set[int], below: set[int], corner: int) -> Iterator[dic
 def no_guests(guests: int) -> Iterator[dict[str, object]]:
     number: tuple[int, ...]
     for number in product(range(3), repeat=guests):
+        # Two comes before one, and one before zero, which also makes the numbers decrease.
+        if not all(
+            high in number[:i] for i, low in enumerate(number) for high in range(low + 1, 3)
+        ):
+            continue
+        late: tuple[bool, ...]
         table_number: int
-        for table_number in range(2):
-            # Two comes before one, and one before zero, which also makes the numbers decrease.
-            if all(
-                high in number[:i] for i, low in enumerate(number) for high in range(low + 1, 3)
-            ):
+        for late, table_number in product(product((False, True), repeat=guests), range(2)):
+            if trend_of(late)[0]:
                 yield {
                     "number": number,
                     "sorted": sorted(number),
+                    "late": late,
                     "table_number": table_number,
                 }

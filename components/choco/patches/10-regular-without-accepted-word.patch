@@ -1,6 +1,6 @@
 Say that regular has no solution if no word of this length is accepted.
 
-Choco stopped with an error when no state could follow.
+Choco stopped with an error when no state could follow. It always accepted an empty array.
 Remove the patch when a release has the fix.
 
 --- a/solver/src/main/java/org/chocosolver/solver/constraints/IDecompositionFactory.java

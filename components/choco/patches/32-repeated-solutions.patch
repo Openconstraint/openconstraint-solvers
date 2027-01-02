@@ -1,4 +1,4 @@
-Find each solution only once.
+Do not find a solution again for each value of a helper variable.
 
 MiniZinc can leave helper variables free, for example in a disjunction. Choco went through all their
 values and printed the same solution each time. With 20 such variables the search did not end.
@@ -6,6 +6,9 @@ values and printed the same solution each time. With 20 such variables the searc
 If more than one solution of a satisfaction problem is wanted, Choco now decides the variables of the
 user's model first. After a solution it goes back to the last decision before the printed variables
 were fixed, as all others give the same solution again.
+
+A variable of the user's model that is not printed can still give a solution again. MiniZinc leaves
+the copies out, and patch 03 does not count them.
 Remove the patch when a release has the fix.
 
 --- a/parsers/src/main/java/org/chocosolver/parser/flatzinc/Flatzinc.java

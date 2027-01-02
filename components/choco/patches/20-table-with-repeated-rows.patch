@@ -1,7 +1,8 @@
 Do not count a row of a table twice.
 
 Choco compares the number of rows with the number of combinations that are left. With repeated rows
-it accepted combinations that are not in the table, and its own check then stopped it with an error.
+it accepted combinations that are not in the table, and its own check then stopped it with an error:
+https://github.com/chocoteam/choco-solver/issues/1338
 Remove the patch when a release has the fix.
 
 --- a/solver/src/main/java/org/chocosolver/solver/constraints/extension/nary/PropCompactTable.java

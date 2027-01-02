@@ -32,6 +32,8 @@ stopping the solver.
 24-power-with-negative-exponent.patch: a constant exponent can be 0 or less.
 25-search-without-sets.patch: the solver also searches for sets that the search annotation does not
 name.
+26-packing-of-nothing.patch: bins can be packed without items, without bins and with a capacity
+below 0.
 
 The package starts Choco with its own script, bin/fzn-choco, and not with the one of its authors.
 

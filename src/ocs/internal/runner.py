@@ -124,14 +124,22 @@ class TreeTarget:
         data: str | None = None,
         term_after: float | None = None,
     ) -> Result:
-        hidden: tuple[str, ...] = ("MZN_SOLVER_PATH", "MZN_STDLIB_DIR", "LD_LIBRARY_PATH")
+        hidden: tuple[str, ...] = (
+            "MZN_SOLVER_PATH",
+            "MZN_STDLIB_DIR",
+            "LD_LIBRARY_PATH",
+            # Any Java reads these.
+            "JAVA_TOOL_OPTIONS",
+            "JDK_JAVA_OPTIONS",
+            "_JAVA_OPTIONS",
+        )
         env: dict[str, str] = {key: value for key, value in os.environ.items() if key not in hidden}
         env |= _probe_environment(term_after)
         env["OCS_MINIZINC"] = str(self.minizinc)
-        if solver in self.java_solvers:
-            env["OCS_RESIDENT_KB"] = str(RESIDENT_KB)
-        else:
-            env["OCS_ADDRESS_SPACE_KB"] = str(ADDRESS_SPACE_KB)
+        # Set both, so that neither comes from the user. Empty means no limit.
+        is_java: bool = solver in self.java_solvers
+        env["OCS_ADDRESS_SPACE_KB"] = "" if is_java else str(ADDRESS_SPACE_KB)
+        env["OCS_RESIDENT_KB"] = str(RESIDENT_KB) if is_java else ""
         files: list[str] = [str(self.models / name) for name in (model, data) if name]
         home: str
         with tempfile.TemporaryDirectory(prefix="ocs-home-") as home:

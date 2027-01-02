@@ -260,7 +260,8 @@ def _load_jar(table: dict[str, object], where: str) -> Jar:
     required: set[str] = {"group", "artifact", "version", "sha256", "license", "repo", "commit"}
     required.add("license_files")
     _check_keys(table, required, {"classifier", "build_only", "reason"}, where)
-    where = f"{where} {_text(table, 'artifact', where, MAVEN_NAME)}"
+    artifact: str = _text(table, "artifact", where, MAVEN_NAME)
+    where = f"{where} {artifact}"
     license_files: dict[str, str] = _license_files(table, where)
     path: str
     for path in license_files:
@@ -272,7 +273,7 @@ def _load_jar(table: dict[str, object], where: str) -> Jar:
     has_classifier: bool = "classifier" in table
     return Jar(
         group=_text(table, "group", where, MAVEN_NAME),
-        artifact=_text(table, "artifact", where, MAVEN_NAME),
+        artifact=artifact,
         version=_text(table, "version", where, MAVEN_NAME),
         classifier=_text(table, "classifier", where, MAVEN_NAME) if has_classifier else None,
         sha256=_text(table, "sha256", where, SHA256),

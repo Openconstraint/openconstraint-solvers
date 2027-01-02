@@ -4,7 +4,7 @@ Plain `javac` has no lock file, so the source lock of the component pins every j
 """
 
 import shutil
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 from ocs.internal.manifest import Component, Jar, Toolchain
@@ -35,33 +35,34 @@ class Java:
 
     def write_notices(self, dest: Path) -> str:
         """Write the notices of the jars that we ship, and return their lines for SOURCE."""
+        shipped: list[Jar] = [jar for jar in self.jars if not jar.build_only]
+        if not shipped:
+            return ""
         path: Path
         text: bytes
         for path, text in self.texts.items():
             target: Path = dest / "jars" / path
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_bytes(text)
-        lines: str = ""
+        jar_list: str = "".join(
+            f"{jar.group}:{jar.artifact} {jar.version} {jar.license}\n" for jar in shipped
+        )
+        (dest / "JARS").write_text(jar_list, encoding="utf-8")
         statement: str = "It also contains jars from Maven Central, listed in JARS. We ship them\n"
         statement += "unchanged. Their source code is in the source jars named here.\n"
         jar: Jar
-        for jar in self.jars:
-            if jar.build_only:
-                continue
-            lines += f"{jar.group}:{jar.artifact} {jar.version} {jar.license}\n"
-            url: str = jar_url(jar)
-            # A classifier names another build of the same source code.
-            sources: str = f"{url.rpartition('/')[0]}/{jar.artifact}-{jar.version}-sources.jar"
+        for jar in shipped:
+            # Every build of a release has the same source code, under this classifier.
+            source_jar: Jar = replace(jar, classifier="sources")
             statement += f"\n{jar.artifact} {jar.version}\n"
             statement += f"  licence: {jar.license}\n"
             statement += f"  project: {jar.repo}\n"
             statement += f"  commit:  {jar.commit}\n"
             if jar.reason:
                 statement += f"  reason:  {jar.reason}\n"
-            statement += f"  jar:     {url}\n"
+            statement += f"  jar:     {jar_url(jar)}\n"
             statement += f"  sha256:  {jar.sha256}\n"
-            statement += f"  sources: {sources}\n"
-        (dest / "JARS").write_text(lines, encoding="utf-8")
+            statement += f"  sources: {jar_url(source_jar)}\n"
         return statement
 
 

@@ -48,7 +48,7 @@ def verify_component(component: Component, toolchain: Toolchain, cache: Path) ->
 
 
 def license_problems(component: Component, toolchain: Toolchain) -> list[str]:
-    """Check licence declarations before downloading any sources."""
+    """Check license declarations before downloading any sources."""
     return [
         f"{component.name}: licence {single_license} is not on the allowlist in toolchains.toml"
         for single_license in component.licenses

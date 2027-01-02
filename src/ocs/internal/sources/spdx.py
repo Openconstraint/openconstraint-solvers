@@ -1,4 +1,4 @@
-"""Reads SPDX licence expressions."""
+"""Reads SPDX license expressions."""
 
 import re
 from collections.abc import Collection

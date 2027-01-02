@@ -9,7 +9,7 @@ import urllib.request
 from collections.abc import Generator
 from contextlib import contextmanager
 from http.client import HTTPException, HTTPResponse
-from io import BufferedReader, BufferedWriter
+from io import BufferedReader
 from pathlib import Path
 from typing import IO
 
@@ -49,7 +49,7 @@ def fetch_url(url: str, sha256: str, cache: Path) -> Path:
     handle, name = tempfile.mkstemp(dir=cache, prefix="download-")
     temporary: Path = Path(name)
     try:
-        file: BufferedWriter
+        file: IO[bytes]
         response: HTTPResponse
         with (
             os.fdopen(handle, "wb") as file,

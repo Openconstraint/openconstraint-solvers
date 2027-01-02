@@ -51,6 +51,7 @@ DETECTED_BY: dict[str, tuple[str, ...]] = {
     "choco/patches/06-strict-disjunctive.patch": (
         "test_solution_set[choco-interview_slots/strict_empty.json]",
     ),
+    "choco/patches/07-order-of-sets.patch": ("test_solution_set[choco-earlier_team/strict.json]",),
     "chuffed/patches/01-round-division-towards-zero.patch": (
         "test_solution_set[chuffed-quotient/negative_mod.json]",
         "test_all_solutions[chuffed-division_neg_divisor-fixed]",

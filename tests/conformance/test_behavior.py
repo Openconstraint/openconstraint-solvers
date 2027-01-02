@@ -1,8 +1,10 @@
 """How solvers behave: options, limits, stopping, and what must be refused."""
 
 from collections.abc import Callable
+from concurrent.futures import Future, ThreadPoolExecutor
 from typing import cast
 
+import brute_force
 import checkers
 import pytest
 from conftest import (
@@ -14,7 +16,7 @@ from conftest import (
 from known_failures import mark_known_failure
 
 from ocs.internal.manifest import Component
-from ocs.internal.runner import Result
+from ocs.internal.runner import ContainerTarget, Result, TreeTarget
 
 # One worker runs these one after the other, so that they do not disturb each other's timing.
 timing: pytest.MarkDecorator = pytest.mark.xdist_group("timing")
@@ -181,6 +183,67 @@ def test_picat_refuses_large_powers(
     )
     solver_result: Result = create_test_target().solve(solver, "powers/model.mzn", "-D", powers)
     assert (solver_result.solutions, solver_result.status) == ([], "UNKNOWN")
+
+
+@pytest.mark.parametrize(
+    "options",
+    ["-a", "-a -f", "-a -p 4", "-a -f -p 4", "-a -r 3 -f", "-a --time-limit 30000", "-n 20"],
+)
+def test_choco_finds_all_solutions_with_every_option(
+    create_test_target: CreateTestTarget, select_solver: Callable[[str], str], options: str
+) -> None:
+    """Choco never said that it had found all solutions, and lost some with several threads."""
+    solver: str = select_solver("choco")
+    target: ContainerTarget | TreeTarget = create_test_target()
+    # Only some of the runs with several threads lost solutions.
+    runs: int = 10 if "-p" in options else 1
+    pool: ThreadPoolExecutor
+    with ThreadPoolExecutor(4) as pool:
+        results: list[Future[Result]] = [
+            pool.submit(target.solve, solver, "enumerate/model.mzn", *options.split())
+            for _ in range(runs)
+        ]
+    expected_solutions: frozenset[str] = brute_force.find_solutions_by_brute_force("enumerate")
+    result: Future[Result]
+    for result in results:
+        solver_result: Result = result.result()
+        assert checkers.compare_solution_sets(solver_result, expected_solutions, True) == []
+        assert (solver_result.errors, solver_result.exit_code) == ([], 0)
+        assert solver_result.leftover == 0
+
+
+@pytest.mark.parametrize("options", ["-n 2", "-n 2 -p 4", "-n 15", "-n 15 -f"])
+def test_choco_stops_at_the_number_of_solutions(
+    create_test_target: CreateTestTarget, select_solver: Callable[[str], str], options: str
+) -> None:
+    """It must not say that these are all solutions, even if they are: it did not look for more.
+
+    Choco finds some of the 15 solutions twice, and counted them twice for -n.
+    """
+    solver: str = select_solver("choco")
+    solver_result: Result = create_test_target().solve(
+        solver, "enumerate/model.mzn", *options.split()
+    )
+    found: set[str] = {str(solution["x"]) for solution in solver_result.solutions}
+    assert len(found) == len(solver_result.solutions) == int(options.split()[1])
+    assert all(map(checkers.is_valid_enumeration_solution, solver_result.solutions))
+    assert (solver_result.status, solver_result.errors, solver_result.exit_code) == (None, [], 0)
+
+
+@timing
+@fixed_or_free_search
+def test_choco_time_limit_ends_before_all_solutions(
+    create_test_target: CreateTestTarget,
+    select_solver: Callable[[str], str],
+    solver_args: tuple[str, ...],
+) -> None:
+    solver: str = select_solver("choco")
+    solver_result: Result = create_test_target().solve(
+        solver, "many_rulers/model.mzn", "-a", "--time-limit", "2000", *solver_args
+    )
+    assert len(solver_result.solutions) > 1
+    assert (solver_result.status, solver_result.errors, solver_result.exit_code) == (None, [], 0)
+    assert solver_result.seconds >= 1.5, "it ended by itself"
 
 
 @timing

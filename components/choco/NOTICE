@@ -5,6 +5,8 @@ licence as Choco:
 01-without-unshipped-parts.patch: with the recipe, leaves out the reader for XCSP3, the connection to
 CP-Profiler, the access to a MySQL database and the estimate of a model's memory. They need
 libraries that are not in this package.
+02-all-solutions-status.patch: Choco says when it has found all solutions of a satisfaction problem.
+03-count-different-solutions.patch: a limit on the number of solutions does not count a solution twice.
 
 The package starts Choco with its own script, bin/fzn-choco, and not with the one of its authors.
 

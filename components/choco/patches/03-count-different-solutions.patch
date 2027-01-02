@@ -1,0 +1,85 @@
+Count only different solutions for a limit on their number.
+
+MiniZinc can leave helper variables free, for example for a disjunction. Choco then finds a solution
+several times, and counted each of them for the limit. MiniZinc leaves out the repeated ones, so that
+-n 14 gave only 13 solutions of a model that has 15.
+
+--- a/parsers/src/main/java/org/chocosolver/parser/flatzinc/Flatzinc.java
++++ b/parsers/src/main/java/org/chocosolver/parser/flatzinc/Flatzinc.java
+@@ -77,6 +77,9 @@ public class Flatzinc extends RegParser {
+     // Contains mapping with variables and output prints
+     public Datas[] datas;
+ 
++    // How many different solutions of a satisfaction problem to look for, or -1 for no limit
++    private int solutionLimit = -1;
++
+ 
+     //***********************************************************************************
+     // CONSTRUCTORS
+@@ -267,6 +270,18 @@ public class Flatzinc extends RegParser {
+         }
+     }
+ 
++    @Override
++    public void configureSearch() {
++        Model model = portfolio.getModels().get(0);
++        if (nb_cores == 1 && all && model.getResolutionPolicy() == ResolutionPolicy.SATISFACTION) {
++            // singleThread() counts the solutions itself: a limit of the solver also counts those
++            // that differ only in variables that are not printed.
++            solutionLimit = limits.getSols();
++            limits = new SearchParams.LimConf(limits.getTime(), -1, limits.getRuns());
++        }
++        super.configureSearch();
++    }
++
+     protected void singleThread() {
+         Model model = portfolio.getModels().get(0);
+         boolean enumerate = model.getResolutionPolicy() != ResolutionPolicy.SATISFACTION || all;
+@@ -293,9 +308,13 @@ public class Flatzinc extends RegParser {
+             getModel().displayVariableOccurrences();
+             getModel().displayPropagatorOccurrences();
+         }
++        Set<String> differentSolutions = new HashSet<>();
+         if (enumerate) {
+-            while (solver.solve()) {
++            while (differentSolutions.size() != solutionLimit && solver.solve()) {
+                 datas[0].onSolution();
++                if (solutionLimit > -1) {
++                    differentSolutions.add(datas[0].printedValues());
++                }
+             }
+         } else {
+             if (solver.solve()) {
+@@ -306,6 +325,7 @@ public class Flatzinc extends RegParser {
+         Runtime.getRuntime().removeShutdownHook(statOnKill);
+         // A limit on the time or on the number of solutions may have left some solutions out.
+         boolean allSolutions = all
++                && differentSolutions.size() != solutionLimit
+                 && solver.getSearchState() == SearchState.TERMINATED
+                 && !solver.isStopCriterionMet();
+         datas[0].doFinalOutPut(!userinterruption && runInTime(), allSolutions);
+--- a/parsers/src/main/java/org/chocosolver/parser/flatzinc/ast/Datas.java
++++ b/parsers/src/main/java/org/chocosolver/parser/flatzinc/ast/Datas.java
+@@ -242,6 +242,22 @@ public class Datas {
+         printSolution();
+     }
+ 
++    /**
++     * @return the values of the last solution that were printed
++     */
++    public String printedValues() {
++        StringBuilder values = new StringBuilder();
++        for (int i = 0; i < output_vars.size(); i++) {
++            values.append(value(output_vars.get(i), output_types.get(i))).append(';');
++        }
++        for (int i = 0; i < output_arrays_vars.size(); i++) {
++            for (Variable variable : output_arrays_vars.get(i)) {
++                values.append(value(variable, output_arrays_types.get(i))).append(';');
++            }
++        }
++        return values.toString();
++    }
++
+     public Variable[] allOutPutVars() {
+         ArrayList<Variable> vars = new ArrayList<>(output_vars);
+         for (Variable[] vs : output_arrays_vars) {

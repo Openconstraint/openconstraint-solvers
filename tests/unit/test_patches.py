@@ -26,6 +26,15 @@ DETECTED_BY: dict[str, tuple[str, ...]] = {
     ),
     # Choco does not compile without it, so this stands for every test.
     "choco/patches/01-without-unshipped-parts.patch": ("test_satisfaction[choco]",),
+    "choco/patches/02-all-solutions-status.patch": (
+        "test_all_solutions[choco-enumerate-fixed]",
+        "test_all_solutions[choco-enumerate-free]",
+        "test_choco_finds_all_solutions_with_every_option[-a -p 4]",
+    ),
+    "choco/patches/03-count-different-solutions.patch": (
+        "test_choco_stops_at_the_number_of_solutions[-n 15]",
+        "test_choco_stops_at_the_number_of_solutions[-n 15 -f]",
+    ),
     "chuffed/patches/01-round-division-towards-zero.patch": (
         "test_solution_set[chuffed-quotient/negative_mod.json]",
         "test_all_solutions[chuffed-division_neg_divisor-fixed]",

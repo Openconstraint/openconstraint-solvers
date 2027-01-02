@@ -1,0 +1,55 @@
+Say when all solutions of a satisfaction problem are found.
+
+With -a, Choco printed "==========" only for optimisation problems, so MiniZinc never reported that
+a set of solutions is complete. Print it also for -a, but only if the search ended by itself, and not
+at a limit on the time or on the number of solutions.
+
+This is only for a search with one thread. With more, Choco can lose solutions, and fzn-choco does not
+use them for -a.
+
+--- a/parsers/src/main/java/org/chocosolver/parser/flatzinc/Flatzinc.java
++++ b/parsers/src/main/java/org/chocosolver/parser/flatzinc/Flatzinc.java
+@@ -12,6 +12,7 @@ import org.chocosolver.parser.Level;
+ import org.chocosolver.parser.RegParser;
+ import org.chocosolver.parser.flatzinc.ast.Datas;
+ import org.chocosolver.solver.*;
++import org.chocosolver.solver.search.SearchState;
+ import org.chocosolver.solver.search.strategy.BlackBoxConfigurator;
+ import org.chocosolver.solver.search.strategy.Search;
+ import org.chocosolver.solver.search.strategy.SearchParams;
+@@ -303,7 +304,11 @@ public class Flatzinc extends RegParser {
+         }
+         userinterruption = false;
+         Runtime.getRuntime().removeShutdownHook(statOnKill);
+-        datas[0].doFinalOutPut(!userinterruption && runInTime());
++        // A limit on the time or on the number of solutions may have left some solutions out.
++        boolean allSolutions = all
++                && solver.getSearchState() == SearchState.TERMINATED
++                && !solver.isStopCriterionMet();
++        datas[0].doFinalOutPut(!userinterruption && runInTime(), allSolutions);
+     }
+ 
+     protected void manyThread() {
+--- a/parsers/src/main/java/org/chocosolver/parser/flatzinc/ast/Datas.java
++++ b/parsers/src/main/java/org/chocosolver/parser/flatzinc/ast/Datas.java
+@@ -251,11 +251,19 @@ public class Datas {
+     }
+ 
+     public void doFinalOutPut(boolean complete) {
++        doFinalOutPut(complete, false);
++    }
++
++    /**
++     * @param complete     the search was not interrupted
++     * @param allSolutions all solutions of a satisfaction problem were asked for and found
++     */
++    public void doFinalOutPut(boolean complete, boolean allSolutions) {
+         Solver solver = model.getSolver();
+         // TODO there used to be "isComplete" (e.g. in case LNS stops)
+ //        boolean complete = solver.getSearchState() == SearchState.TERMINATED;
+         if (nbSolution > 0) {
+-            if (complete && solver.getObjectiveManager().isOptimization()) {
++            if (complete && (solver.getObjectiveManager().isOptimization() || allSolutions)) {
+                 if (level.isLoggable(Level.COMPET)) {
+                     solver.log().bold().green().print("==========\n");
+                 }

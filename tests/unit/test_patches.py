@@ -104,6 +104,10 @@ DETECTED_BY: dict[str, tuple[str, ...]] = {
     "choco/patches/18-if-then-else.patch": (
         "test_solution_set[choco-limited_price/impossible.json]",
     ),
+    "choco/patches/19-cumulative-overflow.patch": (
+        "test_solution_set[choco-distant_boxes/wide.json]",
+        "test_solution_set[choco-distant_tasks/wide.json]",
+    ),
     "chuffed/patches/01-round-division-towards-zero.patch": (
         "test_solution_set[chuffed-quotient/negative_mod.json]",
         "test_all_solutions[chuffed-division_neg_divisor-fixed]",

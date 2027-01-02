@@ -111,6 +111,10 @@ DETECTED_BY: dict[str, tuple[str, ...]] = {
     "choco/patches/20-table-with-repeated-rows.patch": (
         "test_solution_set[choco-repeated_rows/three_times.json]",
     ),
+    "choco/patches/21-network-flow.patch": (
+        "test_solution_set[choco-mail_route/from_zero.json]",
+        "test_solution_set[choco-mail_route/without_price.json]",
+    ),
     "chuffed/patches/01-round-division-towards-zero.patch": (
         "test_solution_set[chuffed-quotient/negative_mod.json]",
         "test_all_solutions[chuffed-division_neg_divisor-fixed]",

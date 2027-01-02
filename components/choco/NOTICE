@@ -34,6 +34,8 @@ stopping the solver.
 name.
 26-packing-of-nothing.patch: bins can be packed without items, without bins and with a capacity
 below 0.
+27-empty-arrays.patch: increasing, decreasing, sort, value_precede and value_precede_chain accept
+empty arrays.
 
 The package starts Choco with its own script, bin/fzn-choco, and not with the one of its authors.
 

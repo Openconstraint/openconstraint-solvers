@@ -127,6 +127,7 @@ DETECTED_BY: dict[str, tuple[str, ...]] = {
     "choco/patches/26-packing-of-nothing.patch": (
         "test_solution_set[choco-van_loads/no_parcels.json]",
     ),
+    "choco/patches/27-empty-arrays.patch": ("test_solution_set[choco-no_guests/none.json]",),
     "chuffed/patches/01-round-division-towards-zero.patch": (
         "test_solution_set[chuffed-quotient/negative_mod.json]",
         "test_all_solutions[chuffed-division_neg_divisor-fixed]",

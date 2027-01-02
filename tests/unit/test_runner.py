@@ -11,7 +11,7 @@ import pytest
 from support import write_script
 
 from ocs.internal.engine import ContainerEngine
-from ocs.internal.output import decode_minizinc_value, parse_minizinc_output
+from ocs.internal.minizinc.output import decode_minizinc_value, parse_minizinc_output
 from ocs.internal.runner import ContainerTarget, Result, TreeTarget
 
 

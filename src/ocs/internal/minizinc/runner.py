@@ -10,7 +10,7 @@ from importlib import resources
 from pathlib import Path
 
 from ocs.internal.engine import ContainerEngine
-from ocs.internal.output import ParsedOutput, parse_minizinc_output
+from ocs.internal.minizinc.output import ParsedOutput, parse_minizinc_output
 
 # Seconds until a run that ignores every limit is killed. Longer than the longest limit of a test.
 DEADLINE: float = 200

@@ -3,7 +3,7 @@
 import subprocess
 import sys
 
-from ocs.internal.distribution import archive_path, check_version, dist_image, runtime_image
+from ocs.internal.package.distribution import archive_path, check_version, dist_image, runtime_image
 from ocs.internal.engine import ContainerEngine, open_engine
 from ocs.internal.project import BuildError, Project
 

@@ -15,7 +15,7 @@ import checkers
 import pytest
 from conftest import MODELS, CreateTestTarget, tree_target
 
-from ocs.internal.distribution import dist_image, runtime_image
+from ocs.internal.package.distribution import dist_image, runtime_image
 from ocs.internal.engine import ContainerEngine
 from ocs.internal.manifest import Component, Source
 from ocs.internal.project import Project

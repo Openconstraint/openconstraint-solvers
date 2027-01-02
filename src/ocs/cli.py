@@ -9,7 +9,7 @@ from pathlib import Path
 from ocs.assemble import assemble
 from ocs.build import build_components
 from ocs.internal.base import BaseImageError, update
-from ocs.internal.distribution import CollisionError
+from ocs.internal.package.distribution import CollisionError
 from ocs.internal.engine import NAMES, EngineError, default_engine
 from ocs.internal.manifest import ManifestError, load_toolchain
 from ocs.internal.project import BuildError, Project, load_project

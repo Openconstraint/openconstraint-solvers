@@ -5,7 +5,7 @@ import shutil
 from pathlib import Path
 
 from ocs.internal.base import find
-from ocs.internal.distribution import (
+from ocs.internal.package.distribution import (
     archive_path,
     check_version,
     dist_image,

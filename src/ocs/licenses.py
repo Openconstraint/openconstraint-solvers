@@ -3,7 +3,7 @@
 from ocs.internal.manifest import Component
 from ocs.internal.project import Project
 from ocs.internal.sources import SourceError
-from ocs.internal.verify import verify_component
+from ocs.internal.inputs.verify import verify_component
 
 
 def check_licenses(project: Project) -> None:

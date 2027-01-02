@@ -13,7 +13,7 @@ from elftools.elf.elffile import ELFFile
 from elftools.elf.gnuversions import GNUVerNeedSection, Version, VersionAuxiliary
 from elftools.elf.sections import Section
 
-from ocs.internal.distribution import stays_inside
+from ocs.internal.package.distribution import stays_inside
 
 NEWEST_GLIBC: tuple[int, int] = (2, 28)
 

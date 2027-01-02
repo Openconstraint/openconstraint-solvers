@@ -79,6 +79,10 @@ DETECTED_BY: dict[str, tuple[str, ...]] = {
         "test_solution_set[choco-sorted_grid/tall_strict.json]",
         "test_solution_set[choco-sorted_grid/wide.json]",
     ),
+    "choco/patches/13-search-without-strategy.patch": (
+        "test_search_strategy[choco-empty_search]",
+        "test_search_strategy[choco-empty_array]",
+    ),
     "chuffed/patches/01-round-division-towards-zero.patch": (
         "test_solution_set[chuffed-quotient/negative_mod.json]",
         "test_all_solutions[chuffed-division_neg_divisor-fixed]",

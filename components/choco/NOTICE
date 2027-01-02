@@ -18,6 +18,7 @@ libraries that are not in this package.
 stopping the solver.
 11-lex-of-different-lengths.patch: lex_less and lex_lesseq compare arrays of different lengths.
 12-lex2-in-condition.patch: lex2 and strict_lex2 can be in a condition.
+13-search-without-strategy.patch: search annotations that give no strategy do not stop the solver.
 
 The package starts Choco with its own script, bin/fzn-choco, and not with the one of its authors.
 

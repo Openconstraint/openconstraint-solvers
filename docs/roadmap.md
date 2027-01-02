@@ -192,6 +192,8 @@ On 2026-12-23 the maintainer moved `ocs update` out of the release phase and int
 
 On the same day the maintainer decided to ship the current `fzn_picat` although it has [no licence](solver-matrix.md#picat-sat), and every part of Picat except its neural network module `nn`. The front end got a licence on 2026-12-24, so this exception is over.
 
+On 2027-01-02 the maintainer moved Choco and the Java runtime before the rest of Phase 2. Yuck stays in Phase 4.
+
 Proposed, awaiting confirmation:
 
 | Decision | Proposal |

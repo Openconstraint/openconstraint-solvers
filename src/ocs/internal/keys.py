@@ -55,6 +55,8 @@ def _key(component: Component, toolchain: Toolchain, needs: dict[str, str]) -> s
     # Only if there are any, so the keys of all other components stay as they are.
     if component.license_texts:
         inputs["license_texts"] = [asdict(text) for text in component.license_texts]
+    if component.jars:
+        inputs["jars"] = [asdict(jar) for jar in component.jars]
     text: str = json.dumps(inputs, sort_keys=True, separators=(",", ":"))
     return hashlib.sha256(text.encode()).hexdigest()
 

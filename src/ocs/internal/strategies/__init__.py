@@ -1,9 +1,9 @@
-"""Only Rust needs extra dependencies outside the pinned source archives."""
+"""Rust and Java need extra dependencies outside the pinned source archives."""
 
 from pathlib import Path
 
 from ocs.internal.manifest import Component, Toolchain
-from ocs.internal.strategies import rust
+from ocs.internal.strategies import java, rust
 
 
 class Native:
@@ -14,7 +14,7 @@ class Native:
         return ""
 
 
-type Dependencies = Native | rust.Rust
+type Dependencies = Native | rust.Rust | java.Java
 
 
 def check_dependencies(
@@ -22,4 +22,6 @@ def check_dependencies(
 ) -> Dependencies:
     if component.build_system == "rust":
         return rust.check_dependencies(component, archives, toolchain, cache)
+    if component.build_system == "java":
+        return java.check_dependencies(component, toolchain, cache)
     return Native()

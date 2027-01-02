@@ -23,6 +23,10 @@ NAME: re.Pattern[str] = re.compile(r"[a-z0-9]+(-[a-z0-9]+)*")  # used in paths a
 VERSION: re.Pattern[str] = re.compile(r"[A-Za-z0-9][A-Za-z0-9._]*")  # used in image tags
 # These become parts of a URL.
 GITHUB_REPO: re.Pattern[str] = re.compile(r"https://github\.com/[A-Za-z0-9._-]+/[A-Za-z0-9._-]+")
+JAR_REPO: re.Pattern[str] = re.compile(
+    r"https://(github\.com|bitbucket\.org)/[A-Za-z0-9._-]+/[A-Za-z0-9._-]+"
+)
+MAVEN_NAME: re.Pattern[str] = re.compile(r"[A-Za-z0-9_][A-Za-z0-9._-]*")
 TEXT_PATH: re.Pattern[str] = re.compile(r"[A-Za-z0-9._/-]+")
 
 
@@ -59,6 +63,28 @@ class LicenseText:
 
 
 @dataclass(frozen=True)
+class Jar:
+    """A jar from Maven Central. Most carry no licence text, so it comes from the repository."""
+
+    group: str
+    artifact: str
+    version: str
+    classifier: str | None
+    sha256: str
+    license: str  # an SPDX expression
+    repo: str
+    commit: str
+    license_files: dict[str, str]
+    build_only: bool  # not in our package, so it gets no notice
+    reason: str | None  # needed if the commit is not the one that the release was made from
+
+    @property
+    def file_name(self) -> str:
+        classifier: str = f"-{self.classifier}" if self.classifier else ""
+        return f"{self.artifact}-{self.version}{classifier}.jar"
+
+
+@dataclass(frozen=True)
 class Solver:
     id: str
     capabilities: frozenset[str]
@@ -69,13 +95,14 @@ class Solver:
 class Component:
     name: str
     version: str
-    build_system: Literal["native", "rust"]
+    build_system: Literal["native", "rust", "java"]
     licenses: tuple[str, ...]
     needs: tuple[str, ...]
     sources: tuple[Source, ...]
     cargo_locks: dict[str, str]  # source name to lock file path in its archive
     unlinked_crates: tuple[str, ...]  # crates of a lock file that are not in our binaries
     license_texts: tuple[LicenseText, ...]  # for linked crates that carry no licence text
+    jars: tuple[Jar, ...]
     solver: Solver | None
     dir: Path
 
@@ -136,6 +163,13 @@ def _https_url(table: dict[str, object], key: str, where: str) -> str:
     return url
 
 
+def _license_files(table: dict[str, object], where: str) -> dict[str, str]:
+    files: object = table["license_files"]
+    if not isinstance(files, dict) or not files:
+        raise ManifestError(f"{where}: license_files must be a non-empty table")
+    return {path: _text(files, path, f"{where}: license_files", SHA256) for path in files}
+
+
 def _load_source(table: dict[str, object], where: str) -> Source:
     required: set[str] = {"name", "repo", "ref", "commit", "url", "sha256", "license_files"}
     _check_keys(table, required, set(), where)
@@ -143,13 +177,6 @@ def _load_source(table: dict[str, object], where: str) -> Source:
     where = f"{where} {name}"
     repo: str = _https_url(table, "repo", where)
     url: str = _https_url(table, "url", where)
-    license_files: object = table["license_files"]
-    if not isinstance(license_files, dict) or not license_files:
-        raise ManifestError(f"{where}: license_files must be a non-empty table")
-    hashes: dict[str, str] = {}
-    path: str
-    for path in license_files:
-        hashes[path] = _text(license_files, path, f"{where}: license_files", SHA256)
     return Source(
         name=name,
         repo=repo,
@@ -157,7 +184,7 @@ def _load_source(table: dict[str, object], where: str) -> Source:
         commit=_text(table, "commit", where, COMMIT),
         url=url,
         sha256=_text(table, "sha256", where, SHA256),
-        license_files=hashes,
+        license_files=_license_files(table, where),
     )
 
 
@@ -229,6 +256,53 @@ def _load_rust(
     )
 
 
+def _load_jar(table: dict[str, object], where: str) -> Jar:
+    required: set[str] = {"group", "artifact", "version", "sha256", "license", "repo", "commit"}
+    required.add("license_files")
+    _check_keys(table, required, {"classifier", "build_only", "reason"}, where)
+    where = f"{where} {_text(table, 'artifact', where, MAVEN_NAME)}"
+    license_files: dict[str, str] = _license_files(table, where)
+    path: str
+    for path in license_files:
+        valid: bool = bool(TEXT_PATH.fullmatch(path)) and _is_relative(path)
+        _check(valid, f"{where}: invalid path {path!r}")
+    build_only: object = table.get("build_only", False)
+    if not isinstance(build_only, bool):
+        raise ManifestError(f"{where}: build_only must be true or false")
+    has_classifier: bool = "classifier" in table
+    return Jar(
+        group=_text(table, "group", where, MAVEN_NAME),
+        artifact=_text(table, "artifact", where, MAVEN_NAME),
+        version=_text(table, "version", where, MAVEN_NAME),
+        classifier=_text(table, "classifier", where, MAVEN_NAME) if has_classifier else None,
+        sha256=_text(table, "sha256", where, SHA256),
+        license=_text(table, "license", where),
+        repo=_text(table, "repo", where, JAR_REPO),
+        commit=_text(table, "commit", where, COMMIT),
+        license_files=license_files,
+        build_only=build_only,
+        reason=_text(table, "reason", where) if "reason" in table else None,
+    )
+
+
+def _load_java(table: object, where: str) -> tuple[Jar, ...]:
+    if not isinstance(table, dict):
+        raise ManifestError(f"{where}: java must be a table")
+    _check_keys(table, {"jars"}, set(), f"{where}: java")
+    tables: object = table["jars"]
+    if not isinstance(tables, list) or not tables:
+        raise ManifestError(f"{where}: needs at least one [[java.jars]]")
+    jars: dict[str, Jar] = {}
+    entry: object
+    for entry in tables:
+        if not isinstance(entry, dict):
+            raise ManifestError(f"{where}: each of java.jars must be a table")
+        jar: Jar = _load_jar(entry, f"{where}: jar")
+        _check(jar.file_name not in jars, f"{where}: jar {jar.file_name} is there twice")
+        jars[jar.file_name] = jar
+    return tuple(jars.values())
+
+
 def _load_solver(table: object, where: str) -> Solver:
     if not isinstance(table, dict):
         raise ManifestError(f"{where} must be a table")
@@ -256,14 +330,14 @@ def load_component(component_dir: Path) -> Component:
     raw: dict[str, object] = _read(path)
     _check_keys(raw, {"version", "licenses"}, {"needs", "solver", "build_system"}, where)
     build_system: str = _text(raw, "build_system", where) if "build_system" in raw else "native"
-    if build_system not in ("native", "rust"):
+    if build_system not in ("native", "rust", "java"):
         raise ManifestError(f"{where}: unknown build_system {build_system!r}")
     licenses: tuple[str, ...] = _texts(raw, "licenses", where)
     _check(bool(licenses), f"{where}: licenses must not be empty")
 
     lock_path: Path = component_dir / "sources.lock.toml"
     lock: dict[str, object] = _read(lock_path)
-    required: set[str] = {"source", "rust"} if build_system == "rust" else {"source"}
+    required: set[str] = {"source"} if build_system == "native" else {"source", build_system}
     _check_keys(lock, required, set(), str(lock_path))
     sources: tuple[Source, ...] = _load_sources(lock["source"], str(lock_path))
     cargo_locks: dict[str, str] = {}
@@ -271,6 +345,9 @@ def load_component(component_dir: Path) -> Component:
     license_texts: tuple[LicenseText, ...] = ()
     if build_system == "rust":
         cargo_locks, unlinked, license_texts = _load_rust(lock["rust"], sources, str(lock_path))
+    jars: tuple[Jar, ...] = ()
+    if build_system == "java":
+        jars = _load_java(lock["java"], str(lock_path))
 
     return Component(
         name=component_dir.name,
@@ -282,6 +359,7 @@ def load_component(component_dir: Path) -> Component:
         cargo_locks=cargo_locks,
         unlinked_crates=unlinked,
         license_texts=license_texts,
+        jars=jars,
         solver=_load_solver(raw["solver"], f"{where}: solver") if "solver" in raw else None,
         dir=component_dir,
     )

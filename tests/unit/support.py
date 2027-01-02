@@ -31,6 +31,7 @@ class Changes(TypedDict, total=False):
     version: object
     build_system: object
     rust: object
+    java: object
     licenses: object
     needs: object
     repo: object
@@ -87,7 +88,7 @@ def write(
             source[key] = value
         elif key in SOLVER_KEYS:
             table[key] = value
-        elif key == "rust":
+        elif key in ("rust", "java"):
             lock[key] = value
         else:
             top[key] = value
@@ -218,6 +219,26 @@ def license_text(**changes: str) -> dict[str, str]:
 def vcs_info(commit: str = "d" * 40) -> dict[str, bytes]:
     """The file in which cargo records the commit that a crate was made from."""
     return {".cargo_vcs_info.json": json.dumps({"git": {"sha1": commit}}).encode()}
+
+
+def jar_pin(data: bytes = b"classes", **changes: object) -> dict[str, object]:
+    """A jar alpha 1.0.0 with this content, for [[java.jars]]."""
+    return {
+        "group": "org.example.tools",
+        "artifact": "alpha",
+        "version": "1.0.0",
+        "sha256": sha256(data),
+        "license": "MIT",
+        "repo": "https://github.com/example/alpha",
+        "commit": "d" * 40,
+        "license_files": {"LICENSE": sha256(LICENSE)},
+    } | changes
+
+
+def write_java(root: Path, *jars: Mapping[str, object], directory: str = "demo") -> Path:
+    """Write a component with these jars."""
+    java: dict[str, object] = {"jars": [dict(jar) for jar in jars]}
+    return write(root, directory, build_system="java", java=java)
 
 
 class Server:

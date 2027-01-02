@@ -123,6 +123,7 @@ DETECTED_BY: dict[str, tuple[str, ...]] = {
     "choco/patches/24-power-with-negative-exponent.patch": (
         "test_solution_set[choco-powers/negative_exponent.json]",
     ),
+    "choco/patches/25-search-without-sets.patch": ("test_optimum[choco-free_members_opt]",),
     "chuffed/patches/01-round-division-towards-zero.patch": (
         "test_solution_set[chuffed-quotient/negative_mod.json]",
         "test_all_solutions[chuffed-division_neg_divisor-fixed]",
